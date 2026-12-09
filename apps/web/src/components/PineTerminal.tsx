@@ -12,6 +12,7 @@ import type { PineWorkerRequest, PineWorkerResponse } from "../workers/pine.work
 import { TemperChart } from "./TemperChart";
 import { ClmmDepthPanel } from "./ClmmDepthPanel";
 import { PreFlightGatePanel } from "./PreFlightGatePanel";
+import { RiskFirewallPanel } from "./RiskFirewallPanel";
 
 interface PineTerminalProps {
   pools: XStockPoolConfig[];
@@ -503,6 +504,14 @@ export function PineTerminal({
           />
         </div>
       </div>
+
+      {/* Phase 4: 24/7 Pre-Trade Risk Firewall & Solana Memo Receipt */}
+      <RiskFirewallPanel
+        source={source}
+        poolAddress={selectedPoolAddress}
+        gateEval={gateEval}
+        scriptEditedSincePass={scriptEditedSincePass}
+      />
     </div>
   );
 }

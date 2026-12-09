@@ -27,7 +27,7 @@ export default async function HomePage() {
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-semibold tracking-tight text-white">Temper Terminal</h1>
             <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-xs font-medium text-sky-300">
-              Phase 3 · CLMM Depth &amp; Pre-Flight Gate
+              Phase 4 · Risk Firewall &amp; Solana Execution
             </span>
           </div>
           <p className="mt-1 text-sm text-slate-400">

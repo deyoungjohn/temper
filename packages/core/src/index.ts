@@ -10,3 +10,5 @@ export * from "./linter/index.js";
 export * from "./pine/index.js";
 export * from "./clmm/index.js";
 export * from "./gate/index.js";
+export * from "./firewall/index.js";
+export * from "./solana/index.js";
