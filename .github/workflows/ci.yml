@@ -28,6 +28,9 @@ jobs:
             npm install --no-audit --no-fund
           fi
 
+      - name: OpSec Keyword Guard
+        run: node --test tests/keyword-guard.test.mjs
+
       - name: Clean
         run: npm run clean
 

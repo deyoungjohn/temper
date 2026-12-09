@@ -12,8 +12,16 @@ test("package.json exposes required Cloud-Mode quality gate scripts", () => {
   }
 });
 
-test(".env.example keeps CG_PRO_API_KEY strictly server-side with no leaked values", () => {
+test(".env.example keeps MARKET_DATA_API_KEY strictly server-side with no leaked values", () => {
   const envExample = fs.readFileSync(path.join(root, ".env.example"), "utf8");
-  assert.match(envExample, /^CG_PRO_API_KEY=\s*$/m, "CG_PRO_API_KEY must be an empty placeholder");
-  assert.doesNotMatch(envExample, /NEXT_PUBLIC_CG/, "CoinGecko API key must never be exposed via NEXT_PUBLIC_");
+  assert.match(
+    envExample,
+    /^MARKET_DATA_API_KEY=\s*$/m,
+    "MARKET_DATA_API_KEY must be an empty placeholder"
+  );
+  assert.doesNotMatch(
+    envExample,
+    /NEXT_PUBLIC_MARKET_DATA/,
+    "Market data API key must never be exposed via NEXT_PUBLIC_"
+  );
 });

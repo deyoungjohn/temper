@@ -1,0 +1,129 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  CLMM_LADDER_TIERS_USD,
+  computeMedianWeekdayVolume,
+  estimateBarSlippageBps,
+  fetchClmmDepthLadder,
+  planAutoTwap,
+} from "../clmm/index.js";
+import {
+  evaluatePreFlightGate,
+  verifyGatePass,
+} from "../gate/index.js";
+import { loadFixtureOhlcv } from "../market-data/fixtures.js";
+import { findVerifiedPool } from "../market-data/registry.js";
+import { getPinePresetById } from "../pine/presets.js";
+
+test("CLMM Depth Ladder returns 5 tiers and Auto-TWAP slices large orders exceeding maxSlippageBps", async () => {
+  const pool = findVerifiedPool("NVDAx");
+  assert.ok(pool);
+
+  const ladder = await fetchClmmDepthLadder(pool.poolAddress, { spotPriceUsd: 132 });
+  assert.equal(ladder.points.length, CLMM_LADDER_TIERS_USD.length);
+  for (let i = 1; i < ladder.points.length; i++) {
+    assert.ok(
+      ladder.points[i]!.priceImpactBps > ladder.points[i - 1]!.priceImpactBps,
+      "Price impact must increase with order size"
+    );
+  }
+
+  const smallPlan = planAutoTwap(500, ladder, 50);
+  assert.equal(smallPlan.twapRecommended, false);
+  assert.equal(smallPlan.sliceCount, 1);
+
+  const largePlan = planAutoTwap(50_000, ladder, 50);
+  assert.equal(largePlan.twapRecommended, true);
+  assert.ok(largePlan.sliceCount > 1);
+  assert.ok(largePlan.slicedImpactBps < largePlan.singleShotImpactBps);
+  assert.ok(largePlan.bpsSaved > 0);
+});
+
+test("Historical regime slippage model penalizes WEEKEND_CLOSED low-volume bars", () => {
+  const pool = findVerifiedPool("NVDAx");
+  assert.ok(pool);
+  const bars = loadFixtureOhlcv(pool.poolAddress);
+  const medianVol = computeMedianWeekdayVolume(bars);
+
+  const usBar = bars.find((b) => b.regime === "US_MARKET_HOURS");
+  const weekendBar = bars.find((b) => b.regime === "WEEKEND_CLOSED");
+  assert.ok(usBar && weekendBar);
+
+  const usSlip = estimateBarSlippageBps(usBar, medianVol);
+  const weekendSlip = estimateBarSlippageBps(weekendBar, medianVol);
+  assert.ok(weekendSlip > usSlip * 2, "Weekend low-volume slippage should be >2x US Market Hours");
+});
+
+test("Pre-Flight Gate: naive EMA FAILS unseen holdout, 3-line diff flips to PASS with same thresholdsFingerprint, and 1-char edit invalidates GATE_PASS", () => {
+  const pool = findVerifiedPool("NVDAx");
+  assert.ok(pool);
+  const bars = loadFixtureOhlcv(pool.poolAddress);
+  const naive = getPinePresetById("nasdaq-ema-naive");
+  assert.ok(naive);
+
+  const nowMs = Date.UTC(2026, 11, 9, 10, 0, 0);
+
+  // 1. Naive strategy FAILS unseen holdout
+  const gate1 = evaluatePreFlightGate({
+    source: naive.source,
+    bars,
+    poolAddress: pool.poolAddress,
+    poolLiquidityUsd: pool.snapshotLiquidityUsd,
+    basisBps: 18,
+    nowMs,
+  });
+
+  assert.equal(gate1.passed, false);
+  assert.equal(gate1.status, "FAIL");
+  assert.equal(gate1.gatePass, null);
+  assert.ok(gate1.diagnosis.length >= 1);
+  assert.ok(gate1.suggestedPatch, "Should propose 3-line US session + volume filter diff");
+
+  // 2. Apply 3-line diff and re-test against exact same unseen holdout & unchanged thresholds
+  const gate2 = evaluatePreFlightGate({
+    source: gate1.suggestedPatch.patchedSource,
+    bars,
+    poolAddress: pool.poolAddress,
+    poolLiquidityUsd: pool.snapshotLiquidityUsd,
+    basisBps: 18,
+    nowMs,
+  });
+
+  assert.equal(gate2.thresholdsFingerprint, gate1.thresholdsFingerprint);
+  assert.equal(gate2.passed, true);
+  assert.equal(gate2.status, "PASS");
+  assert.ok(gate2.gatePass, "Passing holdout gate must mint a GATE_PASS");
+
+  // 3. Valid GATE_PASS verifies cleanly
+  const validCheck = verifyGatePass(
+    gate2.gatePass,
+    gate1.suggestedPatch.patchedSource,
+    pool.poolAddress,
+    gate2.thresholdsFingerprint,
+    nowMs + 60_000
+  );
+  assert.equal(validCheck.valid, true);
+
+  // 4. 1-character edit immediately invalidates GATE_PASS
+  const editedSource = gate1.suggestedPatch.patchedSource + " ";
+  const tamperedCheck = verifyGatePass(
+    gate2.gatePass,
+    editedSource,
+    pool.poolAddress,
+    gate2.thresholdsFingerprint,
+    nowMs + 60_000
+  );
+  assert.equal(tamperedCheck.valid, false);
+  assert.match(tamperedCheck.reason ?? "", /SHA-256/i);
+
+  // 5. Expired 24h TTL invalidates GATE_PASS
+  const expiredCheck = verifyGatePass(
+    gate2.gatePass,
+    gate1.suggestedPatch.patchedSource,
+    pool.poolAddress,
+    gate2.thresholdsFingerprint,
+    nowMs + 25 * 60 * 60 * 1000
+  );
+  assert.equal(expiredCheck.valid, false);
+  assert.match(expiredCheck.reason ?? "", /expired/i);
+});

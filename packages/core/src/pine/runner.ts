@@ -71,9 +71,9 @@ function mapTrades(trades: Trade[]): PineTradeOutput[] {
     id: t.id,
     entryId: t.entryId,
     direction: t.direction,
-    entryTime: t.entryTime,
+    entryTime: Math.floor(t.entryTime / 1000),
     entryPrice: t.entryPrice,
-    exitTime: t.exitTime,
+    exitTime: Math.floor(t.exitTime / 1000),
     exitPrice: t.exitPrice,
     qty: t.qty,
     pnl: t.pnl,
@@ -114,7 +114,8 @@ export function runPineBacktest(
     };
   }
 
-  const sim = session.runHistory(candles);
+  const msCandles = candles.map((c) => ({ ...c, time: c.time < 1e12 ? c.time * 1000 : c.time }));
+  const sim = session.runHistory(msCandles);
   const runtimeErrors = sim.errors.map(mapEngineError);
 
   let performance: PinePerformanceSummary | null = null;
@@ -152,7 +153,7 @@ export function runPineBacktest(
     trades: mapTrades(sim.trades as Trade[]),
     performance,
     equity: sim.equity.map((pt) => ({
-      time: pt.time,
+      time: pt.time >= 1e12 ? Math.floor(pt.time / 1000) : pt.time,
       equity: pt.equity,
       openPL: pt.openPL,
     })),

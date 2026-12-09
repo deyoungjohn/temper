@@ -1,0 +1,375 @@
+import { createHash, randomUUID } from "node:crypto";
+import type { OhlcvBar } from "../market-data/types.js";
+import { findVerifiedPool } from "../market-data/registry.js";
+import { computeMedianWeekdayVolume, estimateBarSlippageBps } from "../clmm/depth.js";
+import { lintPineScript } from "../linter/rules.js";
+import { runPineBacktest } from "../pine/runner.js";
+import type { PineCandle } from "../pine/types.js";
+import {
+  DEFAULT_GATE_THRESHOLDS,
+  type EvaluateGateInput,
+  type GateCriterionResult,
+  type GateEvaluationResult,
+  type GatePass,
+  type GateThresholds,
+  type GateWindowMetrics,
+  type PinePatchDiff,
+} from "./types.js";
+
+const GATE_PASS_TTL_MS = 24 * 60 * 60 * 1000;
+
+export function sha256Hex(input: string): string {
+  return createHash("sha256").update(input, "utf8").digest("hex");
+}
+
+export function computeThresholdsFingerprint(thresholds: GateThresholds): string {
+  const canonical = JSON.stringify({
+    devSplitRatio: thresholds.devSplitRatio,
+    maxLintErrors: thresholds.maxLintErrors,
+    minTradesExecuted: thresholds.minTradesExecuted,
+    maxDrawdownPct: thresholds.maxDrawdownPct,
+    maxAvgSlippageDragBps: thresholds.maxAvgSlippageDragBps,
+    minPoolLiquidityUsd: thresholds.minPoolLiquidityUsd,
+    maxWeekendLossSharePct: thresholds.maxWeekendLossSharePct,
+    maxBasisBreachRatePct: thresholds.maxBasisBreachRatePct,
+    maxBasisBps: thresholds.maxBasisBps,
+  });
+  return sha256Hex(canonical);
+}
+
+export function splitDevHoldout(
+  bars: OhlcvBar[],
+  devRatio = 0.7
+): { devBars: OhlcvBar[]; holdoutBars: OhlcvBar[] } {
+  const splitIdx = Math.max(1, Math.min(bars.length - 1, Math.floor(bars.length * devRatio)));
+  return {
+    devBars: bars.slice(0, splitIdx),
+    holdoutBars: bars.slice(splitIdx),
+  };
+}
+
+function toPineCandles(bars: OhlcvBar[]): PineCandle[] {
+  return bars.map((b) => ({
+    time: b.timestampSec,
+    open: b.open,
+    high: b.high,
+    low: b.low,
+    close: b.close,
+    volume: b.volumeUsd,
+  }));
+}
+
+function evaluateWindow(
+  source: string,
+  bars: OhlcvBar[],
+  medianWeekdayVol: number,
+  anchorBasisBps: number,
+  maxBasisBps: number,
+  symbol: string
+): GateWindowMetrics {
+  const candles = toPineCandles(bars);
+  const sim = runPineBacktest(source, candles, {
+    symbol,
+    timeframe: "1h",
+    timezone: "UTC",
+    currency: "USDC",
+  });
+
+  const barMap = new Map<number, OhlcvBar>();
+  for (const b of bars) {
+    barMap.set(b.timestampSec, b);
+  }
+
+  let totalSlippageBps = 0;
+  let totalAbsLoss = 0;
+  let weekendAbsLoss = 0;
+  let basisBreachCount = 0;
+
+  for (const trade of sim.trades) {
+    const entryBar = barMap.get(trade.entryTime) ?? bars[0];
+    if (entryBar) {
+      totalSlippageBps += estimateBarSlippageBps(entryBar, medianWeekdayVol);
+      const regimeBasis =
+        entryBar.regime === "WEEKEND_CLOSED"
+          ? anchorBasisBps + 45
+          : entryBar.regime === "EXTENDED_HOURS"
+          ? anchorBasisBps + 12
+          : anchorBasisBps;
+      if (Math.abs(regimeBasis) > maxBasisBps) {
+        basisBreachCount += 1;
+      }
+    }
+
+    if (trade.pnl < 0) {
+      const loss = Math.abs(trade.pnl);
+      totalAbsLoss += loss;
+      if (entryBar?.regime === "WEEKEND_CLOSED") {
+        weekendAbsLoss += loss;
+      }
+    }
+  }
+
+  const tradeCount = sim.trades.length;
+  const avgSlippageDragBps =
+    tradeCount > 0 ? Number((totalSlippageBps / tradeCount).toFixed(2)) : 0;
+  const weekendLossSharePct =
+    totalAbsLoss > 0 ? Number(((weekendAbsLoss / totalAbsLoss) * 100).toFixed(2)) : 0;
+  const basisBreachRatePct =
+    tradeCount > 0 ? Number(((basisBreachCount / tradeCount) * 100).toFixed(2)) : 0;
+
+  return {
+    barCount: bars.length,
+    closedTrades: sim.performance?.closedTrades ?? tradeCount,
+    netProfit: Number((sim.performance?.netProfit ?? 0).toFixed(2)),
+    winRate: Number((sim.performance?.winRate ?? 0).toFixed(2)),
+    maxDrawdownPercent: Number((sim.performance?.maxDrawdownPercent ?? 0).toFixed(2)),
+    avgSlippageDragBps,
+    weekendLossSharePct,
+    basisBreachRatePct,
+  };
+}
+
+export function applySessionVolumeFilterDiff(source: string): PinePatchDiff | null {
+  if (/\bin_us_session\b/.test(source) && /\bvol_floor\b/.test(source)) {
+    return null;
+  }
+
+  const lines = source.split(/\r?\n/);
+  let entryIfIdx = -1;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? "";
+    if (/^\s*if\b/.test(line)) {
+      const nextLine = lines[i + 1] ?? "";
+      if (/\bstrategy\.entry\s*\(/.test(line) || /\bstrategy\.entry\s*\(/.test(nextLine)) {
+        entryIfIdx = i;
+        break;
+      }
+    }
+  }
+
+  if (entryIfIdx < 0) {
+    return null;
+  }
+
+  const addedLines = [
+    "vol_floor = ta.sma(volume, 20) * 0.6",
+    'in_us_session = hour(time, "UTC") >= 15 and hour(time, "UTC") < 21 and dayofweek(time, "UTC") != dayofweek.saturday and dayofweek(time, "UTC") != dayofweek.sunday',
+  ];
+
+  const targetIfLine = lines[entryIfIdx]!;
+  const patchedIfLine = `${targetIfLine.trimEnd()} and in_us_session and volume > vol_floor`;
+
+  const nextLines = [
+    ...lines.slice(0, entryIfIdx),
+    ...addedLines,
+    patchedIfLine,
+    ...lines.slice(entryIfIdx + 1),
+  ];
+
+  return {
+    title: "3-Line US Session + Volume Floor Filter",
+    summary:
+      "Restricts entries to UTC US market hours (15:00–21:00 UTC Mon–Fri) and requires hourly volume above 60% of the 20-bar rolling average.",
+    addedLines: [
+      ...addedLines,
+      `+ ${patchedIfLine.trim()}`,
+    ],
+    patchedSource: nextLines.join("\n"),
+  };
+}
+
+export function evaluatePreFlightGate(input: EvaluateGateInput): GateEvaluationResult {
+  const thresholds: GateThresholds = {
+    ...DEFAULT_GATE_THRESHOLDS,
+    ...input.thresholds,
+  };
+  const nowMs = input.nowMs ?? Date.now();
+  const pool = findVerifiedPool(input.poolAddress);
+  const poolLiquidityUsd = input.poolLiquidityUsd ?? pool?.snapshotLiquidityUsd ?? 0;
+  const anchorBasisBps = input.basisBps ?? 18;
+  const symbol = pool?.pairLabel ?? "xStock/USDC";
+
+  const scriptSha256 = sha256Hex(input.source);
+  const thresholdsFingerprint = computeThresholdsFingerprint(thresholds);
+  const lint = lintPineScript(input.source);
+
+  const { devBars, holdoutBars } = splitDevHoldout(input.bars, thresholds.devSplitRatio);
+  const medianWeekdayVol = computeMedianWeekdayVolume(input.bars);
+
+  const devMetrics = evaluateWindow(
+    input.source,
+    devBars,
+    medianWeekdayVol,
+    anchorBasisBps,
+    thresholds.maxBasisBps,
+    symbol
+  );
+  const holdoutMetrics = evaluateWindow(
+    input.source,
+    holdoutBars,
+    medianWeekdayVol,
+    anchorBasisBps,
+    thresholds.maxBasisBps,
+    symbol
+  );
+
+  const criteria: GateCriterionResult[] = [
+    {
+      id: "STATIC_LINT_ERRORS",
+      label: "Static Lint Errors",
+      passed: lint.errorCount <= thresholds.maxLintErrors,
+      actual: lint.errorCount,
+      threshold: thresholds.maxLintErrors,
+      operator: "==",
+      unit: "errors",
+    },
+    {
+      id: "MIN_TRADES_EXECUTED",
+      label: "Unseen Holdout Closed Trades",
+      passed: holdoutMetrics.closedTrades >= thresholds.minTradesExecuted,
+      actual: holdoutMetrics.closedTrades,
+      threshold: thresholds.minTradesExecuted,
+      operator: ">=",
+      unit: "trades",
+    },
+    {
+      id: "MAX_DRAWDOWN_PCT",
+      label: "Unseen Holdout Max Drawdown",
+      passed: holdoutMetrics.maxDrawdownPercent <= thresholds.maxDrawdownPct,
+      actual: holdoutMetrics.maxDrawdownPercent,
+      threshold: thresholds.maxDrawdownPct,
+      operator: "<=",
+      unit: "%",
+    },
+    {
+      id: "MAX_AVG_SLIPPAGE_DRAG_BPS",
+      label: "Avg CLMM Slippage Drag",
+      passed: holdoutMetrics.avgSlippageDragBps <= thresholds.maxAvgSlippageDragBps,
+      actual: holdoutMetrics.avgSlippageDragBps,
+      threshold: thresholds.maxAvgSlippageDragBps,
+      operator: "<=",
+      unit: "bps",
+    },
+    {
+      id: "MIN_POOL_LIQUIDITY_USD",
+      label: "Pool Liquidity Floor",
+      passed: poolLiquidityUsd >= thresholds.minPoolLiquidityUsd,
+      actual: poolLiquidityUsd,
+      threshold: thresholds.minPoolLiquidityUsd,
+      operator: ">=",
+      unit: "USD",
+    },
+    {
+      id: "MAX_WEEKEND_LOSS_SHARE_PCT",
+      label: "Weekend (Sat–Sun UTC) Loss Share",
+      passed: holdoutMetrics.weekendLossSharePct <= thresholds.maxWeekendLossSharePct,
+      actual: holdoutMetrics.weekendLossSharePct,
+      threshold: thresholds.maxWeekendLossSharePct,
+      operator: "<=",
+      unit: "%",
+    },
+    {
+      id: "MAX_BASIS_BREACH_RATE_PCT",
+      label: "Basis Spread Breach Rate",
+      passed: holdoutMetrics.basisBreachRatePct <= thresholds.maxBasisBreachRatePct,
+      actual: holdoutMetrics.basisBreachRatePct,
+      threshold: thresholds.maxBasisBreachRatePct,
+      operator: "<=",
+      unit: "%",
+    },
+  ];
+
+  const passed = criteria.every((c) => c.passed);
+  const diagnosis: string[] = [];
+
+  if (!passed) {
+    if (lint.errorCount > 0) {
+      diagnosis.push(
+        `Static Risk Linter detected ${lint.errorCount} blocking error(s) (e.g. LOOKAHEAD_BIAS).`
+      );
+    }
+    if (holdoutMetrics.weekendLossSharePct > thresholds.maxWeekendLossSharePct) {
+      diagnosis.push(
+        `${holdoutMetrics.weekendLossSharePct}% of unseen holdout losses occurred during Sat–Sun UTC weekend hours when AMM volume dropped sharply below weekday median.`
+      );
+    }
+    if (holdoutMetrics.avgSlippageDragBps > thresholds.maxAvgSlippageDragBps) {
+      diagnosis.push(
+        `Holdout average CLMM slippage drag reached ${holdoutMetrics.avgSlippageDragBps} bps (limit: ${thresholds.maxAvgSlippageDragBps} bps) due to low-liquidity entries.`
+      );
+    }
+    if (holdoutMetrics.basisBreachRatePct > thresholds.maxBasisBreachRatePct) {
+      diagnosis.push(
+        `${holdoutMetrics.basisBreachRatePct}% of holdout entries breached the ±${thresholds.maxBasisBps} bps cross-venue basis cap.`
+      );
+    }
+    if (holdoutMetrics.closedTrades < thresholds.minTradesExecuted) {
+      diagnosis.push("Zero closed trades executed in the 30% unseen holdout window.");
+    }
+    if (poolLiquidityUsd < thresholds.minPoolLiquidityUsd) {
+      diagnosis.push(
+        `Pool liquidity ($${poolLiquidityUsd.toLocaleString()}) is below the $${thresholds.minPoolLiquidityUsd.toLocaleString()} floor.`
+      );
+    }
+  }
+
+  const suggestedPatch =
+    !passed && lint.errorCount === 0 ? applySessionVolumeFilterDiff(input.source) : null;
+
+  const gatePass: GatePass | null = passed
+    ? {
+        id: `gp_${randomUUID()}`,
+        scriptSha256,
+        poolAddress: input.poolAddress,
+        thresholdsFingerprint,
+        issuedAt: new Date(nowMs).toISOString(),
+        expiresAt: new Date(nowMs + GATE_PASS_TTL_MS).toISOString(),
+        status: "ACTIVE",
+      }
+    : null;
+
+  return {
+    passed,
+    status: passed ? "PASS" : "FAIL",
+    poolAddress: input.poolAddress,
+    scriptSha256,
+    thresholdsFingerprint,
+    thresholds,
+    lint,
+    devMetrics,
+    holdoutMetrics,
+    criteria,
+    diagnosis,
+    suggestedPatch,
+    gatePass,
+  };
+}
+
+export function verifyGatePass(
+  pass: GatePass | null | undefined,
+  source: string,
+  poolAddress: string,
+  thresholdsFingerprint: string,
+  nowMs = Date.now()
+): { valid: boolean; reason?: string } {
+  if (!pass) {
+    return { valid: false, reason: "Missing GATE_PASS" };
+  }
+  if (pass.status !== "ACTIVE") {
+    return { valid: false, reason: "GATE_PASS is not active" };
+  }
+  if (Date.parse(pass.expiresAt) <= nowMs) {
+    return { valid: false, reason: "GATE_PASS expired (24h TTL)" };
+  }
+  if (pass.poolAddress !== poolAddress) {
+    return { valid: false, reason: "Pool address mismatch" };
+  }
+  if (pass.thresholdsFingerprint !== thresholdsFingerprint) {
+    return { valid: false, reason: "Thresholds fingerprint mismatch" };
+  }
+  const currentSha = sha256Hex(source);
+  if (pass.scriptSha256 !== currentSha) {
+    return { valid: false, reason: "Pine script SHA-256 changed after gate approval" };
+  }
+  return { valid: true };
+}

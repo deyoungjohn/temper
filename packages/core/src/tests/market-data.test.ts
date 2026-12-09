@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  COINGECKO_CACHE_TTLS,
-  CoinGeckoClient,
-  CoinGeckoUnsupportedEndpointError,
+  MARKET_DATA_CACHE_TTLS,
+  MarketDataClient,
+  UnsupportedEndpointError,
   VERIFIED_XSTOCKS_POOLS,
   classifyMarketRegime,
   computeBasisBps,
@@ -78,12 +78,12 @@ test("computeBasisBps and classifyMarketRegime compute exact basis and UTC regim
   assert.equal(classifyMarketRegime(Date.UTC(2026, 11, 6, 16, 0, 0) / 1000), "WEEKEND_CLOSED");
 });
 
-test("CoinGeckoClient loads 100 deterministic NVDAx fixture bars when CG_PRO_API_KEY is unset", async () => {
-  const client = new CoinGeckoClient({ apiKey: "" });
+test("MarketDataClient loads 240 deterministic NVDAx fixture bars when MARKET_DATA_API_KEY is unset", async () => {
+  const client = new MarketDataClient({ apiKey: "" });
   assert.equal(client.hasLiveApiKey, false);
 
   const bars = await client.getPoolOhlcv("49iMatQtoyabsYAQc8GafVq6aeBFVDxSRH44oiatyyw6", "1h");
-  assert.equal(bars.length, 100);
+  assert.equal(bars.length, 240);
   assert.ok(bars.some((b) => b.regime === "WEEKEND_CLOSED"));
   assert.ok(bars.some((b) => b.regime === "US_MARKET_HOURS"));
 
@@ -93,7 +93,7 @@ test("CoinGeckoClient loads 100 deterministic NVDAx fixture bars when CG_PRO_API
   assert.ok(basis.basisBps > 0);
 });
 
-test("CoinGeckoClient uses cache TTLs and filters Ondo tokens on live search", async () => {
+test("MarketDataClient uses cache TTLs and filters Ondo tokens on live search", async () => {
   const recordedTtls: number[] = [];
   const innerCache = createCacheClient({});
   const spyCache = {
@@ -147,8 +147,8 @@ test("CoinGeckoClient uses cache TTLs and filters Ondo tokens on live search", a
     throw new Error(`Unexpected URL: ${url}`);
   };
 
-  const client = new CoinGeckoClient({
-    apiKey: "cg-test-key",
+  const client = new MarketDataClient({
+    apiKey: "test-key", baseUrl: "https://mock-market-data.local/api/v3",
     cache: spyCache,
     fetchFn: mockFetch,
   });
@@ -159,19 +159,19 @@ test("CoinGeckoClient uses cache TTLs and filters Ondo tokens on live search", a
   assert.equal(results1[0]?.baseSymbol, "NVDAx");
   assert.equal(results2.length, 1);
   assert.equal(fetchCalls, 1, "second call should hit cache");
-  assert.ok(recordedTtls.includes(COINGECKO_CACHE_TTLS.poolSearchSec));
+  assert.ok(recordedTtls.includes(MARKET_DATA_CACHE_TTLS.poolSearchSec));
 
   const budget = await client.getCreditBudget();
-  assert.equal(budget.source, "coingecko-live");
+  assert.equal(budget.source, "market-data-live");
   assert.equal(budget.currentRemainingMonthlyCredits, 499500);
-  assert.ok(recordedTtls.includes(COINGECKO_CACHE_TTLS.creditKeySec));
+  assert.ok(recordedTtls.includes(MARKET_DATA_CACHE_TTLS.creditKeySec));
 });
 
-test("CoinGeckoClient blocks unsupported /liquidity_events endpoint", async () => {
-  const client = new CoinGeckoClient({ apiKey: "cg-test-key" });
+test("MarketDataClient blocks unsupported /liquidity_events endpoint", async () => {
+  const client = new MarketDataClient({ apiKey: "test-key", baseUrl: "https://mock-market-data.local/api/v3" });
   const unsafe = client as unknown as { requestJson: (path: string) => Promise<unknown> };
   await assert.rejects(
     () => unsafe.requestJson("/onchain/networks/solana/pools/abc/liquidity_events"),
-    CoinGeckoUnsupportedEndpointError
+    UnsupportedEndpointError
   );
 });

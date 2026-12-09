@@ -34,7 +34,7 @@ export interface PoolMetadata {
   reserveInUsd: number;
   volume24hUsd: number;
   priceChange24hPct: number;
-  source: "coingecko-live" | "fixture";
+  source: "market-data-live" | "fixture";
   fetchedAtIso: string;
 }
 
@@ -54,7 +54,7 @@ export interface BasisSnapshot {
   basisBps: number;
   regime: MarketRegime;
   timestampSec: number;
-  source: "coingecko-live" | "fixture";
+  source: "market-data-live" | "fixture";
 }
 
 export interface CreditBudgetStatus {
@@ -63,7 +63,7 @@ export interface CreditBudgetStatus {
   currentRemainingMonthlyCredits: number;
   currentTotalMonthlyCalls: number;
   rateLimitRpm: number;
-  source: "coingecko-live" | "fixture-fallback";
+  source: "market-data-live" | "fixture-fallback";
   polledAtIso: string;
 }
 
