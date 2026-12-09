@@ -1,0 +1,66 @@
+import type { PinePreset } from "./types.js";
+
+export const PINE_PRESETS: PinePreset[] = [
+  {
+    id: "nasdaq-ema-naive",
+    name: "Nasdaq EMA Cross (Naive 24/7)",
+    description:
+      "Classic 5/12 EMA crossover with no US market hours or volume floor filter — demonstrates weekend AMM slippage bleed on xStocks.",
+    expectedLintStatus: "CLEAN",
+    source: `//@version=5
+strategy("Nasdaq EMA Cross (Naive 24/7)", overlay=true, initial_capital=10000, default_qty_type=strategy.percent_of_equity, default_qty_value=50)
+fastLen = input.int(5, "Fast EMA")
+slowLen = input.int(12, "Slow EMA")
+fast = ta.ema(close, fastLen)
+slow = ta.ema(close, slowLen)
+plot(fast, "Fast EMA", color=color.new(#38bdf8, 0))
+plot(slow, "Slow EMA", color=color.new(#f59e0b, 0))
+if ta.crossover(fast, slow)
+    strategy.entry("Long", strategy.long)
+if ta.crossunder(fast, slow)
+    strategy.close("Long")
+`,
+  },
+  {
+    id: "us-session-guarded",
+    name: "US Session + Volume Guarded EMA",
+    description:
+      "Hardened EMA crossover restricted to UTC US market hours (14:00–21:00 UTC) with a rolling volume floor and stop-loss exit.",
+    expectedLintStatus: "CLEAN",
+    source: `//@version=5
+strategy("US Session + Volume Guarded EMA", overlay=true, initial_capital=10000, default_qty_type=strategy.percent_of_equity, default_qty_value=50)
+fast = ta.ema(close, 5)
+slow = ta.ema(close, 12)
+volFloor = ta.sma(volume, 20) * 0.6
+utcHour = hour(time, "UTC")
+inUsSession = utcHour >= 14 and utcHour < 21
+isWeekday = dayofweek(time, "UTC") != dayofweek.saturday and dayofweek(time, "UTC") != dayofweek.sunday
+plot(fast, "Fast EMA", color=color.new(#10b981, 0))
+plot(slow, "Slow EMA", color=color.new(#a855f7, 0))
+if ta.crossover(fast, slow) and inUsSession and isWeekday and volume > volFloor
+    strategy.entry("Long", strategy.long)
+    strategy.exit("Stop", from_entry="Long", stop=close * 0.96)
+if ta.crossunder(fast, slow)
+    strategy.close("Long")
+`,
+  },
+  {
+    id: "lookahead-trap",
+    name: "Flawed Lookahead Trap (Blocked)",
+    description:
+      "Demonstrates Static Risk Linter catching barmerge.lookahead_on (ERROR), repainting security, calc_on_every_tick, and unbounded risk.",
+    expectedLintStatus: "BLOCKED",
+    source: `//@version=5
+strategy("Flawed Lookahead Trap", overlay=true, calc_on_every_tick=true)
+dailyClose = request.security(syminfo.tickerid, "D", close, lookahead=barmerge.lookahead_on)
+fast = ta.ema(close, 5)
+plot(fast, "Fast EMA", color=color.new(#ef4444, 0))
+if close > dailyClose and ta.crossover(fast, ta.ema(close, 12))
+    strategy.entry("Long", strategy.long)
+`,
+  },
+];
+
+export function getPinePresetById(id: string): PinePreset | undefined {
+  return PINE_PRESETS.find((p) => p.id === id);
+}

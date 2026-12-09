@@ -1,0 +1,163 @@
+import { Session, type EngineError, type RenderSeries, type Trade } from "openpinescript";
+import type {
+  PineCandle,
+  PineEngineError,
+  PineExecutionResult,
+  PinePerformanceSummary,
+  PineRunOptions,
+  PineSeriesOutput,
+  PineSeriesPoint,
+  PineTradeOutput,
+} from "./types.js";
+
+function toPineTimeframe(tf: string | undefined): string {
+  switch (tf) {
+    case "15m":
+      return "15";
+    case "1h":
+      return "60";
+    case "1d":
+      return "D";
+    default:
+      return tf ?? "60";
+  }
+}
+
+function mapEngineError(err: EngineError): PineEngineError {
+  return {
+    phase: err.phase,
+    line: err.line,
+    col: err.col,
+    bar: err.bar,
+    message: err.message,
+    severity: err.severity,
+  };
+}
+
+function mapSeries(series: RenderSeries[], candles: PineCandle[]): PineSeriesOutput[] {
+  const outputs: PineSeriesOutput[] = [];
+
+  for (const s of series) {
+    if (s.type !== "line") continue;
+    const points: PineSeriesPoint[] = [];
+
+    for (let i = 0; i < s.data.length && i < candles.length; i++) {
+      const pt = s.data[i];
+      const candle = candles[i];
+      if (!pt || !candle) continue;
+      if ("value" in pt && typeof pt.value === "number" && Number.isFinite(pt.value)) {
+        points.push({
+          time: candle.time,
+          value: pt.value,
+          color: pt.color,
+        });
+      }
+    }
+
+    outputs.push({
+      id: s.id,
+      title: s.title,
+      pane: s.pane,
+      color: s.color,
+      points,
+    });
+  }
+
+  return outputs;
+}
+
+function mapTrades(trades: Trade[]): PineTradeOutput[] {
+  return trades.map((t) => ({
+    id: t.id,
+    entryId: t.entryId,
+    direction: t.direction,
+    entryTime: t.entryTime,
+    entryPrice: t.entryPrice,
+    exitTime: t.exitTime,
+    exitPrice: t.exitPrice,
+    qty: t.qty,
+    pnl: t.pnl,
+    entryBarIndex: t.entryBarIndex,
+    exitBarIndex: t.exitBarIndex,
+    commission: t.commission,
+  }));
+}
+
+export function runPineBacktest(
+  source: string,
+  candles: PineCandle[],
+  options: PineRunOptions = {}
+): PineExecutionResult {
+  const session = new Session();
+  session.setChart({
+    symbol: options.symbol ?? "NVDAx/USDC",
+    timeframe: toPineTimeframe(options.timeframe),
+    timezone: options.timezone ?? "UTC",
+    currency: options.currency ?? "USDC",
+  });
+
+  const compiled = session.compile(source);
+  const compileErrors = compiled.errors.map(mapEngineError);
+
+  if (compileErrors.some((e) => e.severity === "error")) {
+    return {
+      ok: false,
+      meta: compiled.meta ? { title: compiled.meta.title, type: compiled.meta.kind } : null,
+      barsProcessed: 0,
+      series: [],
+      trades: [],
+      performance: null,
+      equity: [],
+      compileErrors,
+      runtimeErrors: [],
+      warnings: [],
+    };
+  }
+
+  const sim = session.runHistory(candles);
+  const runtimeErrors = sim.errors.map(mapEngineError);
+
+  let performance: PinePerformanceSummary | null = null;
+  if (sim.performance) {
+    performance = {
+      netProfit: sim.performance.all.netProfit,
+      netProfitPercent: sim.performance.all.netProfitPercent,
+      maxDrawdown: sim.performance.all.maxDrawdown,
+      maxDrawdownPercent: sim.performance.all.maxDrawdownPercent,
+      profitFactor: sim.performance.all.profitFactor,
+      closedTrades: sim.performance.all.closedTrades,
+      winRate: sim.performance.all.percentProfitable,
+      commissionPaid: sim.performance.all.commissionPaid,
+      sharpeRatio: sim.performance.sharpeRatio,
+    };
+  } else if (sim.summary) {
+    performance = {
+      netProfit: sim.summary.netProfit,
+      netProfitPercent: 0,
+      maxDrawdown: 0,
+      maxDrawdownPercent: 0,
+      profitFactor: 0,
+      closedTrades: sim.summary.closedTrades,
+      winRate: sim.summary.winRate,
+      commissionPaid: 0,
+      sharpeRatio: 0,
+    };
+  }
+
+  return {
+    ok: runtimeErrors.every((e) => e.severity !== "error"),
+    meta: sim.meta ? { title: sim.meta.title, type: sim.meta.kind } : null,
+    barsProcessed: sim.barsProcessed,
+    series: mapSeries(sim.series, candles),
+    trades: mapTrades(sim.trades as Trade[]),
+    performance,
+    equity: sim.equity.map((pt) => ({
+      time: pt.time,
+      equity: pt.equity,
+      openPL: pt.openPL,
+    })),
+    compileErrors,
+    runtimeErrors,
+    warnings: sim.warnings ?? [],
+  };
+}
