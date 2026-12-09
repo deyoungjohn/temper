@@ -4,6 +4,7 @@ import { ClmmDepthPanel } from "@/components/ClmmDepthPanel";
 import { PageHeader } from "@/components/shell/page-header";
 import { KpiCard } from "@/components/shell/kpi-card";
 import { SectionCard } from "@/components/shell/section-card";
+import { MarketsTable } from "@/components/shell/markets-table";
 
 function formatUsd(n: number): string {
   if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(2)}M`;
@@ -60,40 +61,9 @@ export default function MarketsPage() {
       <SectionCard
         icon={Layers}
         title="Verified Solana xStocks Raydium CLMM Universe"
-        description="Solana Onchain Telemetry — only verified primary xStocks pools are allowlisted for execution."
+        description="Solana Onchain Telemetry — paginated strictly at ≤10 rows per page."
       >
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-line text-xs uppercase text-muted">
-              <tr>
-                <th className="py-3 pr-4 font-medium">Ticker</th>
-                <th className="px-4 py-3 font-medium">Pair</th>
-                <th className="px-4 py-3 font-medium">Pool Address</th>
-                <th className="px-4 py-3 text-right font-medium">Liquidity</th>
-                <th className="py-3 pl-4 text-right font-medium">24h Volume</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {primaryPools.map((pool) => (
-                <tr key={pool.poolAddress} className="hover:bg-surface-2/60">
-                  <td className="py-3 pr-4 font-mono font-semibold text-fg">
-                    {pool.ticker}
-                  </td>
-                  <td className="px-4 py-3 text-muted">{pool.pairLabel}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-muted">
-                    {pool.poolAddress}
-                  </td>
-                  <td className="px-4 py-3 text-right font-mono text-fg tabular-nums">
-                    {formatUsd(pool.snapshotLiquidityUsd)}
-                  </td>
-                  <td className="py-3 pl-4 text-right font-mono text-fg tabular-nums">
-                    {formatUsd(pool.snapshotVolume24hUsd)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <MarketsTable pools={primaryPools} />
       </SectionCard>
 
       <SectionCard

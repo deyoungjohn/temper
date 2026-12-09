@@ -10,8 +10,10 @@ import {
   ShieldAlert,
   type LucideIcon,
 } from "lucide-react";
+import * as m from "motion/react-m";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { playTabTick } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 
 export type ShellNavItem = {
@@ -56,27 +58,37 @@ export function ShellNav({
         return (
           <li
             key={item.href}
-            className={animate ? "animate-row-in" : undefined}
+            className={cn("relative", animate && "animate-row-in")}
             style={animate ? { animationDelay: `${index * 30}ms` } : undefined}
           >
             <Link
               href={item.href}
-              onClick={onNavigate}
+              onClick={() => {
+                playTabTick();
+                onNavigate?.();
+              }}
               aria-current={active ? "page" : undefined}
               title={collapsed ? item.label : undefined}
               className={cn(
-                "flex h-10 items-center gap-3 rounded-[12px] text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/30",
+                "relative flex h-10 items-center gap-3 rounded-[10px] text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
                 collapsed ? "justify-center" : "px-3",
                 active
-                  ? "bg-accent text-accent-ink shadow-[0_0_0_1px_var(--accent-hover)]"
+                  ? "text-accent-ink"
                   : "text-muted hover:bg-surface-2 hover:text-fg"
               )}
             >
-              <IconComp className="size-[18px] shrink-0" />
+              {active ? (
+                <m.span
+                  layoutId="temper-sidebar-active-pill"
+                  transition={{ type: "spring", stiffness: 460, damping: 36 }}
+                  className="pointer-events-none absolute inset-0 rounded-[10px] bg-accent shadow-[0_2px_10px_rgba(41,98,255,0.35)]"
+                />
+              ) : null}
+              <IconComp className="relative z-10 size-[18px] shrink-0" />
               {collapsed ? (
                 <span className="sr-only">{item.label}</span>
               ) : (
-                <span className="truncate">{item.label}</span>
+                <span className="relative z-10 truncate">{item.label}</span>
               )}
             </Link>
           </li>

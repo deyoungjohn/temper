@@ -47,3 +47,5 @@ export function playSelectTick(enabled = true): void {
     // Ignore autoplay or audio context errors
   }
 }
+
+export const playTabTick = playSelectTick;

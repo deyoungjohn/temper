@@ -8,91 +8,98 @@
 @tailwind utilities;
 
 :root {
-  /* Expo-inspired neutral black & white foundation with subtle accents */
+  /* TradingView Light Theme — Crisp Porcelain + Electric Blue + Bull/Bear Accents */
   --bg: #ffffff;
-  --bg-soft: #fafafa;
+  --bg-soft: #f0f3fa;
   --surface: #ffffff;
-  --surface-2: #f0f0f3;
-  --surface-dark: #171717;
-  --surface-dark-elevated: #1a1a1a;
-  --text: #171717;
-  --muted: #60646c;
-  --muted-soft: #999999;
-  --border: #dcdee0;
-  --border-soft: #f0f0f3;
+  --surface-2: #f0f3fa;
+  --surface-dark: #131722;
+  --surface-dark-elevated: #1e222d;
+  --text: #131722;
+  --muted: #787b86;
+  --muted-soft: #9598a1;
+  --border: #e0e3eb;
+  --border-soft: #f0f3fa;
 
-  /* Primary CTA: pure black (never saturated blue) */
-  --accent: #000000;
-  --accent-hover: #1a1a1a;
+  /* TradingView Signature Electric Blue */
+  --accent: #2962ff;
+  --accent-hover: #1e53e5;
   --accent-ink: #ffffff;
-  --accent-text: #171717;
+  --accent-text: #2962ff;
 
-  /* Inline link accent (reserved for inline text links only) */
-  --link: #0d74ce;
-  --link-secondary: #476cff;
-  --link-bright: #47c2ff;
+  --link: #2962ff;
+  --link-secondary: #1e53e5;
+  --link-bright: #5b9cf6;
 
-  /* Hero-only atmospheric sky wash */
-  --sky-light: #cfe7ff;
-  --sky-mid: #a8c8e8;
+  /* Hero atmospheric wash (subtle TradingView blue glow) */
+  --sky-light: #e3f2fd;
+  --sky-mid: #bbdefb;
 
-  /* Semantic accents */
-  --success: #16a34a;
-  --success-bg: #dcfce7;
-  --warn: #ab6400;
-  --warn-bg: #fef3c7;
-  --preview: #8145b5;
-  --preview-bg: #f3e8ff;
-  --danger: #dc2626;
-  --danger-bg: #fee2e2;
-  --info: #0d74ce;
-  --info-bg: #e0f2fe;
-  --scrim: rgba(23, 23, 23, 0.45);
+  /* TradingView Semantic Market Colors */
+  --success: #089981;
+  --success-bg: rgba(8, 153, 129, 0.12);
+  --warn: #fb8c00;
+  --warn-bg: rgba(251, 140, 0, 0.14);
+  --preview: #7b61ff;
+  --preview-bg: rgba(123, 97, 255, 0.12);
+  --danger: #f23645;
+  --danger-bg: rgba(242, 54, 69, 0.12);
+  --info: #2962ff;
+  --info-bg: rgba(41, 98, 255, 0.12);
+  --scrim: rgba(19, 23, 34, 0.52);
 
   --control-radius: 8px;
   --card-radius: 12px;
-  --card-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+  --card-shadow: 0 2px 10px rgba(19, 23, 34, 0.05);
 }
 
 :root[data-theme="dark"] {
-  --bg: #0a0a0c;
-  --bg-soft: #111114;
-  --surface: #141417;
-  --surface-2: #1c1c21;
-  --surface-dark: #171717;
-  --surface-dark-elevated: #1f1f24;
-  --text: #f5f5f7;
-  --muted: #b0b4ba;
-  --muted-soft: #71717a;
-  --border: #26262c;
-  --border-soft: #1c1c22;
+  /* TradingView Dark Theme — Midnight Slate #131722 + Elevated #1E222D */
+  --bg: #131722;
+  --bg-soft: #181c27;
+  --surface: #1e222d;
+  --surface-2: #2a2e39;
+  --surface-dark: #131722;
+  --surface-dark-elevated: #1e222d;
+  --text: #d1d4dc;
+  --muted: #787b86;
+  --muted-soft: #5d606b;
+  --border: #2a2e39;
+  --border-soft: #222631;
 
-  --accent: #ffffff;
-  --accent-hover: #e5e5e7;
-  --accent-ink: #000000;
-  --accent-text: #ffffff;
+  /* TradingView Electric Blue pops cleanly on #131722 / #1E222D */
+  --accent: #2962ff;
+  --accent-hover: #1e53e5;
+  --accent-ink: #ffffff;
+  --accent-text: #5b9cf6;
 
-  --link: #47c2ff;
-  --link-secondary: #7aa2ff;
-  --link-bright: #47c2ff;
+  --link: #5b9cf6;
+  --link-secondary: #2962ff;
+  --link-bright: #5b9cf6;
 
-  /* Subtle dark-mode midnight sky wash for hero */
-  --sky-light: #132c47;
-  --sky-mid: #0c1b2e;
+  /* Subtle dark TradingView blue hero glow */
+  --sky-light: rgba(41, 98, 255, 0.22);
+  --sky-mid: rgba(8, 153, 129, 0.12);
 
-  --success: #22c55e;
-  --success-bg: rgba(34, 197, 94, 0.14);
-  --warn: #f59e0b;
-  --warn-bg: rgba(245, 158, 11, 0.14);
-  --preview: #a855f7;
-  --preview-bg: rgba(168, 85, 247, 0.14);
-  --danger: #eb8e90;
-  --danger-bg: rgba(235, 142, 144, 0.14);
-  --info: #47c2ff;
-  --info-bg: rgba(71, 194, 255, 0.14);
-  --scrim: rgba(0, 0, 0, 0.72);
+  --success: #089981;
+  --success-bg: rgba(8, 153, 129, 0.18);
+  --warn: #fb8c00;
+  --warn-bg: rgba(251, 140, 0, 0.18);
+  --preview: #9575ff;
+  --preview-bg: rgba(123, 97, 255, 0.18);
+  --danger: #f23645;
+  --danger-bg: rgba(242, 54, 69, 0.18);
+  --info: #5b9cf6;
+  --info-bg: rgba(41, 98, 255, 0.18);
+  --scrim: rgba(9, 12, 20, 0.78);
 
-  --card-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  --card-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+}
+
+html {
+  /* Prevent horizontal App Shell jitter when switching between short and tall routes */
+  scrollbar-gutter: stable;
+  overflow-y: scroll;
 }
 
 html,
@@ -119,13 +126,13 @@ body {
   z-index: 1;
 }
 
-/* Hero atmospheric sky wash (hero section only) */
+/* Hero atmospheric wash */
 .hero-sky-wash {
   background: radial-gradient(
-      ellipse 85% 60% at 50% 0%,
+      ellipse 80% 55% at 50% 0%,
       var(--sky-light) 0%,
-      color-mix(in srgb, var(--sky-mid) 35%, transparent) 48%,
-      transparent 78%
+      var(--sky-mid) 36%,
+      transparent 74%
     ),
     var(--bg);
 }

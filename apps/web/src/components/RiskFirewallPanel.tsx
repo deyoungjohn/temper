@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { MotionPagination } from "./motion/pagination";
 import type {
   BlockedTradeRecord,
   FirewallDecision,
@@ -25,6 +26,7 @@ export function RiskFirewallPanel({
   const [lastDecision, setLastDecision] = useState<FirewallDecision | null>(null);
   const [memoPreview, setMemoPreview] = useState<{ json: string; bytes: number } | null>(null);
   const [blockedLog, setBlockedLog] = useState<BlockedTradeRecord[]>([]);
+  const [logPage, setLogPage] = useState(1);
 
   const runFirewallCheck = async (overrides?: {
     basisBpsOverride?: number;
@@ -168,14 +170,14 @@ export function RiskFirewallPanel({
           {blockedLog.length === 0 ? (
             <div className="text-xs text-muted">No blocked trades recorded in this session yet.</div>
           ) : (
-            <div className="max-h-40 space-y-2 overflow-auto">
-              {blockedLog.map((b) => (
+            <div className="space-y-2">
+              {blockedLog.slice((logPage - 1) * 5, logPage * 5).map((b) => (
                 <div
                   key={b.id}
                   className="rounded border border-line bg-surface p-2 text-[11px]"
                 >
                   <div className="flex items-center justify-between font-mono">
-                    <span className="font-semibold text-rose-300">{b.reason}</span>
+                    <span className="font-semibold text-danger">{b.reason}</span>
                     <span className="text-muted">
                       ${b.notionalUsd} · {b.basisBps.toFixed(1)} bps
                     </span>
@@ -183,6 +185,14 @@ export function RiskFirewallPanel({
                   <div className="mt-0.5 text-fg">{b.detail}</div>
                 </div>
               ))}
+              {blockedLog.length > 5 && (
+                <MotionPagination
+                  page={logPage}
+                  totalItems={blockedLog.length}
+                  pageSize={5}
+                  onPageChange={setLogPage}
+                />
+              )}
             </div>
           )}
         </div>
