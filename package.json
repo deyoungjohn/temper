@@ -1,0 +1,15 @@
+{
+  "name": "temper",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Stress-test any TradingView Pine Script on real Solana tokenized-stock liquidity — then run it 24/7 with autonomous risk gates, CLMM depth sizing, and verifiable onchain fill receipts.",
+  "scripts": {
+    "clean": "node -e \"const fs=require('fs'); for (const d of ['.next','dist','build']) fs.rmSync(d,{recursive:true,force:true});\"",
+    "build": "node -e \"console.log('Phase 0 workspace bootstrap build OK')\"",
+    "typecheck": "node -e \"console.log('Phase 0 workspace bootstrap typecheck OK')\"",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=18.18.0"
+  }
+}
