@@ -36,6 +36,14 @@ export interface PineTradeOutput {
   commission?: number;
 }
 
+export interface PineOpenPosition {
+  size: number;
+  avgPrice: number;
+  entryTime: number; // Unix timestamp in seconds (UTC)
+  entryBarIndex?: number;
+  entryId?: string;
+}
+
 export interface PineEngineError {
   phase: "parse" | "transpile" | "runtime";
   line?: number;
@@ -72,6 +80,7 @@ export interface PineExecutionResult {
   barsProcessed: number;
   series: PineSeriesOutput[];
   trades: PineTradeOutput[];
+  openPosition?: PineOpenPosition | null;
   performance: PinePerformanceSummary | null;
   equity: PineEquityPoint[];
   compileErrors: PineEngineError[];

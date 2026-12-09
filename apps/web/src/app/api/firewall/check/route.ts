@@ -12,17 +12,30 @@ import {
 } from "@temper/core";
 
 interface FirewallCheckBody {
-  source: string;
-  poolAddress: string;
-  thresholdsFingerprint: string;
-  gatePass: GatePass | null;
+  source?: string;
+  poolAddress?: string;
+  thresholdsFingerprint?: string;
+  gatePass?: GatePass | null;
   notionalUsd?: number;
   basisBpsOverride?: number;
   dailyLossOverride?: number;
 }
 
 export async function POST(request: Request) {
-  const body = (await request.json()) as FirewallCheckBody;
+  let body: FirewallCheckBody;
+  try {
+    body = (await request.json()) as FirewallCheckBody;
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
+  }
+
+  if (!body || typeof body.source !== "string" || !body.source.trim() || typeof body.poolAddress !== "string" || !body.poolAddress.trim()) {
+    return NextResponse.json(
+      { error: "Both source and poolAddress are required." },
+      { status: 400 }
+    );
+  }
+
   const pool = findVerifiedPool(body.poolAddress);
   const md = new MarketDataClient();
   const basis = await md.getBasisSnapshot(body.poolAddress);
@@ -40,6 +53,9 @@ export async function POST(request: Request) {
     (pool ? ALLOWLISTED_XSTOCKS_MINTS[pool.ticker] : undefined) ??
     ALLOWLISTED_XSTOCKS_MINTS.NVDAx!;
 
+  const thresholdsFingerprint = body.thresholdsFingerprint ?? "";
+  const gatePass = body.gatePass ?? null;
+
   const decision = evaluateRiskFirewall(
     {
       strategyId: "terminal-preview",
@@ -52,9 +68,9 @@ export async function POST(request: Request) {
       simulatedPriceUsd: basis.solanaPoolPriceUsd,
       mode: "AUTO",
       source: body.source,
-      thresholdsFingerprint: body.thresholdsFingerprint,
+      thresholdsFingerprint,
     },
-    body.gatePass,
+    gatePass,
     {
       poolLiquidityUsd: pool?.snapshotLiquidityUsd ?? 0,
       basisBps,
@@ -65,12 +81,12 @@ export async function POST(request: Request) {
   );
 
   let memoJson: string | null = null;
-  if (decision.allowed && body.gatePass) {
+  if (decision.allowed && gatePass) {
     const receipt = createCompactMemoReceipt({
       pool: body.poolAddress,
-      scriptSha256: body.gatePass.scriptSha256,
-      gatePassId: body.gatePass.id,
-      thresholdsFingerprint: body.thresholdsFingerprint,
+      scriptSha256: gatePass.scriptSha256,
+      gatePassId: gatePass.id,
+      thresholdsFingerprint,
       signalPriceUsd: basis.solanaPoolPriceUsd,
       simPriceUsd: basis.solanaPoolPriceUsd,
       jupPriceUsd: Number(
