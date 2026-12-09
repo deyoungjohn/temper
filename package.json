@@ -2,7 +2,7 @@
   "name": "temper",
   "version": "0.1.0",
   "private": true,
-  "description": "Stress-test any TradingView Pine Script on real Solana tokenized-stock liquidity — then run it 24/7 with autonomous risk gates, CLMM depth sizing, and verifiable onchain fill receipts.",
+  "description": "Stress-test any TradingView Pine Script on real Solana tokenized-stock liquidity \u2014 then run it 24/7 with autonomous risk gates, CLMM depth sizing, and verifiable onchain fill receipts.",
   "workspaces": [
     "packages/*",
     "apps/*"
@@ -20,5 +20,8 @@
   },
   "engines": {
     "node": ">=18.18.0"
+  },
+  "overrides": {
+    "uuid": "8.3.2"
   }
 }

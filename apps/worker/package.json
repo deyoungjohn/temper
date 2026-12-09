@@ -10,6 +10,10 @@
     "start": "node dist/index.js"
   },
   "dependencies": {
-    "@temper/core": "*"
+    "@temper/core": "*",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2"
   }
 }

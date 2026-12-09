@@ -25,6 +25,7 @@
     "test": "node --test dist/tests/*.test.js"
   },
   "dependencies": {
+    "@solana/web3.js": "^1.99.0",
     "@upstash/redis": "^1.34.3",
     "drizzle-orm": "^0.38.3",
     "openpinescript": "^0.2.2",
