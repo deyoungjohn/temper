@@ -1,0 +1,433 @@
+"use client";
+
+import { useMemo, useRef, useState } from "react";
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  FileCode2,
+  ShieldAlert,
+  ShieldCheck,
+} from "lucide-react";
+import type { LintReport } from "@temper/core";
+import type { PineExecutionResult } from "@temper/core/pine";
+import { playTabTick } from "@/lib/sound";
+
+interface PineCodeEditorProps {
+  source: string;
+  onChange: (next: string) => void;
+  lintReport: LintReport;
+  compileErrors: PineExecutionResult["compileErrors"];
+  presetName?: string;
+}
+
+const KEYWORDS = new Set([
+  "if",
+  "else",
+  "for",
+  "to",
+  "by",
+  "while",
+  "switch",
+  "and",
+  "or",
+  "not",
+  "true",
+  "false",
+  "na",
+  "var",
+  "varip",
+  "strategy",
+  "indicator",
+  "input",
+  "plot",
+  "plotshape",
+  "hline",
+  "fill",
+  "alertcondition",
+  "color",
+  "ta",
+  "math",
+  "request",
+  "barstate",
+]);
+
+const BUILTINS = new Set([
+  "close",
+  "open",
+  "high",
+  "low",
+  "volume",
+  "hl2",
+  "hlc3",
+  "ohlc4",
+  "time",
+  "hour",
+  "minute",
+  "dayofweek",
+  "dayofmonth",
+  "bar_index",
+]);
+
+function highlightPineLine(line: string): Array<{ text: string; className: string }> {
+  // Handle full-line or trailing comment
+  const commentIdx = line.indexOf("//");
+  const codePart = commentIdx >= 0 ? line.slice(0, commentIdx) : line;
+  const commentPart = commentIdx >= 0 ? line.slice(commentIdx) : "";
+
+  const tokens: Array<{ text: string; className: string }> = [];
+  const regex =
+    /("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|#[0-9a-fA-F]{3,8}\b|\b\d+(?:\.\d+)?\b|\b[A-Za-z_][A-Za-z0-9_]*\b|[^\sA-Za-z0-9_"#']+|\s+)/g;
+
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(codePart)) !== null) {
+    const t = match[0];
+    if (t.startsWith('"') || t.startsWith("'")) {
+      tokens.push({ text: t, className: "text-[#089981]" });
+    } else if (t.startsWith("#") && /^#[0-9a-fA-F]{3,8}$/.test(t)) {
+      tokens.push({ text: t, className: "text-[#fb8c00]" });
+    } else if (/^\d/.test(t)) {
+      tokens.push({ text: t, className: "text-[#fb8c00]" });
+    } else if (KEYWORDS.has(t)) {
+      tokens.push({ text: t, className: "text-[#5b9cf6] font-medium" });
+    } else if (BUILTINS.has(t)) {
+      tokens.push({ text: t, className: "text-[#c084fc]" });
+    } else {
+      tokens.push({ text: t, className: "text-fg" });
+    }
+  }
+
+  if (commentPart) {
+    tokens.push({ text: commentPart, className: "text-muted italic" });
+  }
+  if (tokens.length === 0) {
+    tokens.push({ text: " ", className: "" });
+  }
+  return tokens;
+}
+
+export function PineCodeEditor({
+  source,
+  onChange,
+  lintReport,
+  compileErrors,
+  presetName,
+}: PineCodeEditorProps) {
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const preRef = useRef<HTMLPreElement | null>(null);
+  const gutterRef = useRef<HTMLDivElement | null>(null);
+
+  const [copied, setCopied] = useState(false);
+  const [cursor, setCursor] = useState({ line: 1, col: 1 });
+  const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
+
+  const lines = useMemo(() => source.split("\n"), [source]);
+  const highlightedLines = useMemo(
+    () => lines.map((l) => highlightPineLine(l)),
+    [lines]
+  );
+
+  const lineSeverityMap = useMemo(() => {
+    const map = new Map<number, "ERROR" | "WARN">();
+    for (const d of lintReport.diagnostics) {
+      const prev = map.get(d.line);
+      if (!prev || d.severity === "ERROR") {
+        map.set(d.line, d.severity);
+      }
+    }
+    return map;
+  }, [lintReport]);
+
+  const totalIssues = lintReport.diagnostics.length + compileErrors.length;
+
+  const syncScroll = () => {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    if (preRef.current) {
+      preRef.current.scrollTop = ta.scrollTop;
+      preRef.current.scrollLeft = ta.scrollLeft;
+    }
+    if (gutterRef.current) {
+      gutterRef.current.scrollTop = ta.scrollTop;
+    }
+  };
+
+  const updateCursor = () => {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    const before = ta.value.slice(0, ta.selectionStart);
+    const parts = before.split("\n");
+    setCursor({ line: parts.length, col: (parts[parts.length - 1]?.length ?? 0) + 1 });
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Tab") {
+      e.preventDefault();
+      const ta = e.currentTarget;
+      const start = ta.selectionStart;
+      const end = ta.selectionEnd;
+      const next = source.slice(0, start) + "    " + source.slice(end);
+      onChange(next);
+      requestAnimationFrame(() => {
+        ta.selectionStart = ta.selectionEnd = start + 4;
+        updateCursor();
+      });
+    }
+  };
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(source);
+      playTabTick();
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  const fileSlug = presetName
+    ? `${presetName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24)}.pine`
+    : "strategy.pine";
+
+  return (
+    <div className="flex h-full min-h-[480px] flex-col overflow-hidden rounded-card border border-line bg-surface shadow-card">
+      {/* IDE Tab Header */}
+      <div className="flex items-center justify-between gap-2 border-b border-line bg-bg-soft/80 px-3 py-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="hidden items-center gap-1.5 sm:flex" aria-hidden="true">
+            <span className="h-2.5 w-2.5 rounded-full bg-danger/70" />
+            <span className="h-2.5 w-2.5 rounded-full bg-warn/70" />
+            <span className="h-2.5 w-2.5 rounded-full bg-success/70" />
+          </div>
+          <div className="flex min-w-0 items-center gap-1.5 rounded-[7px] border border-line bg-surface px-2.5 py-1 text-xs font-medium text-fg">
+            <FileCode2 className="size-3.5 shrink-0 text-accent" />
+            <span className="truncate font-mono text-[11px]">{fileSlug}</span>
+            <span className="rounded bg-info-bg px-1.5 py-0.2 font-mono text-[9px] font-semibold text-info">
+              v5
+            </span>
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={handleCopy}
+            title="Copy Pine Script"
+            className="inline-flex h-7 items-center gap-1 rounded-[7px] border border-line bg-surface px-2 text-[11px] font-medium text-muted transition-colors hover:text-fg"
+          >
+            {copied ? (
+              <>
+                <Check className="size-3 text-success" />
+                <span className="text-success">Copied</span>
+              </>
+            ) : (
+              <>
+                <Copy className="size-3" />
+                <span>Copy</span>
+              </>
+            )}
+          </button>
+
+          <span
+            className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold ${
+              lintReport.blocksLiveGate
+                ? "bg-danger-bg text-danger"
+                : lintReport.warningCount > 0
+                ? "bg-warn-bg text-warn"
+                : "bg-success-bg text-success"
+            }`}
+          >
+            {lintReport.blocksLiveGate
+              ? `BLOCKED (${lintReport.errorCount} ERR)`
+              : lintReport.warningCount > 0
+              ? `${lintReport.warningCount} WARN`
+              : "LINT CLEAN"}
+          </span>
+        </div>
+      </div>
+
+      {/* Synchronized Gutter + Syntax-Highlighted Code Viewport (flex-1 stretches to match right column) */}
+      <div className="relative flex min-h-0 flex-1 overflow-hidden bg-bg">
+        {/* Line Number Gutter */}
+        <div
+          ref={gutterRef}
+          aria-hidden="true"
+          className="w-11 shrink-0 select-none overflow-hidden border-r border-line bg-bg-soft/60 py-3 text-right font-mono text-[12px] leading-6 text-muted-soft"
+        >
+          {lines.map((_, i) => {
+            const lineNum = i + 1;
+            const sev = lineSeverityMap.get(lineNum);
+            const isActive = cursor.line === lineNum;
+            return (
+              <div
+                key={lineNum}
+                className={`flex items-center justify-end gap-1 px-2 ${
+                  sev === "ERROR"
+                    ? "bg-danger-bg font-semibold text-danger"
+                    : sev === "WARN"
+                    ? "bg-warn-bg font-semibold text-warn"
+                    : isActive
+                    ? "bg-surface-2/70 font-medium text-fg"
+                    : ""
+                }`}
+              >
+                {sev ? (
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      sev === "ERROR" ? "bg-danger" : "bg-warn"
+                    }`}
+                  />
+                ) : null}
+                <span>{lineNum}</span>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Overlaid Highlighted Layer + Editable Textarea (whitespace-pre prevents line-number drift) */}
+        <div className="relative min-w-0 flex-1 overflow-hidden">
+          <pre
+            ref={preRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 m-0 overflow-hidden whitespace-pre p-3 font-mono text-[12px] leading-6"
+          >
+            {highlightedLines.map((lineTokens, idx) => {
+              const lineNum = idx + 1;
+              const sev = lineSeverityMap.get(lineNum);
+              const isActive = cursor.line === lineNum;
+              return (
+                <div
+                  key={lineNum}
+                  className={
+                    sev === "ERROR"
+                      ? "bg-danger-bg/60"
+                      : sev === "WARN"
+                      ? "bg-warn-bg/50"
+                      : isActive
+                      ? "bg-surface-2/35"
+                      : ""
+                  }
+                >
+                  {lineTokens.map((tok, tIdx) => (
+                    <span key={tIdx} className={tok.className}>
+                      {tok.text}
+                    </span>
+                  ))}
+                </div>
+              );
+            })}
+          </pre>
+
+          <textarea
+            ref={textareaRef}
+            value={source}
+            onChange={(e) => {
+              onChange(e.target.value);
+              updateCursor();
+            }}
+            onScroll={syncScroll}
+            onClick={updateCursor}
+            onKeyUp={updateCursor}
+            onKeyDown={handleKeyDown}
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
+            wrap="off"
+            aria-label="Pine Script Editor"
+            className="absolute inset-0 h-full w-full resize-none overflow-auto whitespace-pre bg-transparent p-3 font-mono text-[12px] leading-6 text-transparent caret-fg selection:bg-accent/30 focus:outline-none"
+          />
+        </div>
+      </div>
+
+      {/* Folded Compact Static Linter & IDE Status Bar (docked inside the editor card) */}
+      <div className="border-t border-line bg-bg-soft/90">
+        {diagnosticsOpen && totalIssues > 0 && (
+          <div className="max-h-36 space-y-1.5 overflow-y-auto border-b border-line p-2.5 text-[11px]">
+            {lintReport.diagnostics.map((d, idx) => (
+              <div
+                key={`${d.ruleId}-${d.line}-${idx}`}
+                className={`rounded-[7px] border px-2.5 py-1.5 ${
+                  d.severity === "ERROR"
+                    ? "border-danger/30 bg-danger-bg/60"
+                    : "border-warn/30 bg-warn-bg/60"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 font-mono">
+                  <span
+                    className={`font-semibold ${
+                      d.severity === "ERROR" ? "text-danger" : "text-warn"
+                    }`}
+                  >
+                    [{d.severity}] {d.ruleId}
+                  </span>
+                  <span className="text-muted">
+                    Ln {d.line}:{d.column}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-fg">{d.message}</p>
+              </div>
+            ))}
+            {compileErrors.map((e, i) => (
+              <div
+                key={`ce-${i}`}
+                className="rounded-[7px] border border-danger/30 bg-danger-bg/60 px-2.5 py-1.5 font-mono text-danger"
+              >
+                Compile Error {e.line ? `(Ln ${e.line})` : ""}: {e.message}
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-[11px]">
+          <button
+            type="button"
+            onClick={() => {
+              if (totalIssues > 0) {
+                playTabTick();
+                setDiagnosticsOpen((v) => !v);
+              }
+            }}
+            className={`inline-flex items-center gap-1.5 font-medium ${
+              totalIssues > 0 ? "cursor-pointer hover:underline" : "cursor-default"
+            } ${
+              lintReport.blocksLiveGate || compileErrors.length > 0
+                ? "text-danger"
+                : lintReport.warningCount > 0
+                ? "text-warn"
+                : "text-success"
+            }`}
+          >
+            {totalIssues === 0 ? (
+              <>
+                <ShieldCheck className="size-3.5 shrink-0" />
+                <span>Static Linter: 0 issues · Lookahead &amp; repainting clean</span>
+              </>
+            ) : (
+              <>
+                <ShieldAlert className="size-3.5 shrink-0" />
+                <span>
+                  Static Linter: {totalIssues} diagnostic{totalIssues === 1 ? "" : "s"}
+                </span>
+                {diagnosticsOpen ? (
+                  <ChevronDown className="size-3.5" />
+                ) : (
+                  <ChevronUp className="size-3.5" />
+                )}
+              </>
+            )}
+          </button>
+
+          <div className="flex items-center gap-3 font-mono text-[10px] text-muted tabular-nums">
+            <span>
+              Ln {cursor.line}, Col {cursor.col}
+            </span>
+            <span>{lines.length} lines</span>
+            <span>OpenPineScript</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

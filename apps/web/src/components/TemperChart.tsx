@@ -28,8 +28,56 @@ interface TemperChartProps {
   basis: BasisSnapshot | null;
 }
 
+const INDICATOR_PALETTE = ["#2962ff", "#fb8c00", "#7b61ff", "#089981"];
+
 function toUtcTime(sec: number): UTCTimestamp {
   return sec as UTCTimestamp;
+}
+
+function IndicatorSwitch({
+  label,
+  checked,
+  color,
+  onToggle,
+}: {
+  label: string;
+  checked: boolean;
+  color: string;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => {
+        playTabTick();
+        onToggle();
+      }}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+        checked
+          ? "border-line bg-surface-2 text-fg"
+          : "border-line/60 bg-transparent text-muted opacity-65 hover:opacity-100"
+      }`}
+    >
+      <span
+        className="h-2 w-2 rounded-full transition-opacity"
+        style={{ backgroundColor: color, opacity: checked ? 1 : 0.35 }}
+      />
+      <span>{label}</span>
+      <span
+        className={`relative inline-flex h-3.5 w-6 items-center rounded-full transition-colors ${
+          checked ? "bg-accent" : "bg-line"
+        }`}
+      >
+        <span
+          className={`inline-block h-2.5 w-2.5 rounded-full bg-white shadow-sm transition-transform ${
+            checked ? "translate-x-3" : "translate-x-0.5"
+          }`}
+        />
+      </span>
+    </button>
+  );
 }
 
 export function TemperChart({
@@ -42,10 +90,19 @@ export function TemperChart({
 }: TemperChartProps) {
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme !== "light";
+
+  // Individual switches so the user can turn off/on any indicator or overlay
+  const [hiddenIndicators, setHiddenIndicators] = useState<Record<string, boolean>>({});
+  const [showSessions, setShowSessions] = useState(true);
+  const [showBasisPane, setShowBasisPane] = useState(true);
   const [showMarkers, setShowMarkers] = useState(false);
 
   const mainContainerRef = useRef<HTMLDivElement | null>(null);
   const basisContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const toggleIndicator = (title: string) => {
+    setHiddenIndicators((prev) => ({ ...prev, [title]: !prev[title] }));
+  };
 
   const basisSeriesData = useMemo(() => {
     if (bars.length === 0) return [];
@@ -71,8 +128,8 @@ export function TemperChart({
 
   useEffect(() => {
     const mainEl = mainContainerRef.current;
-    const basisEl = basisContainerRef.current;
-    if (!mainEl || !basisEl || bars.length === 0) return;
+    const basisEl = showBasisPane ? basisContainerRef.current : null;
+    if (!mainEl || bars.length === 0) return;
 
     const bgHex = isDark ? "#131722" : "#ffffff";
     const textHex = isDark ? "#9598a1" : "#787b86";
@@ -102,35 +159,37 @@ export function TemperChart({
         barSpacing: 8,
       },
       width: mainEl.clientWidth,
-      height: 340,
+      height: showBasisPane ? 330 : 450,
     });
 
-    // Subtle background regime highlight for weekend / extended hours
-    const regimeBg = mainChart.addSeries(HistogramSeries, {
-      priceScaleId: "regime-bg",
-      priceLineVisible: false,
-      lastValueVisible: false,
-    });
-    mainChart.priceScale("regime-bg").applyOptions({
-      scaleMargins: { top: 0, bottom: 0 },
-      visible: false,
-    });
-    regimeBg.setData(
-      bars.map((b) => ({
-        time: toUtcTime(b.timestampSec),
-        value: b.regime === "US_MARKET_HOURS" ? 0 : 1,
-        color:
-          b.regime === "WEEKEND_CLOSED"
-            ? isDark
-              ? "rgba(242, 54, 69, 0.08)"
-              : "rgba(242, 54, 69, 0.07)"
-            : b.regime === "EXTENDED_HOURS"
-            ? isDark
-              ? "rgba(251, 140, 0, 0.06)"
-              : "rgba(251, 140, 0, 0.06)"
-            : "rgba(0,0,0,0)",
-      }))
-    );
+    // Optional weekend / extended-hours background shading
+    if (showSessions) {
+      const regimeBg = mainChart.addSeries(HistogramSeries, {
+        priceScaleId: "regime-bg",
+        priceLineVisible: false,
+        lastValueVisible: false,
+      });
+      mainChart.priceScale("regime-bg").applyOptions({
+        scaleMargins: { top: 0, bottom: 0 },
+        visible: false,
+      });
+      regimeBg.setData(
+        bars.map((b) => ({
+          time: toUtcTime(b.timestampSec),
+          value: b.regime === "US_MARKET_HOURS" ? 0 : 1,
+          color:
+            b.regime === "WEEKEND_CLOSED"
+              ? isDark
+                ? "rgba(242, 54, 69, 0.08)"
+                : "rgba(242, 54, 69, 0.07)"
+              : b.regime === "EXTENDED_HOURS"
+              ? isDark
+                ? "rgba(251, 140, 0, 0.06)"
+                : "rgba(251, 140, 0, 0.06)"
+              : "rgba(0,0,0,0)",
+        }))
+      );
+    }
 
     // TradingView official Bull (#089981) & Bear (#F23645) candlesticks
     const candles = mainChart.addSeries(CandlestickSeries, {
@@ -151,11 +210,11 @@ export function TemperChart({
       }))
     );
 
-    // Pine overlay plots (Fast EMA in TradingView Electric Blue, Slow EMA in Amber)
-    const palette = ["#2962ff", "#fb8c00", "#7b61ff", "#089981"];
+    // Individual toggleable Pine overlay indicators
     series.forEach((s, idx) => {
+      if (hiddenIndicators[s.title]) return;
       const line = mainChart.addSeries(LineSeries, {
-        color: palette[idx % palette.length],
+        color: INDICATOR_PALETTE[idx % INDICATOR_PALETTE.length],
         lineWidth: 2,
         title: s.title,
         priceLineVisible: false,
@@ -171,7 +230,7 @@ export function TemperChart({
       }
     });
 
-    // Clean, unobtrusive arrow-only trade markers (OFF by default to prevent candle clutter)
+    // Optional clean arrow-only trade markers
     if (showMarkers && trades.length > 0) {
       const markers: SeriesMarker<Time>[] = [];
       for (const t of trades.slice(-20)) {
@@ -194,80 +253,84 @@ export function TemperChart({
       createSeriesMarkers(candles, markers);
     }
 
-    // Basis spread sub-pane
-    const basisChart: IChartApi = createChart(basisEl, {
-      layout: commonLayout,
-      grid: {
-        vertLines: { color: gridHex },
-        horzLines: { color: gridHex },
-      },
-      crosshair: { mode: 0 },
-      rightPriceScale: { borderColor: borderHex },
-      timeScale: {
-        borderColor: borderHex,
-        timeVisible: true,
-        secondsVisible: false,
-        rightOffset: 6,
-        barSpacing: 8,
-      },
-      width: basisEl.clientWidth,
-      height: 120,
-    });
+    let basisChart: IChartApi | null = null;
+    if (showBasisPane && basisEl) {
+      basisChart = createChart(basisEl, {
+        layout: commonLayout,
+        grid: {
+          vertLines: { color: gridHex },
+          horzLines: { color: gridHex },
+        },
+        crosshair: { mode: 0 },
+        rightPriceScale: { borderColor: borderHex },
+        timeScale: {
+          borderColor: borderHex,
+          timeVisible: true,
+          secondsVisible: false,
+          rightOffset: 6,
+          barSpacing: 8,
+        },
+        width: basisEl.clientWidth,
+        height: 120,
+      });
 
-    const basisLine = basisChart.addSeries(LineSeries, {
-      color: "#fb8c00",
-      lineWidth: 2,
-      title: "Basis (bps)",
-    });
-    basisLine.setData(basisSeriesData);
+      const basisLine = basisChart.addSeries(LineSeries, {
+        color: "#fb8c00",
+        lineWidth: 2,
+        title: "Basis (bps)",
+      });
+      basisLine.setData(basisSeriesData);
 
-    basisLine.createPriceLine({
-      price: 75,
-      color: "rgba(242, 54, 69, 0.7)",
-      lineWidth: 1,
-      lineStyle: LineStyle.Dashed,
-      axisLabelVisible: true,
-      title: "+75 bps",
-    });
-    basisLine.createPriceLine({
-      price: -75,
-      color: "rgba(242, 54, 69, 0.7)",
-      lineWidth: 1,
-      lineStyle: LineStyle.Dashed,
-      axisLabelVisible: true,
-      title: "-75 bps",
-    });
+      basisLine.createPriceLine({
+        price: 75,
+        color: "rgba(242, 54, 69, 0.7)",
+        lineWidth: 1,
+        lineStyle: LineStyle.Dashed,
+        axisLabelVisible: true,
+        title: "+75 bps",
+      });
+      basisLine.createPriceLine({
+        price: -75,
+        color: "rgba(242, 54, 69, 0.7)",
+        lineWidth: 1,
+        lineStyle: LineStyle.Dashed,
+        axisLabelVisible: true,
+        title: "-75 bps",
+      });
+    }
 
-    // Focus on the most recent 120 bars so individual candlesticks stay crisp and readable
     const total = bars.length;
     if (total > 120) {
       const range = { from: total - 120, to: total + 4 };
       mainChart.timeScale().setVisibleLogicalRange(range);
-      basisChart.timeScale().setVisibleLogicalRange(range);
+      basisChart?.timeScale().setVisibleLogicalRange(range);
     } else {
       mainChart.timeScale().fitContent();
-      basisChart.timeScale().fitContent();
+      basisChart?.timeScale().fitContent();
     }
 
     let syncing = false;
-    mainChart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
-      if (syncing || !range) return;
-      syncing = true;
-      basisChart.timeScale().setVisibleLogicalRange(range);
-      syncing = false;
-    });
-    basisChart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
-      if (syncing || !range) return;
-      syncing = true;
-      mainChart.timeScale().setVisibleLogicalRange(range);
-      syncing = false;
-    });
+    if (basisChart) {
+      const bc = basisChart;
+      mainChart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+        if (syncing || !range) return;
+        syncing = true;
+        bc.timeScale().setVisibleLogicalRange(range);
+        syncing = false;
+      });
+      bc.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+        if (syncing || !range) return;
+        syncing = true;
+        mainChart.timeScale().setVisibleLogicalRange(range);
+        syncing = false;
+      });
+    }
 
     const handleResize = () => {
       if (mainContainerRef.current) {
         mainChart.applyOptions({ width: mainContainerRef.current.clientWidth });
       }
-      if (basisContainerRef.current) {
+      if (basisChart && basisContainerRef.current) {
         basisChart.applyOptions({ width: basisContainerRef.current.clientWidth });
       }
     };
@@ -276,58 +339,83 @@ export function TemperChart({
     return () => {
       window.removeEventListener("resize", handleResize);
       mainChart.remove();
-      basisChart.remove();
+      basisChart?.remove();
     };
-  }, [bars, series, trades, basisSeriesData, isDark, showMarkers]);
+  }, [
+    bars,
+    series,
+    trades,
+    basisSeriesData,
+    isDark,
+    showMarkers,
+    showSessions,
+    showBasisPane,
+    hiddenIndicators,
+  ]);
 
   return (
     <div className="overflow-hidden rounded-card border border-line bg-surface shadow-card">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5 text-xs">
-        <div className="flex flex-wrap items-center gap-3">
+      {/* Top Symbol & Basis Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-bg-soft/80 px-4 py-2 text-xs">
+        <div className="flex items-center gap-2.5">
           <span className="font-semibold text-fg">
             {ticker} <span className="font-normal text-muted">({pairLabel})</span>
           </span>
-          <span className="inline-flex items-center gap-1.5 text-[11px] text-muted">
-            <span className="h-2 w-2 rounded-full bg-danger/70" />
-            Weekend
-          </span>
-          <span className="inline-flex items-center gap-1.5 text-[11px] text-muted">
-            <span className="h-2 w-2 rounded-full bg-warn/70" />
-            Extended
-          </span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
           {basis && (
-            <span className="rounded-full bg-warn-bg px-2.5 py-0.5 font-mono text-[11px] font-medium text-warn tabular-nums">
+            <span className="rounded-full bg-warn-bg px-2 py-0.5 font-mono text-[10px] font-medium text-warn tabular-nums">
               Basis: {basis.basisBps >= 0 ? "+" : ""}
               {basis.basisBps.toFixed(2)} bps
             </span>
           )}
-          <button
-            type="button"
-            onClick={() => {
-              playTabTick();
-              setShowMarkers((v) => !v);
-            }}
-            className={`rounded-control border px-2.5 py-1 text-[11px] font-medium transition-colors ${
-              showMarkers
-                ? "border-accent bg-accent text-accent-ink"
-                : "border-line bg-surface-2 text-muted hover:text-fg"
-            }`}
-          >
-            {showMarkers ? "Markers: Arrows" : "Markers: Hidden"}
-          </button>
         </div>
+        <span className="text-[11px] text-muted">Solana Onchain Telemetry</span>
+      </div>
+
+      {/* Indicator & Overlay Switches Bar */}
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-line bg-surface px-3 py-2">
+        <span className="mr-1 text-[10px] font-semibold uppercase tracking-wider text-muted">
+          Overlays
+        </span>
+        {series.map((s, idx) => (
+          <IndicatorSwitch
+            key={s.title}
+            label={s.title}
+            checked={!hiddenIndicators[s.title]}
+            color={INDICATOR_PALETTE[idx % INDICATOR_PALETTE.length]!}
+            onToggle={() => toggleIndicator(s.title)}
+          />
+        ))}
+        <IndicatorSwitch
+          label="Sessions"
+          checked={showSessions}
+          color="#fb8c00"
+          onToggle={() => setShowSessions((v) => !v)}
+        />
+        <IndicatorSwitch
+          label="Basis Pane"
+          checked={showBasisPane}
+          color="#f23645"
+          onToggle={() => setShowBasisPane((v) => !v)}
+        />
+        <IndicatorSwitch
+          label="Markers"
+          checked={showMarkers}
+          color="#089981"
+          onToggle={() => setShowMarkers((v) => !v)}
+        />
       </div>
 
       <div ref={mainContainerRef} className="w-full" />
 
-      <div className="flex items-center justify-between border-t border-line bg-bg-soft/60 px-4 py-1.5 text-[11px] font-medium uppercase tracking-wider text-muted">
-        <span>Cross-Venue Basis Spread (bps vs. ±75 bps Firewall)</span>
-        <span className="normal-case tracking-normal">Solana Onchain Telemetry</span>
-      </div>
-      <div ref={basisContainerRef} className="w-full" />
+      {showBasisPane && (
+        <>
+          <div className="flex items-center justify-between border-t border-line bg-bg-soft/60 px-4 py-1.5 text-[11px] font-medium uppercase tracking-wider text-muted">
+            <span>Cross-Venue Basis Spread (bps vs. ±75 bps Firewall)</span>
+            <span className="normal-case tracking-normal">Solana Onchain Telemetry</span>
+          </div>
+          <div ref={basisContainerRef} className="w-full" />
+        </>
+      )}
     </div>
   );
 }
