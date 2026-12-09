@@ -12,7 +12,7 @@ export default async function DemoPage() {
 
   const [basis, bars] = await Promise.all([
     md.getBasisSnapshot(defaultPool.poolAddress),
-    md.getPoolOhlcv(defaultPool.poolAddress, "1h"),
+    md.getPoolOhlcv(defaultPool.poolAddress, "15m"),
   ]);
 
   return (
