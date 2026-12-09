@@ -10,6 +10,7 @@ import {
 } from "@temper/core/pine";
 import type { PineWorkerRequest, PineWorkerResponse } from "../workers/pine.worker";
 import { TemperChart } from "./TemperChart";
+import { PineCodeEditor } from "./PineCodeEditor";
 import { ClmmDepthPanel } from "./ClmmDepthPanel";
 import { PreFlightGatePanel } from "./PreFlightGatePanel";
 import { RiskFirewallPanel } from "./RiskFirewallPanel";
@@ -184,17 +185,6 @@ export function PineTerminal({
     gateEval?.passed && lastEvaluatedSource !== null && source !== lastEvaluatedSource
   );
 
-  const lines = useMemo(() => source.split(/\r?\n/), [source]);
-  const lineSeverityMap = useMemo(() => {
-    const map = new Map<number, "ERROR" | "WARN">();
-    for (const d of lintReport.diagnostics) {
-      const existing = map.get(d.line);
-      if (!existing || d.severity === "ERROR") {
-        map.set(d.line, d.severity);
-      }
-    }
-    return map;
-  }, [lintReport]);
 
   return (
     <div className="space-y-6">
@@ -265,124 +255,20 @@ export function PineTerminal({
         </div>
       </div>
 
-      {/* Main Workspace Grid: Editor + Linter (left) & Chart (right) */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        <div className="space-y-4 lg:col-span-5">
-          {/* Pine Script Editor */}
-          <div className="overflow-hidden rounded-card border border-line bg-surface shadow-card">
-            <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
-              <span className="text-xs font-medium text-fg">
-                Pine Script v1–v6 Editor (OpenPineScript)
-              </span>
-              <span
-                className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                  lintReport.blocksLiveGate
-                    ? "border border-rose-500/40 bg-rose-500/15 text-rose-300"
-                    : lintReport.warningCount > 0
-                    ? "border border-amber-500/40 bg-amber-500/15 text-amber-300"
-                    : "border border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-                }`}
-              >
-                {lintReport.blocksLiveGate
-                  ? `GATE BLOCKED (${lintReport.errorCount} ERROR)`
-                  : lintReport.warningCount > 0
-                  ? `${lintReport.warningCount} WARN`
-                  : "LINT CLEAN"}
-              </span>
-            </div>
-
-            <div className="flex max-h-[340px] overflow-auto font-mono text-xs">
-              <div className="select-none border-r border-line bg-bg/70 py-3 text-right text-muted">
-                {lines.map((_, i) => {
-                  const lineNum = i + 1;
-                  const sev = lineSeverityMap.get(lineNum);
-                  return (
-                    <div
-                      key={lineNum}
-                      className={`px-2.5 leading-5 ${
-                        sev === "ERROR"
-                          ? "bg-rose-500/20 font-bold text-rose-300"
-                          : sev === "WARN"
-                          ? "bg-amber-500/20 font-bold text-amber-300"
-                          : ""
-                      }`}
-                    >
-                      {lineNum}
-                    </div>
-                  );
-                })}
-              </div>
-              <textarea
-                value={source}
-                onChange={(e) => setSource(e.target.value)}
-                spellCheck={false}
-                rows={Math.max(14, lines.length)}
-                className="w-full resize-none bg-transparent p-3 font-mono text-xs leading-5 text-fg focus:outline-none"
-              />
-            </div>
-          </div>
-
-          {/* Static Pine Risk Linter Diagnostics */}
-          <div className="rounded-xl border border-line bg-surface p-4">
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-fg">
-                Static Pine Risk Linter
-              </h3>
-              <span className="text-xs text-muted">
-                {lintReport.diagnostics.length} diagnostic(s)
-              </span>
-            </div>
-
-            {lintReport.diagnostics.length === 0 ? (
-              <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs text-emerald-300">
-                Zero lookahead, repainting, intrabar, or unbounded-risk issues detected.
-              </div>
-            ) : (
-              <div className="space-y-2.5">
-                {lintReport.diagnostics.map((d, idx) => (
-                  <div
-                    key={`${d.ruleId}-${d.line}-${idx}`}
-                    className={`rounded-lg border p-3 text-xs ${
-                      d.severity === "ERROR"
-                        ? "border-rose-500/30 bg-rose-500/10"
-                        : "border-amber-500/30 bg-amber-500/10"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`font-mono font-semibold ${
-                          d.severity === "ERROR" ? "text-rose-300" : "text-amber-300"
-                        }`}
-                      >
-                        [{d.severity}] {d.ruleId}
-                      </span>
-                      <span className="font-mono text-[11px] text-muted">
-                        Line {d.line}:{d.column}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-fg">{d.message}</p>
-                    <p className="mt-1 text-[11px] text-muted">Fix: {d.suggestion}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {execResult && execResult.compileErrors.length > 0 && (
-              <div className="mt-3 rounded-lg border border-rose-500/40 bg-rose-950/40 p-3 text-xs text-rose-200">
-                <div className="font-semibold">OpenPineScript Compile Error</div>
-                {execResult.compileErrors.map((e, i) => (
-                  <div key={i} className="mt-1 font-mono">
-                    {e.line ? `L${e.line}: ` : ""}
-                    {e.message}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+      {/* Main Workspace Grid: Equal-Height IDE Editor (left) & Chart + Stats (right) */}
+      <div className="grid gap-5 lg:grid-cols-12 lg:items-stretch">
+        <div className="flex flex-col lg:col-span-5">
+          <PineCodeEditor
+            source={source}
+            onChange={setSource}
+            lintReport={lintReport}
+            compileErrors={execResult?.compileErrors ?? []}
+            presetName={PINE_PRESETS.find((p) => p.id === selectedPresetId)?.name}
+          />
         </div>
 
         {/* Chart & Backtest Metrics */}
-        <div className="space-y-4 lg:col-span-7">
+        <div className="flex flex-col justify-between gap-4 lg:col-span-7">
           <TemperChart
             ticker={selectedPool.ticker}
             pairLabel={selectedPool.pairLabel}
