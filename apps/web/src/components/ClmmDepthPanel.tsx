@@ -92,8 +92,8 @@ export function ClmmDepthPanel({ poolAddress, ticker }: ClmmDepthPanelProps) {
       )}
 
       {/* Interactive Auto-TWAP Sizer */}
-      <div className="grid gap-3 border-t border-slate-800 pt-3 sm:grid-cols-2">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-col gap-3 border-t border-slate-800 pt-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <label className="text-xs text-slate-400">Order ($)</label>
           <input
             type="number"
@@ -114,7 +114,7 @@ export function ClmmDepthPanel({ poolAddress, ticker }: ClmmDepthPanelProps) {
           />
         </div>
 
-        <div className="flex items-center justify-end text-xs">
+        <div className="flex items-center text-xs">
           {loading || !twap ? (
             <span className="text-slate-400">Sizing order...</span>
           ) : twap.twapRecommended ? (

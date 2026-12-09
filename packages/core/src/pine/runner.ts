@@ -10,6 +10,10 @@ import type {
   PineTradeOutput,
 } from "./types.js";
 
+function finite(v: number | undefined | null): number {
+  return typeof v === "number" && Number.isFinite(v) ? v : 0;
+}
+
 function toPineTimeframe(tf: string | undefined): string {
   switch (tf) {
     case "15m":
@@ -121,25 +125,25 @@ export function runPineBacktest(
   let performance: PinePerformanceSummary | null = null;
   if (sim.performance) {
     performance = {
-      netProfit: sim.performance.all.netProfit,
-      netProfitPercent: sim.performance.all.netProfitPercent,
-      maxDrawdown: sim.performance.all.maxDrawdown,
-      maxDrawdownPercent: sim.performance.all.maxDrawdownPercent,
-      profitFactor: sim.performance.all.profitFactor,
-      closedTrades: sim.performance.all.closedTrades,
-      winRate: sim.performance.all.percentProfitable,
-      commissionPaid: sim.performance.all.commissionPaid,
-      sharpeRatio: sim.performance.sharpeRatio,
+      netProfit: finite(sim.performance.all.netProfit),
+      netProfitPercent: finite(sim.performance.all.netProfitPercent),
+      maxDrawdown: finite(sim.performance.all.maxDrawdown),
+      maxDrawdownPercent: finite(sim.performance.all.maxDrawdownPercent),
+      profitFactor: finite(sim.performance.all.profitFactor),
+      closedTrades: finite(sim.performance.all.closedTrades),
+      winRate: finite(sim.performance.all.percentProfitable),
+      commissionPaid: finite(sim.performance.all.commissionPaid),
+      sharpeRatio: finite(sim.performance.sharpeRatio),
     };
   } else if (sim.summary) {
     performance = {
-      netProfit: sim.summary.netProfit,
+      netProfit: finite(sim.summary.netProfit),
       netProfitPercent: 0,
       maxDrawdown: 0,
       maxDrawdownPercent: 0,
       profitFactor: 0,
-      closedTrades: sim.summary.closedTrades,
-      winRate: sim.summary.winRate,
+      closedTrades: finite(sim.summary.closedTrades),
+      winRate: finite(sim.summary.winRate),
       commissionPaid: 0,
       sharpeRatio: 0,
     };

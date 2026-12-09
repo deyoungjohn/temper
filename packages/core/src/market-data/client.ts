@@ -118,7 +118,7 @@ export class MarketDataClient {
     const data = await this.requestJson<{
       data?: { attributes?: { ohlcv_list?: [number, number, number, number, number, number][] } };
     }>(
-      `/onchain/networks/solana/pools/${encodeURIComponent(poolAddress)}/ohlcv/${tf.endpoint}?aggregate=${tf.aggregate}&limit=100`
+      `/onchain/networks/solana/pools/${encodeURIComponent(poolAddress)}/ohlcv/${tf.endpoint}?aggregate=${tf.aggregate}&limit=500`
     );
 
     const list = data.data?.attributes?.ohlcv_list ?? [];
