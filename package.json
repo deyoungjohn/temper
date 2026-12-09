@@ -3,11 +3,20 @@
   "version": "0.1.0",
   "private": true,
   "description": "Stress-test any TradingView Pine Script on real Solana tokenized-stock liquidity — then run it 24/7 with autonomous risk gates, CLMM depth sizing, and verifiable onchain fill receipts.",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
-    "clean": "node -e \"const fs=require('fs'); for (const d of ['.next','dist','build']) fs.rmSync(d,{recursive:true,force:true});\"",
-    "build": "node -e \"console.log('Phase 0 workspace bootstrap build OK')\"",
-    "typecheck": "node -e \"console.log('Phase 0 workspace bootstrap typecheck OK')\"",
-    "test": "node --test tests/*.test.mjs"
+    "clean": "node -e \"const fs=require('fs'); for (const d of ['.next','dist','build','apps/web/.next','packages/core/dist','apps/worker/dist']) fs.rmSync(d,{recursive:true,force:true});\"",
+    "build": "npm run build --workspace=@temper/core && npm run build --workspace=@temper/worker && npm run build --workspace=@temper/web",
+    "typecheck": "npm run typecheck --workspace=@temper/core && npm run typecheck --workspace=@temper/worker && npm run typecheck --workspace=@temper/web",
+    "test": "node --test tests/*.test.mjs && npm run test --workspace=@temper/core",
+    "dev": "npm run dev --workspace=@temper/web"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.0",
+    "typescript": "^5.7.2"
   },
   "engines": {
     "node": ">=18.18.0"

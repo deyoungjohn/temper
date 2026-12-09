@@ -1,0 +1,62 @@
+{
+  "snapshotDate": "2026-12-08",
+  "source": "GeckoTerminal / CoinGecko Onchain API",
+  "pools": [
+    {
+      "ticker": "NVDAx",
+      "poolAddress": "49iMatQtoyabsYAQc8GafVq6aeBFVDxSRH44oiatyyw6",
+      "reserveInUsd": 2310000,
+      "volume24hUsd": 3130000,
+      "priceUsd": 128.87
+    },
+    {
+      "ticker": "CRCLx",
+      "poolAddress": "GYqHjuDzTiw7i52Xv1qohDE6eJr6eSZpsrBVikGZyaFV",
+      "reserveInUsd": 2400000,
+      "volume24hUsd": 1830000,
+      "priceUsd": 42.15
+    },
+    {
+      "ticker": "TSLAx",
+      "poolAddress": "8aDaBQkTrS6HVMjyc6EZebgdiaXhLYGriDWKWWp1NpFF",
+      "reserveInUsd": 1880000,
+      "volume24hUsd": 1970000,
+      "priceUsd": 389.2
+    },
+    {
+      "ticker": "QQQx",
+      "poolAddress": "GMjGLWzvK75LPetrgAmdeXnvxc4fUuQPwJxeQqTDU1aG",
+      "reserveInUsd": 2300000,
+      "volume24hUsd": 490000,
+      "priceUsd": 524.1
+    },
+    {
+      "ticker": "SPYx",
+      "poolAddress": "6truu3rZuiB9rKQg4VYC3Dt3QwV7DgwGqXrYUcrvnDDE",
+      "reserveInUsd": 1940000,
+      "volume24hUsd": 344000,
+      "priceUsd": 604.5
+    },
+    {
+      "ticker": "METAx",
+      "poolAddress": "3L7KbPVaAQA4UTecaGQYsm6UCq5F3sZM9zAYkxqYt63j",
+      "reserveInUsd": 952000,
+      "volume24hUsd": 593000,
+      "priceUsd": 618.3
+    },
+    {
+      "ticker": "COINx",
+      "poolAddress": "w7SGmPeXoMCsjvXqgsAmUn56uypyDsjAtsxeVkaiqxa",
+      "reserveInUsd": 789000,
+      "volume24hUsd": 103000,
+      "priceUsd": 312.4
+    },
+    {
+      "ticker": "MSTRx",
+      "poolAddress": "2ngTuP7xA581dqX9uJkGRqxmKuehY3k4SDfPebeoRG2J",
+      "reserveInUsd": 742000,
+      "volume24hUsd": 257000,
+      "priceUsd": 395.0
+    }
+  ]
+}

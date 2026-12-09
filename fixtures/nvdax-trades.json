@@ -1,0 +1,145 @@
+{
+  "poolAddress": "49iMatQtoyabsYAQc8GafVq6aeBFVDxSRH44oiatyyw6",
+  "trades": [
+    {
+      "txHash": "5xTempErFixtUreTrade0000SolanaRaydiumCLMM",
+      "timestampSec": 1796770800,
+      "side": "sell",
+      "volumeUsd": 450,
+      "priceUsd": 128.69
+    },
+    {
+      "txHash": "5xTempErFixtUreTrade0001SolanaRaydiumCLMM",
+      "timestampSec": 1796770620,
+      "side": "buy",
+      "volumeUsd": 623,
+      "priceUsd": 128.8415
+    },
+    {
+      "txHash": "5xTempErFixtUreTrade0002SolanaRaydiumCLMM",
+      "timestampSec": 1796770440,
+      "side": "buy",
+      "volumeUsd": 796,
+      "priceUsd": 128.8537
+    },
+    {
+      "txHash": "5xTempErFixtUreTrade0003SolanaRaydiumCLMM",
+      "timestampSec": 1796770260,
+      "side": "sell",
+      "volumeUsd": 969,
+      "priceUsd": 128.7154
+    },
+    {
+      "txHash": "5xTempErFixtUreTrade0004SolanaRaydiumCLMM",
+      "timestampSec": 1796770080,
+      "side": "buy",
+      "volumeUsd": 1142,
+      "priceUsd": 128.5538
+    },
+    {
+      "txHash": "5xTempErFixtUreTrade0005SolanaRaydiumCLMM",
+      "timestampSec": 1796769900,
+      "side": "buy",
+      "volumeUsd": 1315,
+      "priceUsd": 128.5174
+    },
+    {
+      "txHash": "5xTempErFixtUreTrade0006SolanaRaydiumCLMM",
+      "timestampSec": 1796769720,
+      "side": "sell",
+      "volumeUsd": 1488,
+      "priceUsd": 128.6397
+    },
+    {
+      "txHash": "5xTempErFixtUreTrade0007SolanaRaydiumCLMM",
+      "timestampSec": 1796769540,
+      "side": "buy",
+      "volumeUsd": 1661,
+      "priceUsd": 128.8083
+    },
+    {
+      "txHash": "5xTempErFixtUreTrade0008SolanaRaydiumCLMM",
+      "timestampSec": 1796769360,
+      "side": "buy",
+      "volumeUsd": 1834,
+      "priceUsd": 128.8681
+    },
+    {
+      "txHash": "5xTempErFixtUreTrade0009SolanaRaydiumCLMM",
+      "timestampSec": 1796769180,
+      "side": "sell",
+      "volumeUsd": 2007,
+      "priceUsd": 128.7642
+    },
+    {
+      "txHash": "5xTempErFixtUreTrade0010SolanaRaydiumCLMM",
+      "timestampSec": 1796769000,
+      "side": "buy",
+      "volumeUsd": 2180,
+      "priceUsd": 128.5921
+    },
+    {
+      "txHash": "5xTempErFixtUreTrade0011SolanaRaydiumCLMM",
+      "timestampSec": 1796768820,
+      "side": "buy",
+      "volumeUsd": 2353,
+      "priceUsd": 128.51
+    },
+    {
+      "txHash": "5xTempErFixtUreTrade0012SolanaRaydiumCLMM",
+      "timestampSec": 1796768640,
+      "side": "sell",
+      "volumeUsd": 2526,
+      "priceUsd": 128.5934
+    },
+    {
+      "txHash": "5xTempErFixtUreTrade0013SolanaRaydiumCLMM",
+      "timestampSec": 1796768460,
+      "side": "buy",
+      "volumeUsd": 2699,
+      "priceUsd": 128.7656
+    },
+    {
+      "txHash": "5xTempErFixtUreTrade0014SolanaRaydiumCLMM",
+      "timestampSec": 1796768280,
+      "side": "buy",
+      "volumeUsd": 2872,
+      "priceUsd": 128.8683
+    },
+    {
+      "txHash": "5xTempErFixtUreTrade0015SolanaRaydiumCLMM",
+      "timestampSec": 1796768100,
+      "side": "sell",
+      "volumeUsd": 3045,
+      "priceUsd": 128.8071
+    },
+    {
+      "txHash": "5xTempErFixtUreTrade0016SolanaRaydiumCLMM",
+      "timestampSec": 1796767920,
+      "side": "buy",
+      "volumeUsd": 3218,
+      "priceUsd": 128.6382
+    },
+    {
+      "txHash": "5xTempErFixtUreTrade0017SolanaRaydiumCLMM",
+      "timestampSec": 1796767740,
+      "side": "buy",
+      "volumeUsd": 3391,
+      "priceUsd": 128.5169
+    },
+    {
+      "txHash": "5xTempErFixtUreTrade0018SolanaRaydiumCLMM",
+      "timestampSec": 1796767560,
+      "side": "sell",
+      "volumeUsd": 3564,
+      "priceUsd": 128.5548
+    },
+    {
+      "txHash": "5xTempErFixtUreTrade0019SolanaRaydiumCLMM",
+      "timestampSec": 1796767380,
+      "side": "buy",
+      "volumeUsd": 3737,
+      "priceUsd": 128.717
+    }
+  ]
+}
