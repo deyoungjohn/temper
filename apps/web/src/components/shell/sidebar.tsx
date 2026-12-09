@@ -1,0 +1,294 @@
+"use client";
+
+import {
+  ChevronUp,
+  Menu,
+  PanelLeft,
+  Search,
+  Sparkles,
+  X,
+} from "lucide-react";
+import { AnimatePresence } from "motion/react";
+import * as m from "motion/react-m";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
+import { TemperLogoMark } from "@/components/brand/logo";
+import { ThemeToggle } from "@/components/motion/theme-toggle";
+import { FOOTER_NAV, MAIN_NAV, ShellNav } from "@/components/shell/nav";
+import { SIDEBAR_COOKIE } from "@/components/shell/sidebar-cookie";
+import { Drawer } from "@/components/ui/drawer";
+import { POPOVER_UP_MOTION } from "@/components/ui/motion";
+import { cn } from "@/lib/utils";
+
+function WorkspaceMenu({
+  collapsed,
+  onNavigate,
+}: {
+  collapsed: boolean;
+  onNavigate?: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className={cn(
+          "flex w-full items-center gap-2.5 rounded-[14px] border border-line bg-surface-2/60 p-2 text-left transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/30",
+          collapsed ? "justify-center" : "justify-between"
+        )}
+      >
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="grid size-7 shrink-0 place-items-center rounded-full bg-accent text-[11px] font-semibold text-accent-ink">
+            SOL
+          </span>
+          {collapsed ? null : (
+            <span className="flex min-w-0 flex-col leading-tight">
+              <span className="truncate text-xs font-semibold text-fg">Solana Mainnet</span>
+              <span className="truncate text-[11px] text-muted">Scoped Policy Mode</span>
+            </span>
+          )}
+        </div>
+        {collapsed ? null : (
+          <ChevronUp
+            className={cn(
+              "size-4 shrink-0 text-muted transition-transform",
+              open && "rotate-180"
+            )}
+          />
+        )}
+      </button>
+
+      <AnimatePresence>
+        {open ? (
+          <m.div
+            {...POPOVER_UP_MOTION}
+            style={{ transformOrigin: "bottom left" }}
+            className="absolute bottom-full left-0 z-40 mb-2 w-56 rounded-[16px] border border-line bg-surface p-1.5 shadow-[0_12px_36px_-10px_rgb(0_0_0/0.35)]"
+          >
+            <div className="px-2.5 py-1.5 text-[11px] font-medium uppercase tracking-wider text-muted">
+              Workspace
+            </div>
+            <Link
+              href="/demo"
+              onClick={() => {
+                setOpen(false);
+                onNavigate?.();
+              }}
+              className="flex items-center gap-2 rounded-[10px] px-2.5 py-2 text-xs font-medium text-fg hover:bg-surface-2"
+            >
+              <Sparkles className="size-3.5 text-muted" />
+              Interactive Demo
+            </Link>
+            <Link
+              href="/"
+              onClick={() => {
+                setOpen(false);
+                onNavigate?.();
+              }}
+              className="flex items-center gap-2 rounded-[10px] px-2.5 py-2 text-xs font-medium text-muted hover:bg-surface-2 hover:text-fg"
+            >
+              Back to Landing Page
+            </Link>
+          </m.div>
+        ) : null}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function SidebarBody({
+  collapsed,
+  onToggle,
+  onNavigate,
+}: {
+  collapsed: boolean;
+  onToggle?: () => void;
+  onNavigate?: () => void;
+}) {
+  const router = useRouter();
+  const [query, setQuery] = useState("");
+  const focusSearch = useRef(false);
+  const term = query.trim().toLowerCase();
+  const matches = term
+    ? [...MAIN_NAV, ...FOOTER_NAV].filter((item) => item.label.toLowerCase().includes(term))
+    : MAIN_NAV;
+
+  const submit = () => {
+    if (!term || matches.length === 0) return;
+    router.push(matches[0].href);
+    setQuery("");
+    onNavigate?.();
+  };
+
+  return (
+    <div className="flex h-full flex-col gap-4">
+      <div className={cn("flex items-center gap-2.5", collapsed ? "flex-col" : "px-1")}>
+        <Link
+          href="/app"
+          onClick={onNavigate}
+          aria-label="Temper Terminal"
+          className="flex min-w-0 flex-1 items-center gap-2.5"
+        >
+          <TemperLogoMark />
+          {collapsed ? null : (
+            <span className="flex min-w-0 flex-col leading-tight">
+              <span className="truncate text-[15px] font-semibold tracking-[-0.02em] text-fg">
+                Temper
+              </span>
+              <span className="truncate text-xs text-muted">xStocks Risk Engine</span>
+            </span>
+          )}
+        </Link>
+        {onToggle ? (
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="grid size-8 shrink-0 place-items-center rounded-[8px] border border-line text-muted transition-colors hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/30"
+          >
+            <PanelLeft className="size-4" />
+          </button>
+        ) : null}
+      </div>
+
+      {collapsed ? (
+        <button
+          type="button"
+          onClick={() => {
+            focusSearch.current = true;
+            onToggle?.();
+          }}
+          aria-label="Search pages"
+          className="mx-auto grid size-10 place-items-center rounded-[12px] bg-surface-2 text-muted hover:text-fg"
+        >
+          <Search className="size-[18px]" />
+        </button>
+      ) : (
+        <form
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+          className="flex h-10 items-center gap-2 rounded-[12px] bg-surface-2 px-3 text-muted transition-shadow duration-200 focus-within:bg-surface focus-within:ring-2 focus-within:ring-fg/20"
+        >
+          <Search className={cn("size-4 shrink-0", term && "text-fg")} />
+          <input
+            ref={(input) => {
+              if (input && focusSearch.current) {
+                focusSearch.current = false;
+                input.focus();
+              }
+            }}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+            placeholder="Search pages..."
+            aria-label="Search pages"
+            className="min-w-0 flex-1 bg-transparent text-xs text-fg outline-none placeholder:text-muted"
+          />
+          {query ? (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              aria-label="Clear search"
+              className="grid size-5 shrink-0 animate-fade-in place-items-center rounded-full bg-line/70 text-muted hover:text-fg"
+            >
+              <X className="size-3" />
+            </button>
+          ) : null}
+        </form>
+      )}
+
+      <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:none]">
+        {matches.length === 0 ? (
+          <p key={term} className="animate-fade-in px-3 py-2 text-xs text-muted">
+            No page matches your search.
+          </p>
+        ) : (
+          <ShellNav
+            key={term}
+            items={matches}
+            collapsed={collapsed}
+            onNavigate={onNavigate}
+            animate={Boolean(term)}
+          />
+        )}
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <ThemeToggle
+          variant="rectangle"
+          start="bottom-up"
+          showLabel={!collapsed}
+          className={collapsed ? "mx-auto" : undefined}
+        />
+        <ShellNav items={FOOTER_NAV} collapsed={collapsed} onNavigate={onNavigate} />
+        <div className="mt-1">
+          <WorkspaceMenu collapsed={collapsed} onNavigate={onNavigate} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function Sidebar({ initialCollapsed }: { initialCollapsed: boolean }) {
+  const [collapsed, setCollapsed] = useState(initialCollapsed);
+  const toggle = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    document.cookie = `${SIDEBAR_COOKIE}=${next ? "collapsed" : "open"}; path=/; max-age=31536000; samesite=lax`;
+  };
+
+  return (
+    <aside className="sticky top-0 hidden h-dvh shrink-0 py-3 pl-3 sm:py-4 sm:pl-4 md:block">
+      <div
+        className={cn(
+          "h-full rounded-card border border-line bg-surface p-3 shadow-card transition-[width] duration-200",
+          collapsed ? "w-[72px]" : "w-60"
+        )}
+      >
+        <SidebarBody collapsed={collapsed} onToggle={toggle} />
+      </div>
+    </aside>
+  );
+}
+
+export function MobileNav() {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className="sticky top-0 z-30 -mx-3 -mt-3 bg-bg/95 px-3 pt-3 backdrop-blur-sm sm:-mx-4 sm:-mt-4 sm:px-4 sm:pt-4 md:hidden">
+      <div className="flex items-center justify-between gap-3 rounded-card border border-line bg-surface px-3 py-2.5 shadow-card">
+        <Link href="/app" className="flex min-w-0 items-center gap-2.5">
+          <TemperLogoMark />
+          <span className="flex min-w-0 flex-col leading-tight">
+            <span className="truncate text-[15px] font-semibold tracking-[-0.02em] text-fg">
+              Temper
+            </span>
+            <span className="truncate text-xs text-muted">xStocks Risk Engine</span>
+          </span>
+        </Link>
+        <div className="flex items-center gap-2">
+          <ThemeToggle variant="rectangle" start="bottom-up" />
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            aria-label="Open menu"
+            aria-expanded={open}
+            className="grid size-9 place-items-center rounded-control border border-line text-fg hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/30"
+          >
+            <Menu className="size-[18px]" />
+          </button>
+        </div>
+      </div>
+      <Drawer open={open} onClose={() => setOpen(false)} label="Menu">
+        <SidebarBody collapsed={false} onNavigate={() => setOpen(false)} />
+      </Drawer>
+    </div>
+  );
+}

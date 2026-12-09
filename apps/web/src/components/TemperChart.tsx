@@ -254,17 +254,17 @@ export function TemperChart({
   }, [bars, series, trades, basisSeriesData]);
 
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-800 bg-[#090d16]">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-4 py-2.5 text-xs">
+    <div className="overflow-hidden rounded-xl border border-line bg-[#090d16]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5 text-xs">
         <div className="flex items-center gap-3">
-          <span className="font-semibold text-white">
+          <span className="font-semibold text-fg">
             {ticker} ({pairLabel})
           </span>
-          <span className="inline-flex items-center gap-1.5 text-slate-400">
+          <span className="inline-flex items-center gap-1.5 text-muted">
             <span className="h-2 w-2 rounded-full bg-rose-500/70" />
             Weekend Closed (UTC)
           </span>
-          <span className="inline-flex items-center gap-1.5 text-slate-400">
+          <span className="inline-flex items-center gap-1.5 text-muted">
             <span className="h-2 w-2 rounded-full bg-amber-500/60" />
             Extended Hours
           </span>
@@ -276,7 +276,7 @@ export function TemperChart({
               {basis.basisBps.toFixed(2)} bps ({basis.regime})
             </span>
           )}
-          <span className="rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-[11px] font-medium text-slate-300">
+          <span className="rounded border border-line bg-surface px-2 py-0.5 text-[11px] font-medium text-fg">
             Solana Onchain Telemetry
           </span>
         </div>
@@ -284,7 +284,7 @@ export function TemperChart({
 
       <div ref={mainContainerRef} className="w-full" />
 
-      <div className="border-t border-slate-800/90 px-4 py-1.5 text-[11px] font-medium uppercase tracking-wider text-slate-400">
+      <div className="border-t border-line/90 px-4 py-1.5 text-[11px] font-medium uppercase tracking-wider text-muted">
         Cross-Venue Basis Spread (bps vs. ±75 bps Risk Firewall) · Solana Onchain Telemetry
       </div>
       <div ref={basisContainerRef} className="w-full" />

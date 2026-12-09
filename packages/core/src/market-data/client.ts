@@ -243,7 +243,8 @@ export class MarketDataClient {
         `/simple/price?ids=${encodeURIComponent(coinId)}&vs_currencies=usd`
       );
       const usd = spot[coinId]?.usd;
-      if (typeof usd === "number" && usd > 0) {
+      const ratio = meta.baseTokenPriceUsd > 0 && typeof usd === "number" ? usd / meta.baseTokenPriceUsd : 0;
+      if (typeof usd === "number" && usd > 0 && ratio >= 0.5 && ratio <= 2.0) {
         globalRefPriceUsd = usd;
       }
     } catch {
