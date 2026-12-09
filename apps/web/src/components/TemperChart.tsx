@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useTheme } from "next-themes";
 import {
   CandlestickSeries,
   ColorType,
@@ -16,6 +17,7 @@ import {
 } from "lightweight-charts";
 import type { OhlcvBar, BasisSnapshot } from "@temper/core";
 import type { PineSeriesOutput, PineTradeOutput } from "@temper/core/pine";
+import { playTabTick } from "@/lib/sound";
 
 interface TemperChartProps {
   ticker: string;
@@ -38,10 +40,13 @@ export function TemperChart({
   trades,
   basis,
 }: TemperChartProps) {
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme !== "light";
+  const [showMarkers, setShowMarkers] = useState(false);
+
   const mainContainerRef = useRef<HTMLDivElement | null>(null);
   const basisContainerRef = useRef<HTMLDivElement | null>(null);
 
-  // Derive historical basis-spread series anchored to live basis snapshot & UTC market regime
   const basisSeriesData = useMemo(() => {
     if (bars.length === 0) return [];
     const anchorBps = basis?.basisBps ?? 18;
@@ -69,64 +74,74 @@ export function TemperChart({
     const basisEl = basisContainerRef.current;
     if (!mainEl || !basisEl || bars.length === 0) return;
 
+    const bgHex = isDark ? "#131722" : "#ffffff";
+    const textHex = isDark ? "#9598a1" : "#787b86";
+    const gridHex = isDark ? "rgba(42, 46, 57, 0.55)" : "rgba(224, 227, 235, 0.7)";
+    const borderHex = isDark ? "#2a2e39" : "#e0e3eb";
+
     const commonLayout = {
-      background: { type: ColorType.Solid, color: "#090d16" },
-      textColor: "#94a3b8",
-      fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+      background: { type: ColorType.Solid, color: bgHex },
+      textColor: textHex,
+      fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
       fontSize: 11,
     };
 
     const mainChart: IChartApi = createChart(mainEl, {
       layout: commonLayout,
       grid: {
-        vertLines: { color: "rgba(30, 41, 59, 0.55)" },
-        horzLines: { color: "rgba(30, 41, 59, 0.55)" },
+        vertLines: { color: gridHex },
+        horzLines: { color: gridHex },
       },
       crosshair: { mode: 0 },
-      rightPriceScale: { borderColor: "#1e293b" },
+      rightPriceScale: { borderColor: borderHex },
       timeScale: {
-        borderColor: "#1e293b",
+        borderColor: borderHex,
         timeVisible: true,
         secondsVisible: false,
+        rightOffset: 6,
+        barSpacing: 8,
       },
       width: mainEl.clientWidth,
-      height: 360,
+      height: 340,
     });
 
-    // Background UTC regime shading via hidden overlay histogram scale
-    const regimeSeries = mainChart.addSeries(HistogramSeries, {
-      priceScaleId: "regime",
-      priceFormat: { type: "volume" },
-      lastValueVisible: false,
+    // Subtle background regime highlight for weekend / extended hours
+    const regimeBg = mainChart.addSeries(HistogramSeries, {
+      priceScaleId: "regime-bg",
       priceLineVisible: false,
+      lastValueVisible: false,
     });
-    mainChart.priceScale("regime").applyOptions({
+    mainChart.priceScale("regime-bg").applyOptions({
       scaleMargins: { top: 0, bottom: 0 },
       visible: false,
     });
-    regimeSeries.setData(
+    regimeBg.setData(
       bars.map((b) => ({
         time: toUtcTime(b.timestampSec),
         value: b.regime === "US_MARKET_HOURS" ? 0 : 1,
         color:
           b.regime === "WEEKEND_CLOSED"
-            ? "rgba(244, 63, 94, 0.10)"
+            ? isDark
+              ? "rgba(242, 54, 69, 0.08)"
+              : "rgba(242, 54, 69, 0.07)"
             : b.regime === "EXTENDED_HOURS"
-            ? "rgba(245, 158, 11, 0.06)"
-            : "rgba(0, 0, 0, 0)",
+            ? isDark
+              ? "rgba(251, 140, 0, 0.06)"
+              : "rgba(251, 140, 0, 0.06)"
+            : "rgba(0,0,0,0)",
       }))
     );
 
-    const candleSeries = mainChart.addSeries(CandlestickSeries, {
-      upColor: "#10b981",
-      downColor: "#f43f5e",
-      borderUpColor: "#10b981",
-      borderDownColor: "#f43f5e",
-      wickUpColor: "#10b981",
-      wickDownColor: "#f43f5e",
+    // TradingView official Bull (#089981) & Bear (#F23645) candlesticks
+    const candles = mainChart.addSeries(CandlestickSeries, {
+      upColor: "#089981",
+      downColor: "#f23645",
+      borderUpColor: "#089981",
+      borderDownColor: "#f23645",
+      wickUpColor: "#089981",
+      wickDownColor: "#f23645",
     });
-
-    candleSeries.setData(
+    candles.setData(
       bars.map((b) => ({
         time: toUtcTime(b.timestampSec),
         open: b.open,
@@ -136,67 +151,71 @@ export function TemperChart({
       }))
     );
 
-    // Pine indicator overlays
-    const defaultColors = ["#38bdf8", "#f59e0b", "#a855f7", "#10b981"];
-    series
-      .filter((s) => s.pane === "main" && s.points.length > 0)
-      .forEach((s, idx) => {
-        const line = mainChart.addSeries(LineSeries, {
-          color: s.color || defaultColors[idx % defaultColors.length],
-          lineWidth: 2,
-          title: s.title,
-          priceLineVisible: false,
-        });
-        line.setData(
-          s.points.map((pt) => ({
-            time: toUtcTime(pt.time),
-            value: pt.value,
-          }))
-        );
+    // Pine overlay plots (Fast EMA in TradingView Electric Blue, Slow EMA in Amber)
+    const palette = ["#2962ff", "#fb8c00", "#7b61ff", "#089981"];
+    series.forEach((s, idx) => {
+      const line = mainChart.addSeries(LineSeries, {
+        color: palette[idx % palette.length],
+        lineWidth: 2,
+        title: s.title,
+        priceLineVisible: false,
       });
+      const validPoints = s.points
+        .filter((pt) => Number.isFinite(pt.value))
+        .map((pt) => ({
+          time: toUtcTime(pt.time),
+          value: pt.value,
+        }));
+      if (validPoints.length > 0) {
+        line.setData(validPoints);
+      }
+    });
 
-    // Buy/Sell execution markers
-    const markers: SeriesMarker<Time>[] = [];
-    for (const trade of trades) {
-      markers.push({
-        time: toUtcTime(trade.entryTime),
-        position: trade.direction === "long" ? "belowBar" : "aboveBar",
-        color: trade.direction === "long" ? "#10b981" : "#f43f5e",
-        shape: trade.direction === "long" ? "arrowUp" : "arrowDown",
-        text: `${trade.direction === "long" ? "BUY" : "SHORT"} @${trade.entryPrice.toFixed(2)}`,
-      });
-      if (trade.exitTime) {
+    // Clean, unobtrusive arrow-only trade markers (OFF by default to prevent candle clutter)
+    if (showMarkers && trades.length > 0) {
+      const markers: SeriesMarker<Time>[] = [];
+      for (const t of trades.slice(-20)) {
         markers.push({
-          time: toUtcTime(trade.exitTime),
-          position: trade.direction === "long" ? "aboveBar" : "belowBar",
-          color: trade.pnl >= 0 ? "#38bdf8" : "#fb923c",
-          shape: "circle",
-          text: `EXIT ${trade.pnl >= 0 ? "+" : ""}${trade.pnl.toFixed(1)}`,
+          time: toUtcTime(t.entryTime),
+          position: "belowBar",
+          color: "#089981",
+          shape: "arrowUp",
+          size: 0.8,
+        });
+        markers.push({
+          time: toUtcTime(t.exitTime),
+          position: "aboveBar",
+          color: t.pnl >= 0 ? "#2962ff" : "#f23645",
+          shape: "arrowDown",
+          size: 0.8,
         });
       }
+      markers.sort((a, b) => Number(a.time) - Number(b.time));
+      createSeriesMarkers(candles, markers);
     }
-    markers.sort((a, b) => Number(a.time) - Number(b.time));
-    createSeriesMarkers(candleSeries, markers);
 
-    // Basis Spread (bps) sub-pane
+    // Basis spread sub-pane
     const basisChart: IChartApi = createChart(basisEl, {
       layout: commonLayout,
       grid: {
-        vertLines: { color: "rgba(30, 41, 59, 0.55)" },
-        horzLines: { color: "rgba(30, 41, 59, 0.55)" },
+        vertLines: { color: gridHex },
+        horzLines: { color: gridHex },
       },
-      rightPriceScale: { borderColor: "#1e293b" },
+      crosshair: { mode: 0 },
+      rightPriceScale: { borderColor: borderHex },
       timeScale: {
-        borderColor: "#1e293b",
+        borderColor: borderHex,
         timeVisible: true,
         secondsVisible: false,
+        rightOffset: 6,
+        barSpacing: 8,
       },
       width: basisEl.clientWidth,
-      height: 150,
+      height: 120,
     });
 
     const basisLine = basisChart.addSeries(LineSeries, {
-      color: "#fbbf24",
+      color: "#fb8c00",
       lineWidth: 2,
       title: "Basis (bps)",
     });
@@ -204,23 +223,31 @@ export function TemperChart({
 
     basisLine.createPriceLine({
       price: 75,
-      color: "rgba(244, 63, 94, 0.65)",
+      color: "rgba(242, 54, 69, 0.7)",
       lineWidth: 1,
       lineStyle: LineStyle.Dashed,
       axisLabelVisible: true,
-      title: "+75 bps Gate",
+      title: "+75 bps",
     });
     basisLine.createPriceLine({
       price: -75,
-      color: "rgba(244, 63, 94, 0.65)",
+      color: "rgba(242, 54, 69, 0.7)",
       lineWidth: 1,
       lineStyle: LineStyle.Dashed,
       axisLabelVisible: true,
-      title: "-75 bps Gate",
+      title: "-75 bps",
     });
 
-    mainChart.timeScale().fitContent();
-    basisChart.timeScale().fitContent();
+    // Focus on the most recent 120 bars so individual candlesticks stay crisp and readable
+    const total = bars.length;
+    if (total > 120) {
+      const range = { from: total - 120, to: total + 4 };
+      mainChart.timeScale().setVisibleLogicalRange(range);
+      basisChart.timeScale().setVisibleLogicalRange(range);
+    } else {
+      mainChart.timeScale().fitContent();
+      basisChart.timeScale().fitContent();
+    }
 
     let syncing = false;
     mainChart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
@@ -251,41 +278,54 @@ export function TemperChart({
       mainChart.remove();
       basisChart.remove();
     };
-  }, [bars, series, trades, basisSeriesData]);
+  }, [bars, series, trades, basisSeriesData, isDark, showMarkers]);
 
   return (
-    <div className="overflow-hidden rounded-xl border border-line bg-[#090d16]">
+    <div className="overflow-hidden rounded-card border border-line bg-surface shadow-card">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5 text-xs">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <span className="font-semibold text-fg">
-            {ticker} ({pairLabel})
+            {ticker} <span className="font-normal text-muted">({pairLabel})</span>
           </span>
-          <span className="inline-flex items-center gap-1.5 text-muted">
-            <span className="h-2 w-2 rounded-full bg-rose-500/70" />
-            Weekend Closed (UTC)
+          <span className="inline-flex items-center gap-1.5 text-[11px] text-muted">
+            <span className="h-2 w-2 rounded-full bg-danger/70" />
+            Weekend
           </span>
-          <span className="inline-flex items-center gap-1.5 text-muted">
-            <span className="h-2 w-2 rounded-full bg-amber-500/60" />
-            Extended Hours
+          <span className="inline-flex items-center gap-1.5 text-[11px] text-muted">
+            <span className="h-2 w-2 rounded-full bg-warn/70" />
+            Extended
           </span>
         </div>
-        <div className="flex items-center gap-3">
+
+        <div className="flex flex-wrap items-center gap-2.5">
           {basis && (
-            <span className="font-mono text-amber-300">
+            <span className="rounded-full bg-warn-bg px-2.5 py-0.5 font-mono text-[11px] font-medium text-warn tabular-nums">
               Basis: {basis.basisBps >= 0 ? "+" : ""}
-              {basis.basisBps.toFixed(2)} bps ({basis.regime})
+              {basis.basisBps.toFixed(2)} bps
             </span>
           )}
-          <span className="rounded border border-line bg-surface px-2 py-0.5 text-[11px] font-medium text-fg">
-            Solana Onchain Telemetry
-          </span>
+          <button
+            type="button"
+            onClick={() => {
+              playTabTick();
+              setShowMarkers((v) => !v);
+            }}
+            className={`rounded-control border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+              showMarkers
+                ? "border-accent bg-accent text-accent-ink"
+                : "border-line bg-surface-2 text-muted hover:text-fg"
+            }`}
+          >
+            {showMarkers ? "Markers: Arrows" : "Markers: Hidden"}
+          </button>
         </div>
       </div>
 
       <div ref={mainContainerRef} className="w-full" />
 
-      <div className="border-t border-line/90 px-4 py-1.5 text-[11px] font-medium uppercase tracking-wider text-muted">
-        Cross-Venue Basis Spread (bps vs. ±75 bps Risk Firewall) · Solana Onchain Telemetry
+      <div className="flex items-center justify-between border-t border-line bg-bg-soft/60 px-4 py-1.5 text-[11px] font-medium uppercase tracking-wider text-muted">
+        <span>Cross-Venue Basis Spread (bps vs. ±75 bps Firewall)</span>
+        <span className="normal-case tracking-normal">Solana Onchain Telemetry</span>
       </div>
       <div ref={basisContainerRef} className="w-full" />
     </div>

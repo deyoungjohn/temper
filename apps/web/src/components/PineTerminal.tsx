@@ -14,7 +14,8 @@ import { ClmmDepthPanel } from "./ClmmDepthPanel";
 import { PreFlightGatePanel } from "./PreFlightGatePanel";
 import { RiskFirewallPanel } from "./RiskFirewallPanel";
 import { MorphSelect } from "./motion/morph-select";
-import { Tabs, TabsList, TabsTrigger } from "./motion/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "./motion/tabs";
+import { MotionPagination } from "./motion/pagination";
 
 interface PineTerminalProps {
   pools: XStockPoolConfig[];
@@ -31,6 +32,7 @@ export function PineTerminal({
 }: PineTerminalProps) {
   const [selectedPoolAddress, setSelectedPoolAddress] = useState(initialPoolAddress);
   const [timeframe, setTimeframe] = useState<OhlcvTimeframe>("15m");
+  const [fillsPage, setFillsPage] = useState(1);
   const [selectedPresetId, setSelectedPresetId] = useState(PINE_PRESETS[0]!.id);
   const [source, setSource] = useState(PINE_PRESETS[0]!.source);
 
@@ -118,6 +120,7 @@ export function PineTerminal({
 
   const handleMarketChange = async (nextPoolAddress: string, nextTf: OhlcvTimeframe) => {
     setSelectedPoolAddress(nextPoolAddress);
+    setFillsPage(1);
     setTimeframe(nextTf);
     setGateEval(null);
     setLastEvaluatedSource(null);
@@ -266,7 +269,7 @@ export function PineTerminal({
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-5">
           {/* Pine Script Editor */}
-          <div className="overflow-hidden rounded-xl border border-line bg-[#090d16]">
+          <div className="overflow-hidden rounded-card border border-line bg-surface shadow-card">
             <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
               <span className="text-xs font-medium text-fg">
                 Pine Script v1–v6 Editor (OpenPineScript)
@@ -429,81 +432,143 @@ export function PineTerminal({
             </div>
           </div>
 
-          {/* Simulated Trades Table */}
-          {execResult && execResult.trades.length > 0 && (
-            <div className="overflow-hidden rounded-xl border border-line bg-surface">
-              <div className="flex items-center justify-between border-b border-line px-4 py-2.5 text-xs">
-                <span className="font-medium text-fg">
-                  Simulated Fills ({execResult.trades.length})
-                </span>
-                <span className="text-muted">Solana Onchain Telemetry</span>
-              </div>
-              <div className="max-h-48 overflow-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-line text-[11px] uppercase text-muted">
-                    <tr>
-                      <th className="px-4 py-2">Side</th>
-                      <th className="px-4 py-2">Entry UTC</th>
-                      <th className="px-4 py-2 text-right">Entry Px</th>
-                      <th className="px-4 py-2 text-right">Exit Px</th>
-                      <th className="px-4 py-2 text-right">PnL</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line">
-                    {execResult.trades.slice(-8).map((t, idx) => (
-                      <tr key={`${t.id}-${idx}`} className="hover:bg-surface-2/60">
-                        <td className="px-4 py-2 font-medium uppercase text-emerald-300">
-                          {t.direction}
-                        </td>
-                        <td className="px-4 py-2 font-mono text-muted">
-                          {new Date(t.entryTime * 1000).toISOString().slice(0, 16).replace("T", " ")}
-                        </td>
-                        <td className="px-4 py-2 text-right font-mono text-fg">
-                          ${t.entryPrice.toFixed(2)}
-                        </td>
-                        <td className="px-4 py-2 text-right font-mono text-fg">
-                          ${t.exitPrice.toFixed(2)}
-                        </td>
-                        <td
-                          className={`px-4 py-2 text-right font-mono ${
-                            t.pnl >= 0 ? "text-emerald-300" : "text-rose-300"
-                          }`}
-                        >
-                          {t.pnl >= 0 ? "+" : ""}${t.pnl.toFixed(2)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
         </div>
       </div>
 
-      {/* Phase 3: CLMM Depth Ladder & Dual-Window Pre-Flight Gate */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-5">
-          <ClmmDepthPanel poolAddress={selectedPoolAddress} ticker={selectedPool.ticker} />
-        </div>
-        <div className="lg:col-span-7">
-          <PreFlightGatePanel
-            evaluation={gateEval}
-            evaluating={evaluatingGate}
-            scriptEditedSincePass={scriptEditedSincePass}
-            onRunGate={() => evaluateGate(source)}
-            onApplyPatchAndRetest={handleApplyPatchAndRetest}
-          />
-        </div>
-      </div>
+      {/* Unified Horizontal BeUI Tabs Analysis Dock (Eliminates scattered cards; <= 10 rows enforced) */}
+      <div className="rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
+        <Tabs defaultValue="gate" sound variant="segment" className="space-y-4">
+          <TabsList className="w-full justify-start overflow-x-auto">
+            <TabsTrigger value="gate" className="gap-2">
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  gateEval?.passed && !scriptEditedSincePass
+                    ? "bg-success"
+                    : gateEval
+                    ? "bg-danger"
+                    : "bg-muted"
+                }`}
+              />
+              Pre-Flight Gate (7-Point)
+            </TabsTrigger>
+            <TabsTrigger value="fills" className="gap-2">
+              Simulated Fills
+              <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-muted">
+                {execResult?.trades.length ?? 0}
+              </span>
+            </TabsTrigger>
+            <TabsTrigger value="depth">CLMM Depth &amp; Auto-TWAP</TabsTrigger>
+            <TabsTrigger value="firewall" className="gap-2">
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  gateEval?.passed && !scriptEditedSincePass
+                    ? "bg-success"
+                    : "bg-warn"
+                }`}
+              />
+              Risk Firewall &amp; Memo v2
+            </TabsTrigger>
+          </TabsList>
 
-      {/* Phase 4: 24/7 Pre-Trade Risk Firewall & Solana Memo Receipt */}
-      <RiskFirewallPanel
-        source={source}
-        poolAddress={selectedPoolAddress}
-        gateEval={gateEval}
-        scriptEditedSincePass={scriptEditedSincePass}
-      />
+          <TabsContent value="gate">
+            <PreFlightGatePanel
+              evaluation={gateEval}
+              evaluating={evaluatingGate}
+              scriptEditedSincePass={scriptEditedSincePass}
+              onRunGate={() => evaluateGate(source)}
+              onApplyPatchAndRetest={handleApplyPatchAndRetest}
+            />
+          </TabsContent>
+
+          <TabsContent value="fills">
+            {!execResult || execResult.trades.length === 0 ? (
+              <div className="rounded-control border border-line bg-bg-soft p-6 text-center text-xs text-muted">
+                No closed simulated fills on the current window yet. Run Pine in Web Worker or switch timeframe.
+              </div>
+            ) : (
+              (() => {
+                const ordered = [...execResult.trades].reverse();
+                const pageSize = 10;
+                const safePage = Math.min(
+                  fillsPage,
+                  Math.max(1, Math.ceil(ordered.length / pageSize))
+                );
+                const pageRows = ordered.slice(
+                  (safePage - 1) * pageSize,
+                  safePage * pageSize
+                );
+                return (
+                  <div className="space-y-3">
+                    <div className="overflow-x-auto rounded-control border border-line">
+                      <table className="w-full text-left text-xs">
+                        <thead className="border-b border-line bg-bg-soft text-[11px] uppercase text-muted">
+                          <tr>
+                            <th className="px-4 py-2.5">Side</th>
+                            <th className="px-4 py-2.5">Entry UTC</th>
+                            <th className="px-4 py-2.5 text-right">Entry Px</th>
+                            <th className="px-4 py-2.5 text-right">Exit Px</th>
+                            <th className="px-4 py-2.5 text-right">PnL</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-line">
+                          {pageRows.map((t, idx) => (
+                            <tr key={`${t.id}-${idx}`} className="hover:bg-surface-2/60">
+                              <td className="px-4 py-2.5 font-mono font-semibold uppercase text-success">
+                                {t.direction}
+                              </td>
+                              <td className="px-4 py-2.5 font-mono text-muted">
+                                {new Date(t.entryTime * 1000)
+                                  .toISOString()
+                                  .slice(0, 16)
+                                  .replace("T", " ")}
+                              </td>
+                              <td className="px-4 py-2.5 text-right font-mono text-fg tabular-nums">
+                                ${t.entryPrice.toFixed(2)}
+                              </td>
+                              <td className="px-4 py-2.5 text-right font-mono text-fg tabular-nums">
+                                ${t.exitPrice.toFixed(2)}
+                              </td>
+                              <td
+                                className={`px-4 py-2.5 text-right font-mono font-medium tabular-nums ${
+                                  t.pnl >= 0 ? "text-success" : "text-danger"
+                                }`}
+                              >
+                                {t.pnl >= 0 ? "+" : ""}${t.pnl.toFixed(2)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <MotionPagination
+                      page={safePage}
+                      totalItems={ordered.length}
+                      pageSize={pageSize}
+                      onPageChange={setFillsPage}
+                    />
+                  </div>
+                );
+              })()
+            )}
+          </TabsContent>
+
+          <TabsContent value="depth">
+            <ClmmDepthPanel
+              poolAddress={selectedPoolAddress}
+              ticker={selectedPool.ticker}
+            />
+          </TabsContent>
+
+          <TabsContent value="firewall">
+            <RiskFirewallPanel
+              source={source}
+              poolAddress={selectedPoolAddress}
+              gateEval={gateEval}
+              scriptEditedSincePass={scriptEditedSincePass}
+            />
+          </TabsContent>
+        </Tabs>
+      </div>
     </div>
   );
 }
