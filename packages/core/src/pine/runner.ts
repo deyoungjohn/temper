@@ -3,12 +3,17 @@ import type {
   PineCandle,
   PineEngineError,
   PineExecutionResult,
+  PineOpenPosition,
   PinePerformanceSummary,
   PineRunOptions,
   PineSeriesOutput,
   PineSeriesPoint,
   PineTradeOutput,
 } from "./types.js";
+
+function finite(v: number | undefined | null): number {
+  return typeof v === "number" && Number.isFinite(v) ? v : 0;
+}
 
 function toPineTimeframe(tf: string | undefined): string {
   switch (tf) {
@@ -83,6 +88,28 @@ function mapTrades(trades: Trade[]): PineTradeOutput[] {
   }));
 }
 
+
+function mapOpenPosition(rawPos: unknown): PineOpenPosition | null {
+  if (!rawPos || typeof rawPos !== "object") return null;
+  const pos = rawPos as {
+    size?: number;
+    avgPrice?: number;
+    entryTime?: number;
+    entryBarIndex?: number;
+    entryId?: string;
+  };
+  if (typeof pos.size !== "number" || pos.size === 0 || typeof pos.entryTime !== "number") {
+    return null;
+  }
+  return {
+    size: pos.size,
+    avgPrice: typeof pos.avgPrice === "number" ? pos.avgPrice : 0,
+    entryTime: pos.entryTime >= 1e12 ? Math.floor(pos.entryTime / 1000) : pos.entryTime,
+    entryBarIndex: pos.entryBarIndex,
+    entryId: pos.entryId,
+  };
+}
+
 export function runPineBacktest(
   source: string,
   candles: PineCandle[],
@@ -106,6 +133,7 @@ export function runPineBacktest(
       barsProcessed: 0,
       series: [],
       trades: [],
+      openPosition: null,
       performance: null,
       equity: [],
       compileErrors,
@@ -121,25 +149,25 @@ export function runPineBacktest(
   let performance: PinePerformanceSummary | null = null;
   if (sim.performance) {
     performance = {
-      netProfit: sim.performance.all.netProfit,
-      netProfitPercent: sim.performance.all.netProfitPercent,
-      maxDrawdown: sim.performance.all.maxDrawdown,
-      maxDrawdownPercent: sim.performance.all.maxDrawdownPercent,
-      profitFactor: sim.performance.all.profitFactor,
-      closedTrades: sim.performance.all.closedTrades,
-      winRate: sim.performance.all.percentProfitable,
-      commissionPaid: sim.performance.all.commissionPaid,
-      sharpeRatio: sim.performance.sharpeRatio,
+      netProfit: finite(sim.performance.all.netProfit),
+      netProfitPercent: finite(sim.performance.all.netProfitPercent),
+      maxDrawdown: finite(sim.performance.all.maxDrawdown),
+      maxDrawdownPercent: finite(sim.performance.all.maxDrawdownPercent),
+      profitFactor: finite(sim.performance.all.profitFactor),
+      closedTrades: finite(sim.performance.all.closedTrades),
+      winRate: finite(sim.performance.all.percentProfitable),
+      commissionPaid: finite(sim.performance.all.commissionPaid),
+      sharpeRatio: finite(sim.performance.sharpeRatio),
     };
   } else if (sim.summary) {
     performance = {
-      netProfit: sim.summary.netProfit,
+      netProfit: finite(sim.summary.netProfit),
       netProfitPercent: 0,
       maxDrawdown: 0,
       maxDrawdownPercent: 0,
       profitFactor: 0,
-      closedTrades: sim.summary.closedTrades,
-      winRate: sim.summary.winRate,
+      closedTrades: finite(sim.summary.closedTrades),
+      winRate: finite(sim.summary.winRate),
       commissionPaid: 0,
       sharpeRatio: 0,
     };
@@ -151,6 +179,7 @@ export function runPineBacktest(
     barsProcessed: sim.barsProcessed,
     series: mapSeries(sim.series, candles),
     trades: mapTrades(sim.trades as Trade[]),
+    openPosition: mapOpenPosition((sim as { position?: unknown }).position),
     performance,
     equity: sim.equity.map((pt) => ({
       time: pt.time >= 1e12 ? Math.floor(pt.time / 1000) : pt.time,

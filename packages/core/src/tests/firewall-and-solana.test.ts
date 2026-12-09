@@ -180,3 +180,58 @@ test("loadScopedPolicyKeypair parses 64-byte JSON array and rejects invalid keys
   assert.throws(() => loadScopedPolicyKeypair("not-json"), /JSON byte array/);
   assert.throws(() => loadScopedPolicyKeypair("[1,2,3]"), /64-byte/);
 });
+
+test("runPineBacktest returns finite 0 metrics (never NaN) when 0 trades close", async () => {
+  const { runPineBacktest } = await import("../pine/runner.js");
+  const bars = loadFixtureOhlcv("49iMatQtoyabsYAQc8GafVq6aeBFVDxSRH44oiatyyw6").slice(0, 10);
+  const candles = bars.map((b) => ({
+    time: b.timestampSec,
+    open: b.open,
+    high: b.high,
+    low: b.low,
+    close: b.close,
+    volume: b.volumeUsd,
+  }));
+  const noTradeScript = `//@version=5
+strategy("No Trades", overlay=true)
+if close < 0
+    strategy.entry("Long", strategy.long)
+`;
+  const res = runPineBacktest(noTradeScript, candles);
+  assert.equal(res.ok, true);
+  assert.equal(res.performance?.closedTrades ?? 0, 0);
+  if (res.performance) {
+    assert.equal(Number.isFinite(res.performance.winRate), true);
+    assert.equal(Number.isFinite(res.performance.profitFactor), true);
+    assert.equal(Number.isFinite(res.performance.sharpeRatio), true);
+  }
+});
+
+test("runPineBacktest exposes live openPosition on entry bar before trade closes", async () => {
+  const { runPineBacktest } = await import("../pine/runner.js");
+  const { PINE_PRESETS } = await import("../pine/presets.js");
+  const bars = loadFixtureOhlcv("49iMatQtoyabsYAQc8GafVq6aeBFVDxSRH44oiatyyw6");
+  const guarded = PINE_PRESETS.find((p) => p.id === "us-session-guarded");
+  assert.ok(guarded);
+
+  const candles = bars.map((b) => ({
+    time: b.timestampSec,
+    open: b.open,
+    high: b.high,
+    low: b.low,
+    close: b.close,
+    volume: b.volumeUsd,
+  }));
+
+  const full = runPineBacktest(guarded.source, candles);
+  assert.ok(full.trades.length >= 1);
+  const firstEntryTs = full.trades[0]!.entryTime;
+  const entryIdx = bars.findIndex((b) => b.timestampSec === firstEntryTs);
+  assert.ok(entryIdx > 0);
+
+  const atEntry = runPineBacktest(guarded.source, candles.slice(0, entryIdx + 1));
+  assert.equal(atEntry.trades.length, 0);
+  assert.ok(atEntry.openPosition, "openPosition must be populated on live entry bar");
+  assert.equal(atEntry.openPosition.entryTime, firstEntryTs);
+  assert.ok(atEntry.openPosition.size > 0);
+});
