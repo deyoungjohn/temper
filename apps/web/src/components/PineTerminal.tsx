@@ -30,7 +30,7 @@ export function PineTerminal({
   initialBasis,
 }: PineTerminalProps) {
   const [selectedPoolAddress, setSelectedPoolAddress] = useState(initialPoolAddress);
-  const [timeframe, setTimeframe] = useState<OhlcvTimeframe>("1h");
+  const [timeframe, setTimeframe] = useState<OhlcvTimeframe>("15m");
   const [selectedPresetId, setSelectedPresetId] = useState(PINE_PRESETS[0]!.id);
   const [source, setSource] = useState(PINE_PRESETS[0]!.source);
 

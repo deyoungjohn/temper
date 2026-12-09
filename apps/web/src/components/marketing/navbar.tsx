@@ -54,7 +54,7 @@ export function MarketingNavbar() {
           <ThemeToggle variant="rectangle" start="bottom-up" />
           <Link
             href="/app"
-            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent px-4 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-hover"
+            className="inline-flex h-9 items-center gap-1.5 rounded-control bg-accent px-4 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-hover"
           >
             Launch App
             <ArrowUpRight className="size-3.5" />
