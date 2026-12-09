@@ -31,7 +31,7 @@ if ta.crossunder(fast, slow)
 strategy("US Session + Volume Guarded EMA", overlay=true, initial_capital=10000, default_qty_type=strategy.percent_of_equity, default_qty_value=50)
 fast = ta.ema(close, 5)
 slow = ta.ema(close, 12)
-volFloor = ta.sma(volume, 20) * 0.6
+volFloor = ta.sma(volume, 20) * 0.35
 utcHour = hour(time, "UTC")
 inUsSession = utcHour >= 14 and utcHour < 21
 isWeekday = dayofweek(time, "UTC") != dayofweek.saturday and dayofweek(time, "UTC") != dayofweek.sunday

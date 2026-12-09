@@ -13,6 +13,8 @@ import { TemperChart } from "./TemperChart";
 import { ClmmDepthPanel } from "./ClmmDepthPanel";
 import { PreFlightGatePanel } from "./PreFlightGatePanel";
 import { RiskFirewallPanel } from "./RiskFirewallPanel";
+import { MorphSelect } from "./motion/morph-select";
+import { Tabs, TabsList, TabsTrigger } from "./motion/tabs";
 
 interface PineTerminalProps {
   pools: XStockPoolConfig[];
@@ -117,6 +119,8 @@ export function PineTerminal({
   const handleMarketChange = async (nextPoolAddress: string, nextTf: OhlcvTimeframe) => {
     setSelectedPoolAddress(nextPoolAddress);
     setTimeframe(nextTf);
+    setGateEval(null);
+    setLastEvaluatedSource(null);
     setLoadingMarket(true);
     try {
       const [ohlcvRes, basisRes] = await Promise.all([
@@ -141,6 +145,8 @@ export function PineTerminal({
     if (!preset) return;
     setSelectedPresetId(preset.id);
     setSource(preset.source);
+    setGateEval(null);
+    setLastEvaluatedSource(null);
     runInWorker(preset.source, bars, selectedPool, timeframe);
   };
 
@@ -190,68 +196,54 @@ export function PineTerminal({
   return (
     <div className="space-y-6">
       {/* Control Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <div>
-            <label className="mb-1 block text-[11px] uppercase tracking-wider text-slate-400">
-              xStocks Pool (Solana Onchain Telemetry)
-            </label>
-            <select
-              value={selectedPoolAddress}
-              onChange={(e) => handleMarketChange(e.target.value, timeframe)}
-              className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-white focus:border-sky-500 focus:outline-none"
-            >
-              {pools.map((p) => (
-                <option key={p.poolAddress} value={p.poolAddress}>
-                  {p.ticker} · {p.pairLabel}
-                </option>
-              ))}
-            </select>
-          </div>
+      <div className="flex flex-wrap items-end justify-between gap-4 rounded-card border border-line bg-surface p-4 shadow-card">
+        <div className="flex flex-wrap items-end gap-3">
+          <MorphSelect
+            label="xStocks Pool (Solana Onchain Telemetry)"
+            value={selectedPoolAddress}
+            onValueChange={(next) => handleMarketChange(next, timeframe)}
+            options={pools.map((p) => ({
+              value: p.poolAddress,
+              label: `${p.ticker} · ${p.pairLabel}`,
+              badge: p.tier === "primary" ? "Primary" : "Sec",
+            }))}
+            className="w-56"
+          />
 
           <div>
-            <label className="mb-1 block text-[11px] uppercase tracking-wider text-slate-400">
+            <span className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-muted">
               Timeframe
-            </label>
-            <div className="flex overflow-hidden rounded-lg border border-slate-700 bg-slate-950">
-              {(["15m", "1h", "1d"] as OhlcvTimeframe[]).map((tf) => (
-                <button
-                  key={tf}
-                  type="button"
-                  onClick={() => handleMarketChange(selectedPoolAddress, tf)}
-                  className={`px-3 py-1.5 text-xs font-medium transition ${
-                    timeframe === tf
-                      ? "bg-sky-600 text-white"
-                      : "text-slate-400 hover:bg-slate-800 hover:text-white"
-                  }`}
-                >
-                  {tf}
-                </button>
-              ))}
-            </div>
+            </span>
+            <Tabs
+              sound
+              variant="segment"
+              value={timeframe}
+              onValueChange={(tf) => handleMarketChange(selectedPoolAddress, tf as OhlcvTimeframe)}
+            >
+              <TabsList>
+                <TabsTrigger value="15m" className="px-3 py-1 text-xs">15m</TabsTrigger>
+                <TabsTrigger value="1h" className="px-3 py-1 text-xs">1h</TabsTrigger>
+                <TabsTrigger value="1d" className="px-3 py-1 text-xs">1d</TabsTrigger>
+              </TabsList>
+            </Tabs>
           </div>
 
-          <div>
-            <label className="mb-1 block text-[11px] uppercase tracking-wider text-slate-400">
-              Strategy Preset
-            </label>
-            <select
-              value={selectedPresetId}
-              onChange={(e) => handlePresetChange(e.target.value)}
-              className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-white focus:border-sky-500 focus:outline-none"
-            >
-              {PINE_PRESETS.map((preset) => (
-                <option key={preset.id} value={preset.id}>
-                  {preset.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          <MorphSelect
+            label="Strategy Preset"
+            value={selectedPresetId}
+            onValueChange={handlePresetChange}
+            options={PINE_PRESETS.map((preset) => ({
+              value: preset.id,
+              label: preset.name,
+              badge: preset.expectedLintStatus,
+            }))}
+            className="w-64"
+          />
         </div>
 
         <div className="flex items-center gap-3">
           {workerDurationMs !== null && (
-            <span className="font-mono text-xs text-slate-400">
+            <span className="font-mono text-xs text-muted tabular-nums">
               Worker replay: {workerDurationMs}ms
             </span>
           )}
@@ -259,7 +251,7 @@ export function PineTerminal({
             type="button"
             disabled={runningWorker || loadingMarket}
             onClick={() => runInWorker(source, bars, selectedPool, timeframe)}
-            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-500 disabled:opacity-50"
+            className="h-9 rounded-control bg-accent px-4 text-xs font-semibold text-accent-ink transition hover:bg-accent-hover disabled:opacity-50"
           >
             {runningWorker
               ? "Running in Worker..."
@@ -274,9 +266,9 @@ export function PineTerminal({
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-5">
           {/* Pine Script Editor */}
-          <div className="overflow-hidden rounded-xl border border-slate-800 bg-[#090d16]">
-            <div className="flex items-center justify-between border-b border-slate-800 px-4 py-2.5">
-              <span className="text-xs font-medium text-slate-200">
+          <div className="overflow-hidden rounded-xl border border-line bg-[#090d16]">
+            <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
+              <span className="text-xs font-medium text-fg">
                 Pine Script v1–v6 Editor (OpenPineScript)
               </span>
               <span
@@ -297,7 +289,7 @@ export function PineTerminal({
             </div>
 
             <div className="flex max-h-[340px] overflow-auto font-mono text-xs">
-              <div className="select-none border-r border-slate-800 bg-slate-950/70 py-3 text-right text-slate-500">
+              <div className="select-none border-r border-line bg-bg/70 py-3 text-right text-muted">
                 {lines.map((_, i) => {
                   const lineNum = i + 1;
                   const sev = lineSeverityMap.get(lineNum);
@@ -322,18 +314,18 @@ export function PineTerminal({
                 onChange={(e) => setSource(e.target.value)}
                 spellCheck={false}
                 rows={Math.max(14, lines.length)}
-                className="w-full resize-none bg-transparent p-3 font-mono text-xs leading-5 text-slate-100 focus:outline-none"
+                className="w-full resize-none bg-transparent p-3 font-mono text-xs leading-5 text-fg focus:outline-none"
               />
             </div>
           </div>
 
           {/* Static Pine Risk Linter Diagnostics */}
-          <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-4">
+          <div className="rounded-xl border border-line bg-surface p-4">
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-fg">
                 Static Pine Risk Linter
               </h3>
-              <span className="text-xs text-slate-400">
+              <span className="text-xs text-muted">
                 {lintReport.diagnostics.length} diagnostic(s)
               </span>
             </div>
@@ -361,12 +353,12 @@ export function PineTerminal({
                       >
                         [{d.severity}] {d.ruleId}
                       </span>
-                      <span className="font-mono text-[11px] text-slate-400">
+                      <span className="font-mono text-[11px] text-muted">
                         Line {d.line}:{d.column}
                       </span>
                     </div>
-                    <p className="mt-1 text-slate-200">{d.message}</p>
-                    <p className="mt-1 text-[11px] text-slate-400">Fix: {d.suggestion}</p>
+                    <p className="mt-1 text-fg">{d.message}</p>
+                    <p className="mt-1 text-[11px] text-muted">Fix: {d.suggestion}</p>
                   </div>
                 ))}
               </div>
@@ -399,8 +391,8 @@ export function PineTerminal({
 
           {/* Strategy Performance Summary */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-3">
-              <div className="text-[11px] uppercase text-slate-400">Net Profit</div>
+            <div className="rounded-xl border border-line bg-surface p-3">
+              <div className="text-[11px] uppercase text-muted">Net Profit</div>
               <div
                 className={`mt-1 text-base font-semibold ${
                   (execResult?.performance?.netProfit ?? 0) >= 0
@@ -413,22 +405,22 @@ export function PineTerminal({
                   : "—"}
               </div>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-3">
-              <div className="text-[11px] uppercase text-slate-400">Closed Trades</div>
-              <div className="mt-1 text-base font-semibold text-white">
+            <div className="rounded-xl border border-line bg-surface p-3">
+              <div className="text-[11px] uppercase text-muted">Closed Trades</div>
+              <div className="mt-1 text-base font-semibold text-fg">
                 {execResult?.performance ? execResult.performance.closedTrades : "—"}
               </div>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-3">
-              <div className="text-[11px] uppercase text-slate-400">Win Rate</div>
+            <div className="rounded-xl border border-line bg-surface p-3">
+              <div className="text-[11px] uppercase text-muted">Win Rate</div>
               <div className="mt-1 text-base font-semibold text-sky-300">
                 {execResult?.performance
                   ? `${execResult.performance.winRate.toFixed(1)}%`
                   : "—"}
               </div>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-3">
-              <div className="text-[11px] uppercase text-slate-400">Max Drawdown</div>
+            <div className="rounded-xl border border-line bg-surface p-3">
+              <div className="text-[11px] uppercase text-muted">Max Drawdown</div>
               <div className="mt-1 text-base font-semibold text-amber-300">
                 {execResult?.performance
                   ? `${execResult.performance.maxDrawdownPercent.toFixed(2)}%`
@@ -439,16 +431,16 @@ export function PineTerminal({
 
           {/* Simulated Trades Table */}
           {execResult && execResult.trades.length > 0 && (
-            <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900/50">
-              <div className="flex items-center justify-between border-b border-slate-800 px-4 py-2.5 text-xs">
-                <span className="font-medium text-white">
+            <div className="overflow-hidden rounded-xl border border-line bg-surface">
+              <div className="flex items-center justify-between border-b border-line px-4 py-2.5 text-xs">
+                <span className="font-medium text-fg">
                   Simulated Fills ({execResult.trades.length})
                 </span>
-                <span className="text-slate-400">Solana Onchain Telemetry</span>
+                <span className="text-muted">Solana Onchain Telemetry</span>
               </div>
               <div className="max-h-48 overflow-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-slate-800 text-[11px] uppercase text-slate-400">
+                  <thead className="border-b border-line text-[11px] uppercase text-muted">
                     <tr>
                       <th className="px-4 py-2">Side</th>
                       <th className="px-4 py-2">Entry UTC</th>
@@ -457,19 +449,19 @@ export function PineTerminal({
                       <th className="px-4 py-2 text-right">PnL</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-800/70">
+                  <tbody className="divide-y divide-line">
                     {execResult.trades.slice(-8).map((t, idx) => (
-                      <tr key={`${t.id}-${idx}`} className="hover:bg-slate-800/40">
+                      <tr key={`${t.id}-${idx}`} className="hover:bg-surface-2/60">
                         <td className="px-4 py-2 font-medium uppercase text-emerald-300">
                           {t.direction}
                         </td>
-                        <td className="px-4 py-2 font-mono text-slate-400">
+                        <td className="px-4 py-2 font-mono text-muted">
                           {new Date(t.entryTime * 1000).toISOString().slice(0, 16).replace("T", " ")}
                         </td>
-                        <td className="px-4 py-2 text-right font-mono text-slate-200">
+                        <td className="px-4 py-2 text-right font-mono text-fg">
                           ${t.entryPrice.toFixed(2)}
                         </td>
-                        <td className="px-4 py-2 text-right font-mono text-slate-200">
+                        <td className="px-4 py-2 text-right font-mono text-fg">
                           ${t.exitPrice.toFixed(2)}
                         </td>
                         <td

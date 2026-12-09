@@ -152,8 +152,8 @@ export function applySessionVolumeFilterDiff(source: string): PinePatchDiff | nu
   }
 
   const addedLines = [
-    "vol_floor = ta.sma(volume, 20) * 0.6",
-    'in_us_session = hour(time, "UTC") >= 15 and hour(time, "UTC") < 21 and dayofweek(time, "UTC") != dayofweek.saturday and dayofweek(time, "UTC") != dayofweek.sunday',
+    "vol_floor = ta.sma(volume, 20) * 0.35",
+    'in_us_session = hour(time, "UTC") >= 13 and hour(time, "UTC") < 22 and dayofweek(time, "UTC") != dayofweek.saturday and dayofweek(time, "UTC") != dayofweek.sunday',
   ];
 
   const targetIfLine = lines[entryIfIdx]!;
@@ -169,7 +169,7 @@ export function applySessionVolumeFilterDiff(source: string): PinePatchDiff | nu
   return {
     title: "3-Line US Session + Volume Floor Filter",
     summary:
-      "Restricts entries to UTC US market hours (15:00–21:00 UTC Mon–Fri) and requires hourly volume above 60% of the 20-bar rolling average.",
+      "Restricts entries to active weekday US market & liquidity hours (13:00–22:00 UTC Mon–Fri, blocking weekends/overnight) with hourly volume above 35% of the 20-bar average.",
     addedLines: [
       ...addedLines,
       `+ ${patchedIfLine.trim()}`,
