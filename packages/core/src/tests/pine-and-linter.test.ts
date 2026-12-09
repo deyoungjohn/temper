@@ -1,0 +1,97 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { lintPineScript } from "../linter/index.js";
+import { PINE_PRESETS, getPinePresetById, runPineBacktest } from "../pine/index.js";
+import { loadFixtureOhlcv } from "../coingecko/fixtures.js";
+import { findVerifiedPool } from "../coingecko/registry.js";
+
+test("Static linter detects LOOKAHEAD_BIAS (ERROR) and blocks live gate", () => {
+  const flawed = getPinePresetById("lookahead-trap");
+  assert.ok(flawed, "lookahead-trap preset must exist");
+
+  const report = lintPineScript(flawed.source);
+  assert.equal(report.blocksLiveGate, true);
+  assert.equal(report.errorCount, 1);
+
+  const ruleIds = new Set(report.diagnostics.map((d) => d.ruleId));
+  assert.ok(ruleIds.has("LOOKAHEAD_BIAS"));
+  assert.ok(ruleIds.has("INTRABAR_MISMATCH"));
+  assert.ok(ruleIds.has("UNBOUNDED_RISK"));
+});
+
+test("Static linter flags REPAINTING_SECURITY when request.security lacks [1] or barstate.isconfirmed", () => {
+  const pine = `//@version=5
+strategy("Repainting", overlay=true)
+htf = request.security(syminfo.tickerid, "D", close, lookahead=barmerge.lookahead_off)
+if close > htf
+    strategy.entry("L", strategy.long)
+    strategy.close("L")
+`;
+  const report = lintPineScript(pine);
+  assert.equal(report.blocksLiveGate, false);
+  assert.equal(report.warningCount, 1);
+  assert.equal(report.diagnostics[0]?.ruleId, "REPAINTING_SECURITY");
+  assert.equal(report.diagnostics[0]?.severity, "WARN");
+});
+
+test("Static linter passes clean scripts with [1] offset, stop-loss, and no intrabar mismatch", () => {
+  const cleanPine = `//@version=5
+strategy("Clean Guarded", overlay=true)
+// barmerge.lookahead_on in comment must be ignored
+htf = request.security(syminfo.tickerid, "D", close[1], lookahead=barmerge.lookahead_off)
+if close > htf
+    strategy.entry("L", strategy.long)
+    strategy.exit("Stop", from_entry="L", stop=close * 0.95)
+`;
+  const report = lintPineScript(cleanPine);
+  assert.equal(report.blocksLiveGate, false);
+  assert.equal(report.errorCount, 0);
+  assert.equal(report.warningCount, 0);
+});
+
+test("Static linter passes both naive and US-session guarded presets with zero errors", () => {
+  for (const id of ["nasdaq-ema-naive", "us-session-guarded"]) {
+    const preset = getPinePresetById(id);
+    assert.ok(preset);
+    const report = lintPineScript(preset.source);
+    assert.equal(report.errorCount, 0, `${id} should have 0 lint errors`);
+    assert.equal(report.blocksLiveGate, false);
+  }
+  assert.equal(PINE_PRESETS.length, 3);
+});
+
+test("OpenPineScript executes deterministically on NVDAx 1h fixture candles", () => {
+  const pool = findVerifiedPool("NVDAx");
+  assert.ok(pool);
+  const bars = loadFixtureOhlcv(pool.poolAddress);
+  assert.ok(bars && bars.length === 100);
+
+  const candles = bars.map((b) => ({
+    time: b.timestampSec,
+    open: b.open,
+    high: b.high,
+    low: b.low,
+    close: b.close,
+    volume: b.volumeUsd,
+  }));
+
+  const naive = getPinePresetById("nasdaq-ema-naive");
+  assert.ok(naive);
+
+  const run1 = runPineBacktest(naive.source, candles, {
+    symbol: "NVDAx/USDC",
+    timeframe: "1h",
+  });
+  const run2 = runPineBacktest(naive.source, candles, {
+    symbol: "NVDAx/USDC",
+    timeframe: "1h",
+  });
+
+  assert.equal(run1.ok, true);
+  assert.equal(run1.barsProcessed, 100);
+  assert.equal(run1.compileErrors.length, 0);
+  assert.ok(run1.series.length >= 2);
+  assert.ok(run1.trades.length >= 1, "Expected at least 1 closed trade on 100 NVDAx bars");
+  assert.deepEqual(run1.trades, run2.trades);
+  assert.deepEqual(run1.performance, run2.performance);
+});
