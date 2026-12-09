@@ -1,6 +1,6 @@
 {
   "snapshotDate": "2026-12-08",
-  "source": "GeckoTerminal / CoinGecko Onchain API",
+  "source": "Solana Onchain Pool Snapshot",
   "pools": [
     {
       "ticker": "NVDAx",

@@ -17,16 +17,16 @@ import type {
   PoolTrade,
 } from "./types.js";
 
-export class CoinGeckoUnsupportedEndpointError extends Error {
+export class UnsupportedEndpointError extends Error {
   constructor(endpoint: string) {
     super(
-      `Blocked CoinGecko endpoint "${endpoint}": /liquidity_events is unsupported on Raydium CLMM and Orca (returns HTTP 400).`
+      `Blocked Market Data endpoint "${endpoint}": /liquidity_events is unsupported on Raydium CLMM and Orca (returns HTTP 400).`
     );
-    this.name = "CoinGeckoUnsupportedEndpointError";
+    this.name = "UnsupportedEndpointError";
   }
 }
 
-export const COINGECKO_CACHE_TTLS = {
+export const MARKET_DATA_CACHE_TTLS = {
   ohlcvSec: 60,
   poolMetaSec: 30,
   basisSec: 30,
@@ -35,10 +35,11 @@ export const COINGECKO_CACHE_TTLS = {
   creditKeySec: 600, // 10 minutes
 } as const;
 
-const DEFAULT_PRO_BASE_URL = "https://pro-api.coingecko.com/api/v3";
+const DEFAULT_PRO_BASE_URL = "";
 
-export interface CoinGeckoClientOptions {
+export interface MarketDataClientOptions {
   apiKey?: string;
+  apiHeaderName?: string;
   baseUrl?: string;
   cache?: CacheClient;
   fetchFn?: typeof fetch;
@@ -46,13 +47,13 @@ export interface CoinGeckoClientOptions {
 
 function assertServerOnly(): void {
   if (typeof (globalThis as { window?: unknown }).window !== "undefined") {
-    throw new Error("CoinGeckoClient is strictly server-only and must never run in the browser.");
+    throw new Error("MarketDataClient is strictly server-only and must never run in the browser.");
   }
 }
 
 function assertSupportedEndpoint(pathOrUrl: string): void {
   if (pathOrUrl.includes("/liquidity_events")) {
-    throw new CoinGeckoUnsupportedEndpointError(pathOrUrl);
+    throw new UnsupportedEndpointError(pathOrUrl);
   }
 }
 
@@ -62,52 +63,54 @@ const TIMEFRAME_MAP: Record<OhlcvTimeframe, { endpoint: string; aggregate: numbe
   "1d": { endpoint: "day", aggregate: 1 },
 };
 
-export class CoinGeckoClient {
+export class MarketDataClient {
   private readonly apiKey: string | undefined;
+  private readonly apiHeaderName: string;
   private readonly baseUrl: string;
   private readonly cache: CacheClient;
   private readonly fetchFn: typeof fetch;
 
-  constructor(options: CoinGeckoClientOptions = {}) {
+  constructor(options: MarketDataClientOptions = {}) {
     assertServerOnly();
-    this.apiKey = (options.apiKey ?? process.env.CG_PRO_API_KEY)?.trim() || undefined;
-    this.baseUrl = (options.baseUrl ?? DEFAULT_PRO_BASE_URL).replace(/\/+$/, "");
+    this.apiKey = (options.apiKey ?? process.env.MARKET_DATA_API_KEY)?.trim() || undefined;
+    this.apiHeaderName = (options.apiHeaderName ?? process.env.MARKET_DATA_API_HEADER)?.trim() || "x-api-key";
+    this.baseUrl = (options.baseUrl ?? process.env.MARKET_DATA_API_BASE_URL ?? DEFAULT_PRO_BASE_URL).replace(/\/+$/, "");
     this.cache = options.cache ?? createCacheClient();
     this.fetchFn = options.fetchFn ?? fetch;
   }
 
   get hasLiveApiKey(): boolean {
-    return Boolean(this.apiKey);
+    return Boolean(this.apiKey && this.baseUrl);
   }
 
   private async requestJson<T>(path: string): Promise<T> {
     assertServerOnly();
     assertSupportedEndpoint(path);
-    if (!this.apiKey) {
-      throw new Error("CG_PRO_API_KEY is not configured");
+    if (!this.apiKey || !this.baseUrl) {
+      throw new Error("MARKET_DATA_API_KEY or MARKET_DATA_API_BASE_URL is not configured");
     }
 
     const url = `${this.baseUrl}${path.startsWith("/") ? path : `/${path}`}`;
     const res = await this.fetchFn(url, {
       headers: {
         accept: "application/json",
-        "x-cg-pro-api-key": this.apiKey,
+        [this.apiHeaderName]: this.apiKey,
       },
     });
     if (!res.ok) {
-      throw new Error(`CoinGecko API HTTP ${res.status} for ${path}`);
+      throw new Error(`Market Data API HTTP ${res.status} for ${path}`);
     }
     return (await res.json()) as T;
   }
 
   async getPoolOhlcv(poolAddress: string, timeframe: OhlcvTimeframe = "1h"): Promise<OhlcvBar[]> {
-    const cacheKey = `cg:ohlcv:${poolAddress}:${timeframe}`;
+    const cacheKey = `md:ohlcv:${poolAddress}:${timeframe}`;
     const cached = await this.cache.get<OhlcvBar[]>(cacheKey);
     if (cached) return cached;
 
     if (!this.apiKey) {
       const fixture = loadFixtureOhlcv(poolAddress);
-      await this.cache.set(cacheKey, fixture, COINGECKO_CACHE_TTLS.ohlcvSec);
+      await this.cache.set(cacheKey, fixture, MARKET_DATA_CACHE_TTLS.ohlcvSec);
       return fixture;
     }
 
@@ -131,18 +134,18 @@ export class CoinGeckoClient {
       }))
       .sort((a, b) => a.timestampSec - b.timestampSec);
 
-    await this.cache.set(cacheKey, bars, COINGECKO_CACHE_TTLS.ohlcvSec);
+    await this.cache.set(cacheKey, bars, MARKET_DATA_CACHE_TTLS.ohlcvSec);
     return bars;
   }
 
   async getPoolMetadata(poolAddress: string): Promise<PoolMetadata> {
-    const cacheKey = `cg:pool:${poolAddress}`;
+    const cacheKey = `md:pool:${poolAddress}`;
     const cached = await this.cache.get<PoolMetadata>(cacheKey);
     if (cached) return cached;
 
     if (!this.apiKey) {
       const fixture = loadFixturePoolMetadata(poolAddress);
-      await this.cache.set(cacheKey, fixture, COINGECKO_CACHE_TTLS.poolMetaSec);
+      await this.cache.set(cacheKey, fixture, MARKET_DATA_CACHE_TTLS.poolMetaSec);
       return fixture;
     }
 
@@ -174,22 +177,22 @@ export class CoinGeckoClient {
       reserveInUsd: Number(attrs?.reserve_in_usd ?? 0),
       volume24hUsd: Number(attrs?.volume_usd?.h24 ?? 0),
       priceChange24hPct: Number(attrs?.price_change_percentage?.h24 ?? 0),
-      source: "coingecko-live",
+      source: "market-data-live",
       fetchedAtIso: new Date().toISOString(),
     };
 
-    await this.cache.set(cacheKey, meta, COINGECKO_CACHE_TTLS.poolMetaSec);
+    await this.cache.set(cacheKey, meta, MARKET_DATA_CACHE_TTLS.poolMetaSec);
     return meta;
   }
 
   async getPoolTrades(poolAddress: string): Promise<PoolTrade[]> {
-    const cacheKey = `cg:trades:${poolAddress}`;
+    const cacheKey = `md:trades:${poolAddress}`;
     const cached = await this.cache.get<PoolTrade[]>(cacheKey);
     if (cached) return cached;
 
     if (!this.apiKey) {
       const fixture = loadFixtureTrades(poolAddress);
-      await this.cache.set(cacheKey, fixture, COINGECKO_CACHE_TTLS.tradesSec);
+      await this.cache.set(cacheKey, fixture, MARKET_DATA_CACHE_TTLS.tradesSec);
       return fixture;
     }
 
@@ -215,18 +218,18 @@ export class CoinGeckoClient {
       priceUsd: Number(item.attributes?.price_from_in_usd ?? 0),
     }));
 
-    await this.cache.set(cacheKey, trades, COINGECKO_CACHE_TTLS.tradesSec);
+    await this.cache.set(cacheKey, trades, MARKET_DATA_CACHE_TTLS.tradesSec);
     return trades;
   }
 
   async getBasisSnapshot(poolAddress: string, globalCoinId?: string): Promise<BasisSnapshot> {
-    const cacheKey = `cg:basis:${poolAddress}:${globalCoinId ?? "default"}`;
+    const cacheKey = `md:basis:${poolAddress}:${globalCoinId ?? "default"}`;
     const cached = await this.cache.get<BasisSnapshot>(cacheKey);
     if (cached) return cached;
 
     if (!this.apiKey) {
       const fixture = loadFixtureBasis(poolAddress);
-      await this.cache.set(cacheKey, fixture, COINGECKO_CACHE_TTLS.basisSec);
+      await this.cache.set(cacheKey, fixture, MARKET_DATA_CACHE_TTLS.basisSec);
       return fixture;
     }
 
@@ -256,15 +259,15 @@ export class CoinGeckoClient {
       basisBps: computeBasisBps(meta.baseTokenPriceUsd, globalRefPriceUsd),
       regime: classifyMarketRegime(timestampSec),
       timestampSec,
-      source: "coingecko-live",
+      source: "market-data-live",
     };
 
-    await this.cache.set(cacheKey, snapshot, COINGECKO_CACHE_TTLS.basisSec);
+    await this.cache.set(cacheKey, snapshot, MARKET_DATA_CACHE_TTLS.basisSec);
     return snapshot;
   }
 
   async searchSolanaPools(query: string): Promise<PoolSearchResult[]> {
-    const cacheKey = `cg:search:${query.trim().toLowerCase()}`;
+    const cacheKey = `md:search:${query.trim().toLowerCase()}`;
     const cached = await this.cache.get<PoolSearchResult[]>(cacheKey);
     if (cached) return cached;
 
@@ -282,7 +285,7 @@ export class CoinGeckoClient {
         volume24hUsd: p.snapshotVolume24hUsd,
       }));
       const filtered = filterEligibleSolanaPools(matched);
-      await this.cache.set(cacheKey, filtered, COINGECKO_CACHE_TTLS.poolSearchSec);
+      await this.cache.set(cacheKey, filtered, MARKET_DATA_CACHE_TTLS.poolSearchSec);
       return filtered;
     }
 
@@ -313,12 +316,12 @@ export class CoinGeckoClient {
     });
 
     const filtered = filterEligibleSolanaPools(rawPools);
-    await this.cache.set(cacheKey, filtered, COINGECKO_CACHE_TTLS.poolSearchSec);
+    await this.cache.set(cacheKey, filtered, MARKET_DATA_CACHE_TTLS.poolSearchSec);
     return filtered;
   }
 
   async getCreditBudget(): Promise<CreditBudgetStatus> {
-    const cacheKey = "cg:key:budget";
+    const cacheKey = "md:key:budget";
     const cached = await this.cache.get<CreditBudgetStatus>(cacheKey);
     if (cached) return cached;
 
@@ -332,7 +335,7 @@ export class CoinGeckoClient {
         source: "fixture-fallback",
         polledAtIso: new Date().toISOString(),
       };
-      await this.cache.set(cacheKey, fallback, COINGECKO_CACHE_TTLS.creditKeySec);
+      await this.cache.set(cacheKey, fallback, MARKET_DATA_CACHE_TTLS.creditKeySec);
       return fallback;
     }
 
@@ -350,11 +353,11 @@ export class CoinGeckoClient {
       currentRemainingMonthlyCredits: data.current_remaining_monthly_credits ?? 500_000,
       currentTotalMonthlyCalls: data.current_total_monthly_calls ?? 0,
       rateLimitRpm: data.rate_limit_request_per_minute ?? 500,
-      source: "coingecko-live",
+      source: "market-data-live",
       polledAtIso: new Date().toISOString(),
     };
 
-    await this.cache.set(cacheKey, status, COINGECKO_CACHE_TTLS.creditKeySec);
+    await this.cache.set(cacheKey, status, MARKET_DATA_CACHE_TTLS.creditKeySec);
     return status;
   }
 }

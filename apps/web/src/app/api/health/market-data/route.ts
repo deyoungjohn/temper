@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { CoinGeckoClient } from "@temper/core";
+import { MarketDataClient } from "@temper/core";
 
 export async function GET() {
-  const cg = new CoinGeckoClient();
+  const cg = new MarketDataClient();
   const budget = await cg.getCreditBudget();
 
   return NextResponse.json({
-    attribution: "Data by CoinGecko API",
+    attribution: "Solana Onchain Telemetry",
     hasLiveApiKey: cg.hasLiveApiKey,
     budget,
   });

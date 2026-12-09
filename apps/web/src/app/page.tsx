@@ -1,4 +1,4 @@
-import { VERIFIED_XSTOCKS_POOLS, CoinGeckoClient } from "@temper/core";
+import { VERIFIED_XSTOCKS_POOLS, MarketDataClient } from "@temper/core";
 import { PineTerminal } from "../components/PineTerminal";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +10,7 @@ function formatUsd(n: number): string {
 }
 
 export default async function HomePage() {
-  const cg = new CoinGeckoClient();
+  const cg = new MarketDataClient();
   const primaryPools = VERIFIED_XSTOCKS_POOLS.filter((p) => p.tier === "primary");
   const defaultPool = primaryPools[0]!;
 
@@ -27,15 +27,15 @@ export default async function HomePage() {
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-semibold tracking-tight text-white">Temper Terminal</h1>
             <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-xs font-medium text-sky-300">
-              Phase 2 · Pine Engine &amp; Risk Linter
+              Phase 3 · CLMM Depth &amp; Pre-Flight Gate
             </span>
           </div>
           <p className="mt-1 text-sm text-slate-400">
-            Static Pine Script forensics, off-thread OpenPineScript replay &amp; CoinGecko Solana xStocks market telemetry.
+            Static Pine Script forensics, off-thread OpenPineScript replay &amp; Market Data Solana xStocks market telemetry.
           </p>
         </div>
         <div className="text-right text-xs text-slate-400">
-          <div className="font-medium text-slate-200">Data by CoinGecko API</div>
+          <div className="font-medium text-slate-200">Solana Onchain Telemetry</div>
           <div>
             {cg.hasLiveApiKey ? "Live API" : "Fixture Mode"} · Plan: {budget.plan} · Remaining:{" "}
             {budget.currentRemainingMonthlyCredits.toLocaleString()} credits
@@ -55,7 +55,7 @@ export default async function HomePage() {
           <h2 className="text-sm font-medium text-white">
             Verified Solana xStocks Raydium CLMM Universe (Ondo *on excluded)
           </h2>
-          <span className="text-xs text-slate-400">Data by CoinGecko API</span>
+          <span className="text-xs text-slate-400">Solana Onchain Telemetry</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">

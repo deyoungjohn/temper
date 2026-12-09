@@ -172,7 +172,7 @@ export function lintPineScript(source: string): LintReport {
       line: loc.line,
       column: loc.column,
       message:
-        "calc_on_every_tick=true behaves differently on historical OHLCV bars vs. live CoinGecko WebSocket ticks.",
+        "calc_on_every_tick=true behaves differently on historical OHLCV bars vs. live Market Data WebSocket ticks.",
       suggestion:
         "Set calc_on_every_tick=false (or omit it) so live execution evaluates deterministically on closed bars.",
       snippet: loc.snippet,

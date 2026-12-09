@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { BasisSnapshot, OhlcvBar, OhlcvTimeframe, XStockPoolConfig } from "@temper/core";
+import type { BasisSnapshot, GateEvaluationResult, OhlcvBar, OhlcvTimeframe, XStockPoolConfig } from "@temper/core";
 import { lintPineScript, type LintReport } from "@temper/core/linter";
 import {
   PINE_PRESETS,
@@ -10,6 +10,8 @@ import {
 } from "@temper/core/pine";
 import type { PineWorkerRequest, PineWorkerResponse } from "../workers/pine.worker";
 import { TemperChart } from "./TemperChart";
+import { ClmmDepthPanel } from "./ClmmDepthPanel";
+import { PreFlightGatePanel } from "./PreFlightGatePanel";
 
 interface PineTerminalProps {
   pools: XStockPoolConfig[];
@@ -39,6 +41,9 @@ export function PineTerminal({
   const [execResult, setExecResult] = useState<PineExecutionResult | null>(null);
   const [runningWorker, setRunningWorker] = useState(false);
   const [workerDurationMs, setWorkerDurationMs] = useState<number | null>(null);
+  const [gateEval, setGateEval] = useState<GateEvaluationResult | null>(null);
+  const [evaluatingGate, setEvaluatingGate] = useState(false);
+  const [lastEvaluatedSource, setLastEvaluatedSource] = useState<string | null>(null);
 
   const workerRef = useRef<Worker | null>(null);
   const requestIdRef = useRef(0);
@@ -138,6 +143,37 @@ export function PineTerminal({
     runInWorker(preset.source, bars, selectedPool, timeframe);
   };
 
+
+  const evaluateGate = async (scriptToEvaluate: string, poolAddr = selectedPoolAddress, tf = timeframe) => {
+    setEvaluatingGate(true);
+    try {
+      const res = await fetch("/api/gate/evaluate", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          source: scriptToEvaluate,
+          poolAddress: poolAddr,
+          timeframe: tf,
+        }),
+      });
+      const json = (await res.json()) as GateEvaluationResult;
+      setGateEval(json);
+      setLastEvaluatedSource(scriptToEvaluate);
+    } finally {
+      setEvaluatingGate(false);
+    }
+  };
+
+  const handleApplyPatchAndRetest = async (patchedSource: string) => {
+    setSource(patchedSource);
+    runInWorker(patchedSource, bars, selectedPool, timeframe);
+    await evaluateGate(patchedSource);
+  };
+
+  const scriptEditedSincePass = Boolean(
+    gateEval?.passed && lastEvaluatedSource !== null && source !== lastEvaluatedSource
+  );
+
   const lines = useMemo(() => source.split(/\r?\n/), [source]);
   const lineSeverityMap = useMemo(() => {
     const map = new Map<number, "ERROR" | "WARN">();
@@ -157,7 +193,7 @@ export function PineTerminal({
         <div className="flex flex-wrap items-center gap-3">
           <div>
             <label className="mb-1 block text-[11px] uppercase tracking-wider text-slate-400">
-              xStocks Pool (Data by CoinGecko API)
+              xStocks Pool (Solana Onchain Telemetry)
             </label>
             <select
               value={selectedPoolAddress}
@@ -407,7 +443,7 @@ export function PineTerminal({
                 <span className="font-medium text-white">
                   Simulated Fills ({execResult.trades.length})
                 </span>
-                <span className="text-slate-400">Data by CoinGecko API</span>
+                <span className="text-slate-400">Solana Onchain Telemetry</span>
               </div>
               <div className="max-h-48 overflow-auto">
                 <table className="w-full text-left text-xs">
@@ -449,6 +485,22 @@ export function PineTerminal({
               </div>
             </div>
           )}
+        </div>
+      </div>
+
+      {/* Phase 3: CLMM Depth Ladder & Dual-Window Pre-Flight Gate */}
+      <div className="grid gap-6 lg:grid-cols-12">
+        <div className="lg:col-span-5">
+          <ClmmDepthPanel poolAddress={selectedPoolAddress} ticker={selectedPool.ticker} />
+        </div>
+        <div className="lg:col-span-7">
+          <PreFlightGatePanel
+            evaluation={gateEval}
+            evaluating={evaluatingGate}
+            scriptEditedSincePass={scriptEditedSincePass}
+            onRunGate={() => evaluateGate(source)}
+            onApplyPatchAndRetest={handleApplyPatchAndRetest}
+          />
         </div>
       </div>
     </div>

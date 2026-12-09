@@ -1,10 +1,10 @@
-import { CoinGeckoClient, VERIFIED_XSTOCKS_POOLS } from "@temper/core";
+import { MarketDataClient, VERIFIED_XSTOCKS_POOLS } from "@temper/core";
 
 export async function bootWorker(): Promise<void> {
-  const client = new CoinGeckoClient();
+  const client = new MarketDataClient();
   const budget = await client.getCreditBudget();
   console.log(
-    `[temper-worker] Initialized (${VERIFIED_XSTOCKS_POOLS.length} xStocks pools tracked, CoinGecko plan=${budget.plan}, source=${budget.source})`
+    `[temper-worker] Initialized (${VERIFIED_XSTOCKS_POOLS.length} xStocks pools tracked, Market Data plan=${budget.plan}, source=${budget.source})`
   );
 }
 

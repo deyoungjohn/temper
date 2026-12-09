@@ -277,7 +277,7 @@ export function TemperChart({
             </span>
           )}
           <span className="rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-[11px] font-medium text-slate-300">
-            Data by CoinGecko API
+            Solana Onchain Telemetry
           </span>
         </div>
       </div>
@@ -285,7 +285,7 @@ export function TemperChart({
       <div ref={mainContainerRef} className="w-full" />
 
       <div className="border-t border-slate-800/90 px-4 py-1.5 text-[11px] font-medium uppercase tracking-wider text-slate-400">
-        Cross-Venue Basis Spread (bps vs. ±75 bps Risk Firewall) · Data by CoinGecko API
+        Cross-Venue Basis Spread (bps vs. ±75 bps Risk Firewall) · Solana Onchain Telemetry
       </div>
       <div ref={basisContainerRef} className="w-full" />
     </div>

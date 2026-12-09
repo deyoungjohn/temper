@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { lintPineScript } from "../linter/index.js";
 import { PINE_PRESETS, getPinePresetById, runPineBacktest } from "../pine/index.js";
-import { loadFixtureOhlcv } from "../coingecko/fixtures.js";
-import { findVerifiedPool } from "../coingecko/registry.js";
+import { loadFixtureOhlcv } from "../market-data/fixtures.js";
+import { findVerifiedPool } from "../market-data/registry.js";
 
 test("Static linter detects LOOKAHEAD_BIAS (ERROR) and blocks live gate", () => {
   const flawed = getPinePresetById("lookahead-trap");
@@ -64,7 +64,7 @@ test("OpenPineScript executes deterministically on NVDAx 1h fixture candles", ()
   const pool = findVerifiedPool("NVDAx");
   assert.ok(pool);
   const bars = loadFixtureOhlcv(pool.poolAddress);
-  assert.ok(bars && bars.length === 100);
+  assert.ok(bars && bars.length === 240);
 
   const candles = bars.map((b) => ({
     time: b.timestampSec,
@@ -88,7 +88,7 @@ test("OpenPineScript executes deterministically on NVDAx 1h fixture candles", ()
   });
 
   assert.equal(run1.ok, true);
-  assert.equal(run1.barsProcessed, 100);
+  assert.equal(run1.barsProcessed, 240);
   assert.equal(run1.compileErrors.length, 0);
   assert.ok(run1.series.length >= 2);
   assert.ok(run1.trades.length >= 1, "Expected at least 1 closed trade on 100 NVDAx bars");
