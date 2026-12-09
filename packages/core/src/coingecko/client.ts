@@ -1,0 +1,360 @@
+import { createCacheClient, type CacheClient } from "../cache/redis.js";
+import { classifyMarketRegime, computeBasisBps } from "./basis.js";
+import {
+  loadFixtureBasis,
+  loadFixtureOhlcv,
+  loadFixturePoolMetadata,
+  loadFixtureTrades,
+} from "./fixtures.js";
+import { filterEligibleSolanaPools, findVerifiedPool, VERIFIED_XSTOCKS_POOLS } from "./registry.js";
+import type {
+  BasisSnapshot,
+  CreditBudgetStatus,
+  OhlcvBar,
+  OhlcvTimeframe,
+  PoolMetadata,
+  PoolSearchResult,
+  PoolTrade,
+} from "./types.js";
+
+export class CoinGeckoUnsupportedEndpointError extends Error {
+  constructor(endpoint: string) {
+    super(
+      `Blocked CoinGecko endpoint "${endpoint}": /liquidity_events is unsupported on Raydium CLMM and Orca (returns HTTP 400).`
+    );
+    this.name = "CoinGeckoUnsupportedEndpointError";
+  }
+}
+
+export const COINGECKO_CACHE_TTLS = {
+  ohlcvSec: 60,
+  poolMetaSec: 30,
+  basisSec: 30,
+  tradesSec: 60,
+  poolSearchSec: 900, // 15 minutes
+  creditKeySec: 600, // 10 minutes
+} as const;
+
+const DEFAULT_PRO_BASE_URL = "https://pro-api.coingecko.com/api/v3";
+
+export interface CoinGeckoClientOptions {
+  apiKey?: string;
+  baseUrl?: string;
+  cache?: CacheClient;
+  fetchFn?: typeof fetch;
+}
+
+function assertServerOnly(): void {
+  if (typeof (globalThis as { window?: unknown }).window !== "undefined") {
+    throw new Error("CoinGeckoClient is strictly server-only and must never run in the browser.");
+  }
+}
+
+function assertSupportedEndpoint(pathOrUrl: string): void {
+  if (pathOrUrl.includes("/liquidity_events")) {
+    throw new CoinGeckoUnsupportedEndpointError(pathOrUrl);
+  }
+}
+
+const TIMEFRAME_MAP: Record<OhlcvTimeframe, { endpoint: string; aggregate: number }> = {
+  "15m": { endpoint: "minute", aggregate: 15 },
+  "1h": { endpoint: "hour", aggregate: 1 },
+  "1d": { endpoint: "day", aggregate: 1 },
+};
+
+export class CoinGeckoClient {
+  private readonly apiKey: string | undefined;
+  private readonly baseUrl: string;
+  private readonly cache: CacheClient;
+  private readonly fetchFn: typeof fetch;
+
+  constructor(options: CoinGeckoClientOptions = {}) {
+    assertServerOnly();
+    this.apiKey = (options.apiKey ?? process.env.CG_PRO_API_KEY)?.trim() || undefined;
+    this.baseUrl = (options.baseUrl ?? DEFAULT_PRO_BASE_URL).replace(/\/+$/, "");
+    this.cache = options.cache ?? createCacheClient();
+    this.fetchFn = options.fetchFn ?? fetch;
+  }
+
+  get hasLiveApiKey(): boolean {
+    return Boolean(this.apiKey);
+  }
+
+  private async requestJson<T>(path: string): Promise<T> {
+    assertServerOnly();
+    assertSupportedEndpoint(path);
+    if (!this.apiKey) {
+      throw new Error("CG_PRO_API_KEY is not configured");
+    }
+
+    const url = `${this.baseUrl}${path.startsWith("/") ? path : `/${path}`}`;
+    const res = await this.fetchFn(url, {
+      headers: {
+        accept: "application/json",
+        "x-cg-pro-api-key": this.apiKey,
+      },
+    });
+    if (!res.ok) {
+      throw new Error(`CoinGecko API HTTP ${res.status} for ${path}`);
+    }
+    return (await res.json()) as T;
+  }
+
+  async getPoolOhlcv(poolAddress: string, timeframe: OhlcvTimeframe = "1h"): Promise<OhlcvBar[]> {
+    const cacheKey = `cg:ohlcv:${poolAddress}:${timeframe}`;
+    const cached = await this.cache.get<OhlcvBar[]>(cacheKey);
+    if (cached) return cached;
+
+    if (!this.apiKey) {
+      const fixture = loadFixtureOhlcv(poolAddress);
+      await this.cache.set(cacheKey, fixture, COINGECKO_CACHE_TTLS.ohlcvSec);
+      return fixture;
+    }
+
+    const tf = TIMEFRAME_MAP[timeframe];
+    const data = await this.requestJson<{
+      data?: { attributes?: { ohlcv_list?: [number, number, number, number, number, number][] } };
+    }>(
+      `/onchain/networks/solana/pools/${encodeURIComponent(poolAddress)}/ohlcv/${tf.endpoint}?aggregate=${tf.aggregate}&limit=100`
+    );
+
+    const list = data.data?.attributes?.ohlcv_list ?? [];
+    const bars: OhlcvBar[] = list
+      .map(([timestampSec, open, high, low, close, volumeUsd]) => ({
+        timestampSec,
+        open,
+        high,
+        low,
+        close,
+        volumeUsd,
+        regime: classifyMarketRegime(timestampSec),
+      }))
+      .sort((a, b) => a.timestampSec - b.timestampSec);
+
+    await this.cache.set(cacheKey, bars, COINGECKO_CACHE_TTLS.ohlcvSec);
+    return bars;
+  }
+
+  async getPoolMetadata(poolAddress: string): Promise<PoolMetadata> {
+    const cacheKey = `cg:pool:${poolAddress}`;
+    const cached = await this.cache.get<PoolMetadata>(cacheKey);
+    if (cached) return cached;
+
+    if (!this.apiKey) {
+      const fixture = loadFixturePoolMetadata(poolAddress);
+      await this.cache.set(cacheKey, fixture, COINGECKO_CACHE_TTLS.poolMetaSec);
+      return fixture;
+    }
+
+    const data = await this.requestJson<{
+      data?: {
+        id?: string;
+        attributes?: {
+          name?: string;
+          base_token_price_usd?: string;
+          reserve_in_usd?: string;
+          volume_usd?: { h24?: string };
+          price_change_percentage?: { h24?: string };
+        };
+        relationships?: { dex?: { data?: { id?: string } } };
+      };
+    }>(`/onchain/networks/solana/pools/${encodeURIComponent(poolAddress)}`);
+
+    const attrs = data.data?.attributes;
+    const name = attrs?.name ?? findVerifiedPool(poolAddress)?.pairLabel ?? poolAddress;
+    const [baseSymbol = "UNKNOWN", quoteSymbol = "USDC"] = name.split("/").map((s) => s.trim());
+
+    const meta: PoolMetadata = {
+      poolAddress,
+      name,
+      baseSymbol,
+      quoteSymbol,
+      dexId: data.data?.relationships?.dex?.data?.id ?? "raydium-clmm",
+      baseTokenPriceUsd: Number(attrs?.base_token_price_usd ?? 0),
+      reserveInUsd: Number(attrs?.reserve_in_usd ?? 0),
+      volume24hUsd: Number(attrs?.volume_usd?.h24 ?? 0),
+      priceChange24hPct: Number(attrs?.price_change_percentage?.h24 ?? 0),
+      source: "coingecko-live",
+      fetchedAtIso: new Date().toISOString(),
+    };
+
+    await this.cache.set(cacheKey, meta, COINGECKO_CACHE_TTLS.poolMetaSec);
+    return meta;
+  }
+
+  async getPoolTrades(poolAddress: string): Promise<PoolTrade[]> {
+    const cacheKey = `cg:trades:${poolAddress}`;
+    const cached = await this.cache.get<PoolTrade[]>(cacheKey);
+    if (cached) return cached;
+
+    if (!this.apiKey) {
+      const fixture = loadFixtureTrades(poolAddress);
+      await this.cache.set(cacheKey, fixture, COINGECKO_CACHE_TTLS.tradesSec);
+      return fixture;
+    }
+
+    const data = await this.requestJson<{
+      data?: Array<{
+        attributes?: {
+          tx_hash?: string;
+          block_timestamp?: string;
+          kind?: string;
+          volume_in_usd?: string;
+          price_from_in_usd?: string;
+        };
+      }>;
+    }>(`/onchain/networks/solana/pools/${encodeURIComponent(poolAddress)}/trades`);
+
+    const trades: PoolTrade[] = (data.data ?? []).map((item) => ({
+      txHash: item.attributes?.tx_hash ?? "",
+      timestampSec: item.attributes?.block_timestamp
+        ? Math.floor(Date.parse(item.attributes.block_timestamp) / 1000)
+        : Math.floor(Date.now() / 1000),
+      side: item.attributes?.kind === "sell" ? "sell" : "buy",
+      volumeUsd: Number(item.attributes?.volume_in_usd ?? 0),
+      priceUsd: Number(item.attributes?.price_from_in_usd ?? 0),
+    }));
+
+    await this.cache.set(cacheKey, trades, COINGECKO_CACHE_TTLS.tradesSec);
+    return trades;
+  }
+
+  async getBasisSnapshot(poolAddress: string, globalCoinId?: string): Promise<BasisSnapshot> {
+    const cacheKey = `cg:basis:${poolAddress}:${globalCoinId ?? "default"}`;
+    const cached = await this.cache.get<BasisSnapshot>(cacheKey);
+    if (cached) return cached;
+
+    if (!this.apiKey) {
+      const fixture = loadFixtureBasis(poolAddress);
+      await this.cache.set(cacheKey, fixture, COINGECKO_CACHE_TTLS.basisSec);
+      return fixture;
+    }
+
+    const meta = await this.getPoolMetadata(poolAddress);
+    const verified = findVerifiedPool(poolAddress);
+    const coinId = globalCoinId ?? verified?.ticker.toLowerCase() ?? "nvidia-xstock";
+
+    let globalRefPriceUsd = meta.baseTokenPriceUsd;
+    try {
+      const spot = await this.requestJson<Record<string, { usd?: number }>>(
+        `/simple/price?ids=${encodeURIComponent(coinId)}&vs_currencies=usd`
+      );
+      const usd = spot[coinId]?.usd;
+      if (typeof usd === "number" && usd > 0) {
+        globalRefPriceUsd = usd;
+      }
+    } catch {
+      // Fall back to pool price if coinId is not mapped on /simple/price
+    }
+
+    const timestampSec = Math.floor(Date.now() / 1000);
+    const snapshot: BasisSnapshot = {
+      poolAddress,
+      ticker: verified?.ticker ?? meta.baseSymbol,
+      solanaPoolPriceUsd: meta.baseTokenPriceUsd,
+      globalRefPriceUsd,
+      basisBps: computeBasisBps(meta.baseTokenPriceUsd, globalRefPriceUsd),
+      regime: classifyMarketRegime(timestampSec),
+      timestampSec,
+      source: "coingecko-live",
+    };
+
+    await this.cache.set(cacheKey, snapshot, COINGECKO_CACHE_TTLS.basisSec);
+    return snapshot;
+  }
+
+  async searchSolanaPools(query: string): Promise<PoolSearchResult[]> {
+    const cacheKey = `cg:search:${query.trim().toLowerCase()}`;
+    const cached = await this.cache.get<PoolSearchResult[]>(cacheKey);
+    if (cached) return cached;
+
+    if (!this.apiKey) {
+      const q = query.trim().toLowerCase();
+      const matched = VERIFIED_XSTOCKS_POOLS.filter(
+        (p) => p.ticker.toLowerCase().includes(q) || p.pairLabel.toLowerCase().includes(q)
+      ).map((p) => ({
+        poolAddress: p.poolAddress,
+        name: p.pairLabel,
+        baseSymbol: p.ticker,
+        quoteSymbol: p.quoteSymbol,
+        dexId: "raydium-clmm",
+        reserveInUsd: p.snapshotLiquidityUsd,
+        volume24hUsd: p.snapshotVolume24hUsd,
+      }));
+      const filtered = filterEligibleSolanaPools(matched);
+      await this.cache.set(cacheKey, filtered, COINGECKO_CACHE_TTLS.poolSearchSec);
+      return filtered;
+    }
+
+    const data = await this.requestJson<{
+      data?: Array<{
+        attributes?: {
+          address?: string;
+          name?: string;
+          reserve_in_usd?: string;
+          volume_usd?: { h24?: string };
+        };
+        relationships?: { dex?: { data?: { id?: string } } };
+      }>;
+    }>(`/onchain/search/pools?query=${encodeURIComponent(query)}&network=solana`);
+
+    const rawPools: PoolSearchResult[] = (data.data ?? []).map((item) => {
+      const name = item.attributes?.name ?? "";
+      const [baseSymbol = "", quoteSymbol = ""] = name.split("/").map((s) => s.trim());
+      return {
+        poolAddress: item.attributes?.address ?? "",
+        name,
+        baseSymbol,
+        quoteSymbol,
+        dexId: item.relationships?.dex?.data?.id ?? "",
+        reserveInUsd: Number(item.attributes?.reserve_in_usd ?? 0),
+        volume24hUsd: Number(item.attributes?.volume_usd?.h24 ?? 0),
+      };
+    });
+
+    const filtered = filterEligibleSolanaPools(rawPools);
+    await this.cache.set(cacheKey, filtered, COINGECKO_CACHE_TTLS.poolSearchSec);
+    return filtered;
+  }
+
+  async getCreditBudget(): Promise<CreditBudgetStatus> {
+    const cacheKey = "cg:key:budget";
+    const cached = await this.cache.get<CreditBudgetStatus>(cacheKey);
+    if (cached) return cached;
+
+    if (!this.apiKey) {
+      const fallback: CreditBudgetStatus = {
+        plan: "Analyst Plan (Fixture Mode)",
+        monthlyCallCredits: 500_000,
+        currentRemainingMonthlyCredits: 500_000,
+        currentTotalMonthlyCalls: 0,
+        rateLimitRpm: 500,
+        source: "fixture-fallback",
+        polledAtIso: new Date().toISOString(),
+      };
+      await this.cache.set(cacheKey, fallback, COINGECKO_CACHE_TTLS.creditKeySec);
+      return fallback;
+    }
+
+    const data = await this.requestJson<{
+      plan?: string;
+      monthly_call_credits?: number;
+      current_remaining_monthly_credits?: number;
+      current_total_monthly_calls?: number;
+      rate_limit_request_per_minute?: number;
+    }>("/key");
+
+    const status: CreditBudgetStatus = {
+      plan: data.plan ?? "Analyst",
+      monthlyCallCredits: data.monthly_call_credits ?? 500_000,
+      currentRemainingMonthlyCredits: data.current_remaining_monthly_credits ?? 500_000,
+      currentTotalMonthlyCalls: data.current_total_monthly_calls ?? 0,
+      rateLimitRpm: data.rate_limit_request_per_minute ?? 500,
+      source: "coingecko-live",
+      polledAtIso: new Date().toISOString(),
+    };
+
+    await this.cache.set(cacheKey, status, COINGECKO_CACHE_TTLS.creditKeySec);
+    return status;
+  }
+}
