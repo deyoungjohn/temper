@@ -3,6 +3,7 @@ import type {
   PineCandle,
   PineEngineError,
   PineExecutionResult,
+  PineOpenPosition,
   PinePerformanceSummary,
   PineRunOptions,
   PineSeriesOutput,
@@ -87,6 +88,28 @@ function mapTrades(trades: Trade[]): PineTradeOutput[] {
   }));
 }
 
+
+function mapOpenPosition(rawPos: unknown): PineOpenPosition | null {
+  if (!rawPos || typeof rawPos !== "object") return null;
+  const pos = rawPos as {
+    size?: number;
+    avgPrice?: number;
+    entryTime?: number;
+    entryBarIndex?: number;
+    entryId?: string;
+  };
+  if (typeof pos.size !== "number" || pos.size === 0 || typeof pos.entryTime !== "number") {
+    return null;
+  }
+  return {
+    size: pos.size,
+    avgPrice: typeof pos.avgPrice === "number" ? pos.avgPrice : 0,
+    entryTime: pos.entryTime >= 1e12 ? Math.floor(pos.entryTime / 1000) : pos.entryTime,
+    entryBarIndex: pos.entryBarIndex,
+    entryId: pos.entryId,
+  };
+}
+
 export function runPineBacktest(
   source: string,
   candles: PineCandle[],
@@ -110,6 +133,7 @@ export function runPineBacktest(
       barsProcessed: 0,
       series: [],
       trades: [],
+      openPosition: null,
       performance: null,
       equity: [],
       compileErrors,
@@ -155,6 +179,7 @@ export function runPineBacktest(
     barsProcessed: sim.barsProcessed,
     series: mapSeries(sim.series, candles),
     trades: mapTrades(sim.trades as Trade[]),
+    openPosition: mapOpenPosition((sim as { position?: unknown }).position),
     performance,
     equity: sim.equity.map((pt) => ({
       time: pt.time >= 1e12 ? Math.floor(pt.time / 1000) : pt.time,

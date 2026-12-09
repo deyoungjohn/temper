@@ -64,11 +64,17 @@ export class HeadlessBarEvaluator {
     const lastTrade = sim.trades[sim.trades.length - 1];
     let signalDetected: "BUY" | "SELL" | "NONE" = "NONE";
 
-    if (lastBar && lastTrade) {
-      if (lastTrade.exitTime === lastBar.timestampSec) {
-        signalDetected = "SELL";
-      } else if (lastTrade.entryTime === lastBar.timestampSec) {
-        signalDetected = "BUY";
+    if (lastBar) {
+      // OpenPineScript records newly opened positions in `sim.position` (`openPosition`)
+      // before `strategy.close()` moves them into `sim.trades`.
+      if (sim.openPosition && sim.openPosition.entryTime === lastBar.timestampSec) {
+        signalDetected = sim.openPosition.size > 0 ? "BUY" : "SELL";
+      } else if (lastTrade) {
+        if (lastTrade.exitTime === lastBar.timestampSec) {
+          signalDetected = lastTrade.direction === "long" ? "SELL" : "BUY";
+        } else if (lastTrade.entryTime === lastBar.timestampSec) {
+          signalDetected = lastTrade.direction === "long" ? "BUY" : "SELL";
+        }
       }
     }
 
