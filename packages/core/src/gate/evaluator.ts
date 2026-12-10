@@ -89,13 +89,14 @@ function evaluateWindow(
     const entryBar = barMap.get(trade.entryTime) ?? bars[0];
     if (entryBar) {
       totalSlippageBps += estimateBarSlippageBps(entryBar, medianWeekdayVol);
-      const regimeBasis =
-        entryBar.regime === "WEEKEND_CLOSED"
-          ? anchorBasisBps + 45
-          : entryBar.regime === "EXTENDED_HOURS"
-          ? anchorBasisBps + 12
-          : anchorBasisBps;
-      if (Math.abs(regimeBasis) > maxBasisBps) {
+      // Evaluate live cross-venue basis against maxBasisBps; during off-hours also check real bar-to-bar open gap dislocation
+      const barIdx = bars.findIndex((b) => b.timestampSec === entryBar.timestampSec);
+      const prevClose = barIdx > 0 ? bars[barIdx - 1]!.close : entryBar.open;
+      const offHoursGapBps =
+        entryBar.regime !== "US_MARKET_HOURS" && prevClose > 0
+          ? (Math.abs(entryBar.open - prevClose) / prevClose) * 10_000
+          : 0;
+      if (Math.abs(anchorBasisBps) > maxBasisBps || offHoursGapBps > maxBasisBps) {
         basisBreachCount += 1;
       }
     }

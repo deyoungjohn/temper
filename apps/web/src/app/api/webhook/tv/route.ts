@@ -9,6 +9,8 @@ import {
   createCompactMemoReceipt,
   evaluateRiskFirewall,
   fetchClmmDepthLadder,
+  fetchJupiterQuote,
+  interpolateSlippageBps,
   findVerifiedPool,
   getPassportById,
   serializeMemoReceipt,
@@ -75,8 +77,14 @@ export async function POST(request: Request) {
 
   const md = new MarketDataClient();
   const basis = await md.getBasisSnapshot(pool.poolAddress);
+  const outputMint =
+    ALLOWLISTED_XSTOCKS_MINTS[pool.ticker] ?? ALLOWLISTED_XSTOCKS_MINTS.NVDAx!;
+  const meta = await md.getPoolMetadata(pool.poolAddress);
   const ladder = await fetchClmmDepthLadder(pool.poolAddress, {
     spotPriceUsd: basis.solanaPoolPriceUsd || payload.price,
+    poolLiquidityUsd: meta.reserveInUsd,
+    outputMint,
+    fetchFn: fetch,
   });
 
   const basisBps =
@@ -92,8 +100,7 @@ export async function POST(request: Request) {
     PINE_PRESETS.find((p) => p.id === "us-session-guarded") ??
     PINE_PRESETS[0]!;
   const notionalUsd = payload.notionalUsd ?? 250;
-  const outputMint =
-    ALLOWLISTED_XSTOCKS_MINTS[pool.ticker] ?? ALLOWLISTED_XSTOCKS_MINTS.NVDAx!;
+
 
   const estimatedSlippageBps = ladder.points[1]?.priceImpactBps ?? 12;
   const decision = evaluateRiskFirewall(
@@ -120,12 +127,28 @@ export async function POST(request: Request) {
     ladder
   );
 
-  // 3-Way Shadow Reality Check (Pine Bar-Close vs. Simulated CLMM vs. Jupiter Quote)
+  // 3-Way Shadow Reality Check (Pine Bar-Close vs. Simulated CLMM vs. Live Jupiter Quote)
   const signalPx = payload.price;
-  const simDragBps = Math.max(4, estimatedSlippageBps + Math.abs(basisBps) * 0.15);
-  const jupDragBps = simDragBps + (Math.abs(basisBps) > 75 ? 36 : 4.5);
   const sign = payload.action === "buy" ? 1 : -1;
+  const simDragBps = Number(interpolateSlippageBps(ladder, notionalUsd).toFixed(2));
   const simulatedFillPx = signalPx * (1 + (sign * simDragBps) / 10_000);
+
+  let jupDragBps = simDragBps;
+  try {
+    const quote = await fetchJupiterQuote({
+      inputMint: USDC_MINT,
+      outputMint,
+      amountBaseUnits: Math.max(1_000_000, Math.round(notionalUsd * 1_000_000)),
+      slippageBps: 50,
+      fetchFn: fetch,
+    });
+    const impactPct = Math.abs(Number(quote.priceImpactPct ?? 0));
+    if (Number.isFinite(impactPct)) {
+      jupDragBps = Number((impactPct * 10_000).toFixed(2));
+    }
+  } catch {
+    // Offline/CI fallback: use interpolated CLMM ladder impact with zero invented spread
+  }
   const actualJupFillPx = signalPx * (1 + (sign * jupDragBps) / 10_000);
   const qty = Number((notionalUsd / Math.max(0.01, signalPx)).toFixed(4));
 

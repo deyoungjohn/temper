@@ -36,10 +36,11 @@ export interface JupiterSwapInstructionsResponse {
 }
 
 function getJupiterBaseUrl(override?: string): string {
-  return (override ?? process.env.JUPITER_API_BASE_URL ?? "https://quote-api.jup.ag").replace(
+  const raw = (override ?? process.env.JUPITER_API_BASE_URL ?? "https://api.jup.ag/swap/v1").replace(
     /\/+$/,
     ""
   );
+  return raw.includes("quote-api.jup.ag") ? "https://api.jup.ag/swap/v1" : raw;
 }
 
 export function loadScopedPolicyKeypair(secretKeyJson?: string): Keypair {

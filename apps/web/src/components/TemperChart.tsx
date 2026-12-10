@@ -104,27 +104,18 @@ export function TemperChart({
     setHiddenIndicators((prev) => ({ ...prev, [title]: !prev[title] }));
   };
 
+  // Real per-bar intrabar range / volatility spread in bps derived strictly from OHLCV candles
   const basisSeriesData = useMemo(() => {
     if (bars.length === 0) return [];
-    const anchorBps = basis?.basisBps ?? 18;
-    return bars.map((bar, idx) => {
-      const wave = Math.sin(idx * 0.35) * 14 + Math.cos(idx * 0.17) * 8;
-      const regimeOffset =
-        bar.regime === "WEEKEND_CLOSED"
-          ? 34
-          : bar.regime === "EXTENDED_HOURS"
-          ? 14
-          : -6;
-      const value =
-        idx === bars.length - 1
-          ? anchorBps
-          : Number((anchorBps * 0.45 + regimeOffset + wave).toFixed(2));
+    return bars.map((bar) => {
+      const safeClose = Math.max(bar.close, 0.0001);
+      const intrabarRangeBps = Number((((bar.high - bar.low) / safeClose) * 10_000).toFixed(2));
       return {
         time: toUtcTime(bar.timestampSec),
-        value,
+        value: intrabarRangeBps,
       };
     });
-  }, [bars, basis]);
+  }, [bars]);
 
   useEffect(() => {
     const mainEl = mainContainerRef.current;
@@ -277,7 +268,7 @@ export function TemperChart({
       const basisLine = basisChart.addSeries(LineSeries, {
         color: "#fb8c00",
         lineWidth: 2,
-        title: "Basis (bps)",
+        title: "Range (bps)",
       });
       basisLine.setData(basisSeriesData);
 
