@@ -5,7 +5,7 @@ import { MorphSelect } from "@/components/motion/morph-select";
 import { ThemeToggle } from "@/components/motion/theme-toggle";
 
 const EXECUTION_MODES = [
-  { value: "ask", label: "Ask — Confirm every Jupiter v6 quote" },
+  { value: "ask", label: "Ask — Confirm every Jupiter Swap V1 quote" },
   { value: "auto", label: "Auto — Route within Firewall limits" },
 ];
 
@@ -22,13 +22,14 @@ export function SettingsPanel() {
   return (
     <div className="space-y-5">
       <div className="grid gap-5 md:grid-cols-2">
-        <div className="space-y-2 rounded-control border border-line bg-surface-2/50 p-4">
+        <div className="min-w-0 space-y-2 rounded-control border border-line bg-surface-2/50 p-4">
           <div className="text-xs font-semibold text-fg">Execution Mode</div>
           <p className="text-xs text-muted">
             Choose whether Temper pauses for manual confirmation on every passing quote.
           </p>
           <div className="pt-1">
             <MorphSelect
+              className="w-full"
               options={EXECUTION_MODES}
               value={execMode}
               onValueChange={setExecMode}
@@ -37,13 +38,14 @@ export function SettingsPanel() {
           </div>
         </div>
 
-        <div className="space-y-2 rounded-control border border-line bg-surface-2/50 p-4">
+        <div className="min-w-0 space-y-2 rounded-control border border-line bg-surface-2/50 p-4">
           <div className="text-xs font-semibold text-fg">Default Slippage Cap</div>
           <p className="text-xs text-muted">
-            Applied to CLMM depth impact and Jupiter v6 route simulation.
+            Applied to CLMM depth impact and Jupiter Swap V1 route simulation.
           </p>
           <div className="pt-1">
             <MorphSelect
+              className="w-full"
               options={SLIPPAGE_PRESETS}
               value={slippageBps}
               onValueChange={setSlippageBps}

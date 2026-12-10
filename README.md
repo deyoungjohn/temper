@@ -80,8 +80,8 @@ curl -s https://temper.incepture.dev/api/webhook/tv
 All market-data requests execute strictly server-side via the **CoinGecko Pro API** (`https://pro-api.coingecko.com/api/v3` with `x-cg-pro-api-key`, or Demo API with `https://api.coingecko.com/api/v3` and `x-cg-demo-api-key`) inside `packages/core/src/market-data/client.ts` (`MARKET_DATA_API_KEY` / `CG_PRO_API_KEY` is never exposed to browser bundles, verified in CI):
 
 - **Pool OHLCV (`15m`, `1h`, `1d`):** Cached 60s server-side; powers both Lightweight Charts v5 rendering and the 70% Dev / 30% Unseen Holdout replay.
-- **Cross-Venue Basis (`basis_bps`):** Compares live Raydium CLMM pool mid-price against sanity-checked global spot prices (ratio-guarded `0.5–2.0`) to enforce the `±75 bps` Risk Firewall cap.
-- **Pool Discovery & Ondo Exclusion:** Hard-filters out illiquid Ondo `*on` tokens and focuses on 8 verified primary Raydium CLMM pools (`NVDAx`, `CRCLx`, `TSLAx`, `QQQx`, `SPYx`, `METAx`, `COINx`, `MSTRx`) plus 2 secondary (`AMZNx`, `AAPLx`). Never calls `/liquidity_events`.
+- **Cross-Venue Basis (`basis_bps`):** Compares live Raydium CLMM pool mid-price against official **Pyth Hermes** US equity oracle feeds (with onchain token-price fallback, ratio-guarded `0.5–2.0`) to enforce the `±75 bps` Risk Firewall cap.
+- **Onchain Solana Pool Search & Verified Registry:** Exposes live Solana pool search via Liquid Glass Search (plus raw base58 pool address paste) alongside 10 verified Raydium CLMM xStocks pools (`NVDAx`, `CRCLx`, `TSLAx`, `QQQx`, `SPYx`, `METAx`, `COINx`, `MSTRx`, `AMZNx`, `AAPLx`), hard-excluding illiquid Ondo tokenized wrappers (e.g. `NVDAon`) and `/liquidity_events`.
 - **Attribution:** Every chart, market table, and public Strategy Passport displays visible **"Solana Onchain Telemetry"** attribution.
 
 ---
@@ -89,7 +89,7 @@ All market-data requests execute strictly server-side via the **CoinGecko Pro AP
 ## How Solana Is Used
 
 - **Zero Custom Anchor Programs:** Temper composes battle-tested Solana mainnet primitives without introducing custom smart-contract custody risk.
-- **Raydium CLMM + Jupiter Swap/Quote API:** Fetches 5-tier depth ladders (`$100` → `$50K`), computes Auto-TWAP slicing above `50 bps` impact, and builds versioned swap transactions with Address Lookup Table resolution.
+- **Raydium CLMM + Jupiter Swap V1 API:** Fetches live 5-tier depth ladders (`$100` → `$50K`), computes Auto-TWAP slicing above `50 bps` impact, and builds real binary serialized Solana `VersionedTransaction`s with Address Lookup Table resolution.
 - **SPL Memo v2 Onchain Receipts (`MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr`):** Attaches a compact UTF-8 JSON receipt (`≤ 566 bytes`) binding `pool`, `.pine` `sha`, `gate_pass_id`, `thresholds_fp`, `signal_px`, `sim_px`, `jup_px`, `drag_bps`, `basis_bps`, and `mode` directly to every swap transaction for independent verification on Solscan.
 - **Solana Actions / Blinks (`v2.1.3`):** `GET`/`POST`/`OPTIONS /api/actions/mirror/[passportId]` exposes CORS-compliant Blink metadata and unsigned non-custodial mirror transactions gated by the `±75 bps` Risk Firewall.
 - **Scoped Policy Wallet (`Auto`) & Wallet Adapter (`Ask`):** Supports bounded automated execution via a dedicated small-balance keypair or interactive non-custodial approval.
@@ -115,7 +115,7 @@ All market-data requests execute strictly server-side via the **CoinGecko Pro AP
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
 | `GET` | `/api/health` | Service health, webhook mode (`LIVE_TRADINGVIEW` vs. `LOCAL_NO_SUB`), telemetry mode |
-| `GET` | `/api/pools` | Verified Raydium CLMM xStocks pool registry |
+| `GET` | `/api/pools` | 10 verified Raydium CLMM xStocks pools + `?query=` live Solana pool search |
 | `GET` | `/api/pools/[address]/ohlcv` | Normalized OHLCV bars (`15m` / `1h` / `1d`) with fixture fallback |
 | `GET` | `/api/pools/[address]/basis` | Live Solana-vs-Global basis spread (`basis_bps`) |
 | `GET` | `/api/pools/[address]/depth` | 5-tier CLMM depth ladder (`$100` → `$50K`) & Auto-TWAP plan |
@@ -124,4 +124,5 @@ All market-data requests execute strictly server-side via the **CoinGecko Pro AP
 | `GET / POST` | `/api/webhook/tv` | Live shared TradingView webhook feed (`GET`) & alert intake/simulator (`POST`) |
 | `GET / POST` | `/api/passports` | List or mint public Strategy Passports |
 | `GET` | `/api/passports/[id]` | Fetch single Strategy Passport JSON |
+| `POST` | `/api/passports/[id]/anchor` | Record a confirmed Solana SPL Memo v2 anchor signature on a Strategy Passport |
 | `GET / POST` | `/api/actions/mirror/[passportId]` | Spec-compliant Solana Actions / Blinks v2.1.3 mirror endpoint |

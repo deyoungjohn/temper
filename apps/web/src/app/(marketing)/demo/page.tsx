@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export default async function DemoPage() {
   const md = new MarketDataClient();
-  const primaryPools = VERIFIED_XSTOCKS_POOLS.filter((p) => p.tier === "primary");
+  const primaryPools = [...VERIFIED_XSTOCKS_POOLS];
   const defaultPool = primaryPools[0]!;
 
   const [basis, bars] = await Promise.all([
