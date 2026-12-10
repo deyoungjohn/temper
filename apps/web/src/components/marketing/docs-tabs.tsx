@@ -1,6 +1,80 @@
 "use client";
 
+import { useState } from "react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../motion/tabs";
+import { MotionPagination } from "../motion/pagination";
+
+
+const POLICY_INVARIANTS = [
+  {
+    name: "Max Basis Spread Tolerance",
+    value: "±75 bps",
+    enforcement: "Hard Block",
+    detail:
+      "Rejects execution if on-chain Raydium mid-price diverges more than 75 bps from Pyth Hermes / global reference.",
+  },
+  {
+    name: "Minimum CLMM Liquidity Floor",
+    value: "$250,000",
+    enforcement: "Hard Block",
+    detail:
+      "Blocks routing against thin pools where active liquidity falls below $250K.",
+  },
+  {
+    name: "Mint & Pool Allowlist",
+    value: "10 xStocks + USDC & SOL",
+    enforcement: "Hard Block",
+    detail:
+      "Only verified Raydium CLMM xStocks mints plus USDC and wSOL are permitted; illiquid Ondo tokenized wrappers (e.g. NVDAon) and unverified tokens are rejected.",
+  },
+  {
+    name: "Daily Notional & Loss Kill-Switch",
+    value: "$500 / trade · $250 / day",
+    enforcement: "Hard Block",
+    detail:
+      "Caps per-order size and halts automated routing when cumulative daily drawdown exceeds configured limit.",
+  },
+  {
+    name: "Cryptographic Gate Binding",
+    value: "SHA-256 + Thresholds FP",
+    enforcement: "Hard Block",
+    detail:
+      "Requires a fresh 24h GATE_PASS matching the exact current Pine Script source hash before unlocking quotes.",
+  },
+];
+
+const HONESTY_ROWS = [
+  {
+    claim: "Zero Lookahead / Repainting Static Check",
+    category: "Enforced by Code",
+    mechanism: "AST linter blocks GATE_PASS on any ERROR diagnostic.",
+  },
+  {
+    claim: "70% Dev / 30% Unseen Holdout Split",
+    category: "Enforced by Code",
+    mechanism: "Deterministic slice in @temper/core evaluator; holdout metrics only.",
+  },
+  {
+    claim: "Source-to-Gate Cryptographic Binding",
+    category: "Enforced by Code",
+    mechanism: "SHA-256(source) + thresholdsFingerprint verified before Firewall unlock.",
+  },
+  {
+    claim: "Non-Custodial Execution (Zero Custom Anchor)",
+    category: "Enforced by Code",
+    mechanism: "Direct Jupiter Swap V1 quotes + standard SPL Memo v2 program.",
+  },
+  {
+    claim: "Historical Holdout Sharpe & Max Drawdown",
+    category: "Measured (Not Guaranteed)",
+    mechanism: "Computed on past Raydium OHLCV; future market regimes can diverge.",
+  },
+  {
+    claim: "3-Way Shadow Reality Check & CLMM Slippage",
+    category: "Measured (Point-in-Time)",
+    mechanism: "Derived from live pool telemetry & Jupiter quotes at execution time.",
+  },
+];
 
 const LINTER_RULES = [
   {
@@ -93,6 +167,10 @@ const API_ENDPOINTS = [
 ];
 
 export function DocsTabs() {
+  const [apiPage, setApiPage] = useState(1);
+  const apiPageSize = 8;
+  const visibleEndpoints = API_ENDPOINTS.slice((apiPage - 1) * apiPageSize, apiPage * apiPageSize);
+
   return (
     <Tabs defaultValue="architecture" sound variant="segment" className="space-y-6">
       <TabsList className="w-full justify-start overflow-x-auto">
@@ -199,30 +277,65 @@ export function DocsTabs() {
 
       <TabsContent value="firewall" className="space-y-4">
         <div className="rounded-xl border border-line bg-surface p-6 shadow-card">
-          <h2 className="text-lg font-semibold text-fg">Pre-Trade Risk Firewall</h2>
+          <h2 className="text-lg font-semibold text-fg">Active Pre-Trade Policy Invariants</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted">
-            Every live order request passes through a stateless deterministic policy check
-            before a Jupiter quote is built. Any violation returns a structured{" "}
-            <code>FIREWALL_BLOCK</code> with the exact failing invariant and logs to the
-            Blocked-Trade Audit Log.
+            Every live order request must satisfy all five deterministic invariants before a
+            Jupiter Swap V1 quote is unlocked. Any violation returns a structured{" "}
+            <code>FIREWALL_BLOCK</code> with the exact failing invariant.
           </p>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            {[
-              { label: "Basis Spread Cap", value: "±75 bps vs. global reference" },
-              { label: "CLMM Liquidity Floor", value: "$250,000 minimum active TVL" },
-              { label: "Mint Allowlist", value: "Verified xStocks + USDC/wSOL only" },
-              { label: "Daily Kill-Switch", value: "Per-trade notional & daily loss cap" },
-            ].map((row) => (
+          <div className="mt-5 divide-y divide-line">
+            {POLICY_INVARIANTS.map((inv) => (
               <div
-                key={row.label}
-                className="rounded-lg border border-line bg-bg p-4"
+                key={inv.name}
+                className="flex flex-wrap items-start justify-between gap-4 py-3.5 first:pt-0 last:pb-0"
               >
-                <div className="text-xs text-muted">{row.label}</div>
-                <div className="mt-1 font-mono text-sm font-semibold text-fg">
-                  {row.value}
+                <div className="max-w-2xl">
+                  <div className="text-sm font-medium text-fg">{inv.name}</div>
+                  <p className="mt-0.5 text-xs text-muted">{inv.detail}</p>
+                </div>
+                <div className="text-right">
+                  <div className="font-mono text-xs font-semibold text-fg">
+                    {inv.value}
+                  </div>
+                  <div className="mt-0.5 font-mono text-[10px] uppercase text-muted">
+                    {inv.enforcement}
+                  </div>
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-line bg-surface p-6 shadow-card">
+          <h2 className="text-lg font-semibold text-fg">
+            Enforced-by-Code vs. Measured Honesty Table
+          </h2>
+          <p className="mt-1.5 text-xs text-muted">
+            Clear separation between deterministic invariants enforced in code and empirical market measurements.
+          </p>
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-line text-xs uppercase text-muted">
+                <tr>
+                  <th className="py-3 pr-4 font-medium">Property</th>
+                  <th className="px-4 py-3 font-medium">Classification</th>
+                  <th className="py-3 pl-4 font-medium">Verification Mechanism</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {HONESTY_ROWS.map((row) => (
+                  <tr key={row.claim} className="align-top">
+                    <td className="py-3 pr-4 font-medium text-fg">{row.claim}</td>
+                    <td className="px-4 py-3">
+                      <span className="inline-flex whitespace-nowrap rounded-full border border-line bg-surface-2 px-2.5 py-0.5 font-mono text-[11px] font-medium text-fg">
+                        {row.category}
+                      </span>
+                    </td>
+                    <td className="py-3 pl-4 text-xs text-muted">{row.mechanism}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
       </TabsContent>
@@ -303,7 +416,7 @@ export function DocsTabs() {
             </p>
           </div>
           <div className="divide-y divide-line">
-            {API_ENDPOINTS.map((ep) => (
+            {visibleEndpoints.map((ep) => (
               <div
                 key={ep.path}
                 className="flex flex-wrap items-center justify-between gap-2 px-6 py-3.5"
@@ -318,6 +431,16 @@ export function DocsTabs() {
               </div>
             ))}
           </div>
+          {API_ENDPOINTS.length > apiPageSize && (
+            <div className="px-6 pb-4">
+              <MotionPagination
+                page={apiPage}
+                totalItems={API_ENDPOINTS.length}
+                pageSize={apiPageSize}
+                onPageChange={setApiPage}
+              />
+            </div>
+          )}
         </div>
       </TabsContent>
     </Tabs>

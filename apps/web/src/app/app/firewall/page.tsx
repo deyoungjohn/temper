@@ -1,56 +1,39 @@
-import { FileCheck2, Lock, ShieldAlert, ShieldCheck } from "lucide-react";
-import { ALLOWLISTED_XSTOCKS_MINTS, VERIFIED_XSTOCKS_POOLS } from "@temper/core";
+import Link from "next/link";
+import { ArrowRight, FileCheck2, Lock, ShieldAlert, ShieldCheck } from "lucide-react";
+import {
+  ALLOWLISTED_XSTOCKS_MINTS,
+  DEFAULT_GATE_THRESHOLDS,
+  PINE_PRESETS,
+  VERIFIED_XSTOCKS_POOLS,
+  computeThresholdsFingerprint,
+  sha256Hex,
+} from "@temper/core";
 import { PageHeader } from "@/components/shell/page-header";
 import { KpiCard } from "@/components/shell/kpi-card";
 import { SectionCard } from "@/components/shell/section-card";
+import { FirewallWorkbench } from "@/components/shell/firewall-workbench";
 
-const POLICY_INVARIANTS = [
-  {
-    name: "Max Basis Spread Tolerance",
-    value: "±75 bps",
-    enforcement: "Hard Block",
-    detail:
-      "Rejects execution if on-chain Raydium mid-price diverges more than 75 bps from sanity-checked global reference.",
-  },
-  {
-    name: "Minimum CLMM Liquidity Floor",
-    value: "$250,000",
-    enforcement: "Hard Block",
-    detail:
-      "Blocks routing against thin pools where active liquidity falls below $250K.",
-  },
-  {
-    name: "Mint & Pool Allowlist",
-    value: "10 xStocks + USDC & SOL",
-    enforcement: "Hard Block",
-    detail:
-      "Only verified Raydium CLMM xStocks mints plus USDC and wSOL are permitted; illiquid Ondo tokenized wrappers (e.g. NVDAon) and unverified tokens are rejected.",
-  },
-  {
-    name: "Daily Notional & Loss Kill-Switch",
-    value: "Stateless Policy Check",
-    enforcement: "Hard Block",
-    detail:
-      "Caps per-order size and halts automated routing when cumulative daily drawdown exceeds configured limit.",
-  },
-  {
-    name: "Cryptographic Gate Binding",
-    value: "SHA-256 + Thresholds FP",
-    enforcement: "Hard Block",
-    detail:
-      "Requires a fresh GATE_PASS matching the exact current Pine Script source hash before unlocking quotes.",
-  },
-];
-
-export default function FirewallPage() {
+export default async function FirewallPage() {
   const allowlistedCount = Object.keys(ALLOWLISTED_XSTOCKS_MINTS).length;
   const xStocksCount = VERIFIED_XSTOCKS_POOLS.length;
+  const guardedSource = PINE_PRESETS[1]?.source ?? PINE_PRESETS[0]!.source;
+  const validScriptSha256 = await sha256Hex(guardedSource);
+  const thresholdsFingerprint = await computeThresholdsFingerprint(DEFAULT_GATE_THRESHOLDS);
 
   return (
     <div className="space-y-5">
       <PageHeader
         title="Risk Firewall"
-        description="Deterministic pre-trade policy engine enforced before every Jupiter Swap V1 quote and SPL Memo v2 order."
+        description="Stress-test Temper's deterministic pre-trade policy engine live against custom notional, basis spread, TVL, daily kill-switch, and GATE_PASS states."
+        action={
+          <Link
+            href="/docs"
+            className="inline-flex items-center gap-1.5 rounded-control border border-line bg-surface px-3.5 py-2 text-xs font-medium text-fg transition-colors hover:bg-surface-2"
+          >
+            Policy Spec &amp; Memo Schema in Docs
+            <ArrowRight className="size-3.5" />
+          </Link>
+        }
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -82,49 +65,14 @@ export default function FirewallPage() {
 
       <SectionCard
         icon={Lock}
-        title="Active Pre-Trade Policy Invariants"
-        description="Every live order request must satisfy all five invariants simultaneously."
+        title="Interactive Pre-Trade Risk Firewall Workbench"
+        description="Adjust any market or policy lever below to execute a real server-side POST /api/firewall/check and inspect the resulting block reason or SPL Memo v2 receipt."
       >
-        <div className="divide-y divide-line">
-          {POLICY_INVARIANTS.map((inv) => (
-            <div
-              key={inv.name}
-              className="flex flex-wrap items-start justify-between gap-4 py-3.5 first:pt-0 last:pb-0"
-            >
-              <div className="max-w-2xl">
-                <div className="text-sm font-medium text-fg">{inv.name}</div>
-                <p className="mt-0.5 text-xs text-muted">{inv.detail}</p>
-              </div>
-              <div className="text-right">
-                <div className="font-mono text-xs font-semibold text-fg">
-                  {inv.value}
-                </div>
-                <div className="mt-0.5 font-mono text-[10px] uppercase text-muted">
-                  {inv.enforcement}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </SectionCard>
-
-      <SectionCard
-        icon={FileCheck2}
-        title="SPL Memo v2 On-Chain Payload Schema"
-        description="Compact UTF-8 JSON embedded into each Solana swap transaction for immutable strategy attribution."
-      >
-        <pre className="overflow-x-auto rounded-control border border-line bg-surface-2 p-4 font-mono text-xs text-fg">
-{`{
-  "v": 2,
-  "app": "temper",
-  "pool": "<verified_raydium_clmm_pool>",
-  "strategySha256": "<64_char_hex_digest>",
-  "thresholdsFp": "<gate_thresholds_fingerprint>",
-  "gate": "GATE_PASS",
-  "basisBps": 12.4,
-  "ts": 1765280000
-}`}
-        </pre>
+        <FirewallWorkbench
+          pools={[...VERIFIED_XSTOCKS_POOLS]}
+          validScriptSha256={validScriptSha256}
+          thresholdsFingerprint={thresholdsFingerprint}
+        />
       </SectionCard>
     </div>
   );

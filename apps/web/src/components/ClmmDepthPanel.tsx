@@ -1,27 +1,48 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { AutoTwapPlan, ClmmDepthLadder } from "@temper/core";
+import { useEffect, useMemo, useState } from "react";
+import { RefreshCw, SlidersHorizontal } from "lucide-react";
+import type { AutoTwapPlan, ClmmDepthLadder, XStockPoolConfig } from "@temper/core";
+import { MorphSelect } from "./motion/morph-select";
+import { playTabTick } from "@/lib/sound";
 
 interface ClmmDepthPanelProps {
   poolAddress: string;
   ticker: string;
+  pools?: XStockPoolConfig[];
 }
 
-export function ClmmDepthPanel({ poolAddress, ticker }: ClmmDepthPanelProps) {
-  const [orderUsd, setOrderUsd] = useState(25000);
+const ORDER_PRESETS = [1_000, 10_000, 25_000, 50_000, 100_000];
+const CAP_PRESETS = [15, 25, 50, 75];
+
+export function ClmmDepthPanel({ poolAddress, ticker, pools }: ClmmDepthPanelProps) {
+  const [activeAddress, setActiveAddress] = useState(poolAddress);
+  const [orderUsd, setOrderUsd] = useState(25_000);
   const [maxSlippageBps, setMaxSlippageBps] = useState(50);
+  const [refreshNonce, setRefreshNonce] = useState(0);
   const [ladder, setLadder] = useState<ClmmDepthLadder | null>(null);
   const [twap, setTwap] = useState<AutoTwapPlan | null>(null);
   const [loading, setLoading] = useState(false);
 
+  // Sync if parent poolAddress prop changes (e.g. inside PineTerminal)
+  useEffect(() => {
+    setActiveAddress(poolAddress);
+  }, [poolAddress]);
+
+  const activePool = useMemo(
+    () => pools?.find((p) => p.poolAddress === activeAddress),
+    [pools, activeAddress]
+  );
+  const activeTicker = activePool?.ticker ?? ticker;
+
+  // Debounced live fetch so dragging sliders feels smooth without hammering the API
   useEffect(() => {
     let cancelled = false;
-    const load = async () => {
+    const timer = setTimeout(async () => {
       setLoading(true);
       try {
         const res = await fetch(
-          `/api/pools/${poolAddress}/depth?orderUsd=${orderUsd}&maxSlippageBps=${maxSlippageBps}`
+          `/api/pools/${activeAddress}/depth?orderUsd=${orderUsd}&maxSlippageBps=${maxSlippageBps}`
         );
         const json = (await res.json()) as { ladder: ClmmDepthLadder; twap: AutoTwapPlan };
         if (!cancelled) {
@@ -31,106 +52,233 @@ export function ClmmDepthPanel({ poolAddress, ticker }: ClmmDepthPanelProps) {
       } finally {
         if (!cancelled) setLoading(false);
       }
-    };
-    load();
+    }, 140);
+
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
-  }, [poolAddress, orderUsd, maxSlippageBps]);
+  }, [activeAddress, orderUsd, maxSlippageBps, refreshNonce]);
 
   const maxBps = Math.max(
     60,
+    maxSlippageBps,
     ...(ladder?.points.map((p) => p.priceImpactBps) ?? [60])
   );
 
+  const estimatedSlippageCostUsd = twap
+    ? (orderUsd * (twap.twapRecommended ? twap.slicedImpactBps : twap.singleShotImpactBps)) / 10_000
+    : 0;
+
   return (
-    <div className="rounded-xl border border-line bg-surface p-4">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <div className="space-y-4 rounded-xl border border-line bg-bg-soft p-4">
+      {/* Header + Pool Switcher + Refresh */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold text-fg">
-            Raydium CLMM Depth Curve &amp; Auto-TWAP Sizer ({ticker})
+            Raydium CLMM Depth Curve &amp; Auto-TWAP Sizer ({activeTicker})
           </h3>
           <p className="text-xs text-muted">
-            Parallel quote ladder ($100 → $50K) with automatic TWAP slicing above {maxSlippageBps} bps
+            Click any ladder tier or drag the levers below to simulate Jupiter Swap V1 impact &amp; TWAP slicing.
           </p>
         </div>
-        <span className="rounded border border-line bg-bg px-2 py-0.5 text-[11px] text-fg">
-          {ladder?.source === "jupiter-live" ? "Jupiter Live" : "CLMM Curve Model"}
-        </span>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {pools && pools.length > 1 ? (
+            <MorphSelect
+              value={activeAddress}
+              onValueChange={(next) => setActiveAddress(next)}
+              options={pools.map((p) => ({
+                value: p.poolAddress,
+                label: `${p.ticker} · ${p.pairLabel}`,
+                badge: p.tier === "primary" ? "Primary" : "Secondary",
+              }))}
+              className="w-48"
+              align="right"
+            />
+          ) : null}
+
+          <button
+            type="button"
+            onClick={() => {
+              playTabTick();
+              setRefreshNonce((n) => n + 1);
+            }}
+            disabled={loading}
+            className="inline-flex h-9 items-center gap-1.5 rounded-control border border-line bg-surface px-3 text-xs font-medium text-fg transition-colors hover:bg-surface-2 disabled:opacity-50"
+          >
+            <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
+            <span>{ladder?.source === "jupiter-live" ? "Jupiter Live" : "Refresh"}</span>
+          </button>
+        </div>
       </div>
 
-      {/* Depth Bar Curve */}
+      {/* Clickable 5-Tier Depth Ladder */}
       {ladder && (
-        <div className="mb-4 space-y-2">
+        <div className="space-y-1.5">
           {ladder.points.map((pt) => {
-            const widthPct = Math.min(100, Math.max(3, (pt.priceImpactBps / maxBps) * 100));
+            const widthPct = Math.min(100, Math.max(4, (pt.priceImpactBps / maxBps) * 100));
             const overCap = pt.priceImpactBps > maxSlippageBps;
+            const isSelected = pt.orderSizeUsd === orderUsd;
             return (
-              <div key={pt.orderSizeUsd} className="grid grid-cols-12 items-center gap-2 text-xs">
-                <div className="col-span-3 font-mono text-fg">
+              <button
+                key={pt.orderSizeUsd}
+                type="button"
+                onClick={() => {
+                  playTabTick();
+                  setOrderUsd(pt.orderSizeUsd);
+                }}
+                className={`grid w-full grid-cols-12 items-center gap-2 rounded-control px-2.5 py-1.5 text-left text-xs transition-colors ${
+                  isSelected
+                    ? "bg-surface-2 ring-1 ring-accent/60"
+                    : "hover:bg-surface/80"
+                }`}
+              >
+                <div className="col-span-3 font-mono font-medium text-fg tabular-nums">
                   ${pt.orderSizeUsd.toLocaleString()}
                 </div>
                 <div className="col-span-6 h-2.5 overflow-hidden rounded-full bg-surface-2">
                   <div
-                    className={`h-full rounded-full transition-all ${
-                      overCap ? "bg-rose-500" : "bg-emerald-500"
+                    className={`h-full rounded-full transition-all duration-200 ${
+                      overCap ? "bg-danger" : "bg-success"
                     }`}
                     style={{ width: `${widthPct}%` }}
                   />
                 </div>
                 <div
-                  className={`col-span-3 text-right font-mono ${
-                    overCap ? "text-rose-300" : "text-emerald-300"
+                  className={`col-span-3 text-right font-mono tabular-nums ${
+                    overCap ? "text-danger" : "text-success"
                   }`}
                 >
                   {pt.priceImpactBps.toFixed(2)} bps
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>
       )}
 
-      {/* Interactive Auto-TWAP Sizer */}
-      <div className="flex flex-col gap-3 border-t border-line pt-3">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <label className="text-xs text-muted">Order ($)</label>
+      {/* Interactive Levers (Order Size + Slippage Cap Sliders & Presets) */}
+      <div className="grid gap-4 border-t border-line pt-4 md:grid-cols-2">
+        {/* Order Size Lever */}
+        <div className="space-y-2.5 rounded-control border border-line bg-surface p-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="clmm-order-slider" className="inline-flex items-center gap-1.5 text-xs font-medium text-fg">
+              <SlidersHorizontal className="size-3.5 text-accent" />
+              Order Size (USD)
+            </label>
+            <input
+              type="number"
+              min={100}
+              max={250_000}
+              step={500}
+              value={orderUsd}
+              onChange={(e) => setOrderUsd(Math.max(100, Number(e.target.value) || 100))}
+              className="w-28 rounded border border-line bg-bg px-2.5 py-1 text-right font-mono text-xs text-fg tabular-nums focus:border-accent focus:outline-none"
+            />
+          </div>
           <input
-            type="number"
+            id="clmm-order-slider"
+            type="range"
             min={100}
-            step={1000}
-            value={orderUsd}
-            onChange={(e) => setOrderUsd(Math.max(100, Number(e.target.value) || 100))}
-            className="w-28 rounded border border-line bg-bg px-2.5 py-1 font-mono text-xs text-fg focus:border-sky-500 focus:outline-none"
+            max={100_000}
+            step={500}
+            value={Math.min(100_000, orderUsd)}
+            onChange={(e) => setOrderUsd(Number(e.target.value))}
+            className="h-1.5 w-full cursor-pointer accent-accent"
           />
-          <label className="text-xs text-muted">Cap (bps)</label>
-          <input
-            type="number"
-            min={5}
-            max={500}
-            value={maxSlippageBps}
-            onChange={(e) => setMaxSlippageBps(Math.max(5, Number(e.target.value) || 50))}
-            className="w-20 rounded border border-line bg-bg px-2.5 py-1 font-mono text-xs text-fg focus:border-sky-500 focus:outline-none"
-          />
+          <div className="flex flex-wrap gap-1.5">
+            {ORDER_PRESETS.map((sz) => (
+              <button
+                key={sz}
+                type="button"
+                onClick={() => {
+                  playTabTick();
+                  setOrderUsd(sz);
+                }}
+                className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] transition-colors ${
+                  orderUsd === sz
+                    ? "border-accent bg-accent text-accent-ink font-semibold"
+                    : "border-line bg-bg-soft text-muted hover:text-fg"
+                }`}
+              >
+                ${sz >= 1000 ? `${sz / 1000}K` : sz}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className="flex items-center text-xs">
-          {loading || !twap ? (
-            <span className="text-muted">Sizing order...</span>
-          ) : twap.twapRecommended ? (
-            <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-amber-200">
-              Auto-TWAP: <strong>{twap.sliceCount}× ${twap.sliceUsd.toLocaleString()}</strong> /{" "}
-              {twap.intervalSec}s · {twap.singleShotImpactBps.toFixed(1)} →{" "}
-              <strong className="text-emerald-300">{twap.slicedImpactBps.toFixed(1)} bps</strong> (saves{" "}
-              {twap.bpsSaved.toFixed(1)} bps)
-            </div>
-          ) : (
-            <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-emerald-200">
-              Single-shot OK: <strong>{twap.singleShotImpactBps.toFixed(2)} bps</strong> (≤{" "}
-              {twap.maxSlippageBps} bps cap)
-            </div>
-          )}
+        {/* Max Slippage Cap Lever */}
+        <div className="space-y-2.5 rounded-control border border-line bg-surface p-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="clmm-cap-slider" className="inline-flex items-center gap-1.5 text-xs font-medium text-fg">
+              <SlidersHorizontal className="size-3.5 text-warn" />
+              Max Slippage Cap (bps)
+            </label>
+            <input
+              type="number"
+              min={5}
+              max={200}
+              step={5}
+              value={maxSlippageBps}
+              onChange={(e) => setMaxSlippageBps(Math.max(5, Math.min(200, Number(e.target.value) || 50)))}
+              className="w-20 rounded border border-line bg-bg px-2.5 py-1 text-right font-mono text-xs text-fg tabular-nums focus:border-accent focus:outline-none"
+            />
+          </div>
+          <input
+            id="clmm-cap-slider"
+            type="range"
+            min={5}
+            max={150}
+            step={5}
+            value={Math.min(150, maxSlippageBps)}
+            onChange={(e) => setMaxSlippageBps(Number(e.target.value))}
+            className="h-1.5 w-full cursor-pointer accent-accent"
+          />
+          <div className="flex flex-wrap gap-1.5">
+            {CAP_PRESETS.map((cap) => (
+              <button
+                key={cap}
+                type="button"
+                onClick={() => {
+                  playTabTick();
+                  setMaxSlippageBps(cap);
+                }}
+                className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] transition-colors ${
+                  maxSlippageBps === cap
+                    ? "border-accent bg-accent text-accent-ink font-semibold"
+                    : "border-line bg-bg-soft text-muted hover:text-fg"
+                }`}
+              >
+                {cap} bps
+              </button>
+            ))}
+          </div>
         </div>
+      </div>
+
+      {/* Real-Time Auto-TWAP Verdict Banner */}
+      <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+        {loading || !twap ? (
+          <span className="text-muted">Recalculating Jupiter Swap V1 depth &amp; TWAP plan...</span>
+        ) : twap.twapRecommended ? (
+          <div className="flex-1 rounded-control border border-warn/35 bg-warn-bg/60 px-3.5 py-2.5 text-fg">
+            <span className="font-semibold text-warn">Auto-TWAP Triggered:</span>{" "}
+            Split into <strong>{twap.sliceCount}× ${twap.sliceUsd.toLocaleString()}</strong> every{" "}
+            <strong>{twap.intervalSec}s</strong> · Impact drops{" "}
+            <span className="font-mono">{twap.singleShotImpactBps.toFixed(1)} bps</span> →{" "}
+            <strong className="font-mono text-success">{twap.slicedImpactBps.toFixed(1)} bps</strong>{" "}
+            (saves <span className="font-mono">{twap.bpsSaved.toFixed(1)} bps</span> · est. drag{" "}
+            <span className="font-mono">${estimatedSlippageCostUsd.toFixed(2)}</span>)
+          </div>
+        ) : (
+          <div className="flex-1 rounded-control border border-success/35 bg-success-bg/50 px-3.5 py-2.5 text-fg">
+            <span className="font-semibold text-success">Single-Shot OK:</span>{" "}
+            <strong className="font-mono">{twap.singleShotImpactBps.toFixed(2)} bps</strong>{" "}
+            (≤ {twap.maxSlippageBps} bps cap · est. slippage cost{" "}
+            <strong className="font-mono">${estimatedSlippageCostUsd.toFixed(2)}</strong>)
+          </div>
+        )}
       </div>
     </div>
   );

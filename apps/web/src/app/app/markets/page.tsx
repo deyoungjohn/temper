@@ -84,12 +84,13 @@ export default async function MarketsPage() {
 
       <SectionCard
         icon={Activity}
-        title={`Interactive CLMM Depth & Auto-TWAP (${defaultPool.ticker})`}
-        description="Live Jupiter Swap V1 quote ladder across $100 to $50,000 order sizes with automatic TWAP slicing."
+        title="Interactive CLMM Depth & Auto-TWAP Sizer"
+        description="Switch across all 10 verified pools, drag order size and slippage cap levers, and inspect live Jupiter Swap V1 impact."
       >
         <ClmmDepthPanel
           poolAddress={defaultPool.poolAddress}
           ticker={defaultPool.ticker}
+          pools={hydratedPools}
         />
       </SectionCard>
     </div>
