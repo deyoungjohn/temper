@@ -68,7 +68,7 @@ export function MorphSelect({
   };
 
   return (
-    <div ref={rootRef} className={cn("relative inline-block text-left", className)}>
+    <div ref={rootRef} className={cn("relative inline-block max-w-full text-left", className)}>
       {label ? (
         <span className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-muted">
           {label}
@@ -122,7 +122,7 @@ export function MorphSelect({
             transition={{ duration: 0.18, ease: EASE_OUT }}
             style={{ transformOrigin: align === "right" ? "top right" : "top left" }}
             className={cn(
-              "absolute z-50 mt-1.5 min-w-[210px] max-w-[300px] overflow-hidden rounded-[14px] border border-line bg-surface p-1 shadow-[0_14px_36px_-10px_rgb(0_0_0/0.35)]",
+              "absolute z-50 mt-1.5 min-w-full max-w-[min(320px,calc(100vw-2rem))] overflow-hidden rounded-[14px] border border-line bg-surface p-1 shadow-[0_14px_36px_-10px_rgb(0_0_0/0.35)]",
               align === "right" ? "right-0" : "left-0"
             )}
           >

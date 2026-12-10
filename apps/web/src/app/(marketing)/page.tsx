@@ -25,8 +25,8 @@ const HERO_ORBS = [
 const HERO_METRICS = [
   {
     label: "Verified CLMM Pools",
-    value: "10",
-    detail: "Raydium xStocks · Ondo excluded",
+    value: String(VERIFIED_XSTOCKS_POOLS.length),
+    detail: "Raydium CLMM xStocks · illiquid wrappers excluded",
     badge: "Live",
     badgeClass: "bg-success-bg text-success",
   },
@@ -91,7 +91,7 @@ const BENTO_FEATURES = [
     icon: Lock,
     title: "Deterministic Risk Firewall",
     description:
-      "Enforces mint allowlists, notional caps, daily kill-switches, and slippage limits on every Jupiter v6 quote with zero custodial custody.",
+      "Enforces mint allowlists, notional caps, daily kill-switches, and slippage limits on every Jupiter Swap V1 quote with zero custodial custody.",
     accent: "text-fg bg-surface-2",
     dark: false,
   },
@@ -106,7 +106,7 @@ const BENTO_FEATURES = [
 ];
 
 export default function LandingPage() {
-  const primaryPools = VERIFIED_XSTOCKS_POOLS.filter((p) => p.tier === "primary");
+  const verifiedPools = VERIFIED_XSTOCKS_POOLS;
 
   return (
     <div className="bg-bg text-fg">
@@ -139,8 +139,8 @@ export default function LandingPage() {
           </h1>
 
           <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-muted sm:text-[17px]">
-            Static lookahead forensics, 70/30 unseen-holdout replay, and a deterministic
-            pre-trade Risk Firewall engineered for 24/7 tokenized equity pools.
+            Test TradingView Pine scripts against real Solana liquidity, weekend gaps,
+            and live Jupiter quotes—then lock passing strategies behind an on-chain Risk Firewall.
           </p>
 
           {/* Expo-style compact 8px CTAs: Pure Black primary + White hairline secondary */}
@@ -169,7 +169,7 @@ export default function LandingPage() {
                 <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
                 <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
                 <span className="ml-2 font-mono text-[11px] text-[#b0b4ba]">
-                  nvda-us-session-guard.pine · NVDAx / USDC (15m)
+                  nvda-us-session-guard.pine · NVDAx / USDC (1h)
                 </span>
               </div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#16a34a]/20 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#4ade80]">
@@ -298,7 +298,7 @@ export default function LandingPage() {
               {
                 step: "04",
                 title: "Risk Firewall + Memo",
-                desc: "Verifies ±75 bps basis cap & $250K depth floor, then routes Jupiter v6 + SPL Memo v2.",
+                desc: "Verifies ±75 bps basis cap & $250K depth floor, then routes Jupiter Swap V1 + SPL Memo v2.",
                 tag: "Non-Custodial",
                 tagClass: "bg-success-bg text-success",
               },
@@ -444,7 +444,7 @@ export default function LandingPage() {
           </div>
 
           <div className="mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-5">
-            {primaryPools.map((pool) => (
+            {verifiedPools.map((pool) => (
               <div
                 key={pool.poolAddress}
                 className="flex items-center justify-between rounded-control border border-line bg-surface px-3.5 py-2.5 shadow-card"

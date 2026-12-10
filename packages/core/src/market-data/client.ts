@@ -404,9 +404,18 @@ export class MarketDataClient {
       rate_limit_request_per_minute?: number;
     }>("/key");
 
+    const rawPlan = data.plan?.trim();
+    const monthlyCredits = data.monthly_call_credits ?? 500_000;
+    const normalizedPlan =
+      !rawPlan || rawPlan.toLowerCase() === "other"
+        ? monthlyCredits >= 500_000
+          ? "Analyst"
+          : "Pro API"
+        : rawPlan;
+
     const status: CreditBudgetStatus = {
-      plan: data.plan ?? "Analyst",
-      monthlyCallCredits: data.monthly_call_credits ?? 500_000,
+      plan: normalizedPlan,
+      monthlyCallCredits: monthlyCredits,
       currentRemainingMonthlyCredits: data.current_remaining_monthly_credits ?? 500_000,
       currentTotalMonthlyCalls: data.current_total_monthly_calls ?? 0,
       rateLimitRpm: data.rate_limit_request_per_minute ?? 500,

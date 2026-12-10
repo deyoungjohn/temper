@@ -1,5 +1,5 @@
 import { FileCheck2, Lock, ShieldAlert, ShieldCheck } from "lucide-react";
-import { VERIFIED_XSTOCKS_POOLS } from "@temper/core";
+import { ALLOWLISTED_XSTOCKS_MINTS, VERIFIED_XSTOCKS_POOLS } from "@temper/core";
 import { PageHeader } from "@/components/shell/page-header";
 import { KpiCard } from "@/components/shell/kpi-card";
 import { SectionCard } from "@/components/shell/section-card";
@@ -21,10 +21,10 @@ const POLICY_INVARIANTS = [
   },
   {
     name: "Mint & Pool Allowlist",
-    value: "10 xStocks + USDC",
+    value: "10 xStocks + USDC & SOL",
     enforcement: "Hard Block",
     detail:
-      "Only verified primary Raydium CLMM xStocks mints are permitted; Ondo *on and unverified tokens are rejected.",
+      "Only verified Raydium CLMM xStocks mints plus USDC and wSOL are permitted; illiquid Ondo tokenized wrappers (e.g. NVDAon) and unverified tokens are rejected.",
   },
   {
     name: "Daily Notional & Loss Kill-Switch",
@@ -43,13 +43,14 @@ const POLICY_INVARIANTS = [
 ];
 
 export default function FirewallPage() {
-  const primaryPools = VERIFIED_XSTOCKS_POOLS.filter((p) => p.tier === "primary");
+  const allowlistedCount = Object.keys(ALLOWLISTED_XSTOCKS_MINTS).length;
+  const xStocksCount = VERIFIED_XSTOCKS_POOLS.length;
 
   return (
     <div className="space-y-5">
       <PageHeader
         title="Risk Firewall"
-        description="Deterministic pre-trade policy engine enforced before every Jupiter v6 quote and SPL Memo v2 order."
+        description="Deterministic pre-trade policy engine enforced before every Jupiter Swap V1 quote and SPL Memo v2 order."
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -68,8 +69,8 @@ export default function FirewallPage() {
         <KpiCard
           icon={ShieldAlert}
           label="Allowlisted Mints"
-          value={primaryPools.length}
-          sublabel="Verified xStocks only"
+          value={allowlistedCount}
+          sublabel={`${xStocksCount} xStocks + USDC & SOL`}
         />
         <KpiCard
           icon={FileCheck2}

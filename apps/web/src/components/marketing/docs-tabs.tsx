@@ -43,11 +43,11 @@ const API_ENDPOINTS = [
   {
     method: "GET",
     path: "/api/pools",
-    desc: "Lists the 8 verified Raydium CLMM xStocks pools (hard-excluding Ondo *on tokens).",
+    desc: "Lists the 10 verified Raydium CLMM xStocks pools and supports ?query= live Solana pool search (excluding illiquid Ondo wrappers).",
   },
   {
     method: "GET",
-    path: "/api/pools/[address]/ohlcv?timeframe=15m",
+    path: "/api/pools/[address]/ohlcv?timeframe=1h",
     desc: "Returns normalized Solana OHLCV bars (15m/1h/1d) with 60s server cache and fixture fallback.",
   },
   {

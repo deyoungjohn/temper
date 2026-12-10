@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BasisSnapshot, GateEvaluationResult, OhlcvBar, OhlcvTimeframe, PoolSearchResult, XStockPoolConfig } from "@temper/core";
-import { Globe, Layers } from "lucide-react";
+import { Activity, Cpu, Globe, Layers, ShieldCheck } from "lucide-react";
+import { KpiCard } from "./shell/kpi-card";
 import { GlassSearch, type GlassSearchLayer } from "./ui/glass-search";
 import { lintPineScript, type LintReport } from "@temper/core/linter";
 import {
@@ -21,11 +22,27 @@ import { MorphSelect } from "./motion/morph-select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./motion/tabs";
 import { MotionPagination } from "./motion/pagination";
 
+export interface TerminalHeaderKpis {
+  verifiedPoolCount: number;
+  remainingCredits: number;
+  plan: string;
+}
+
 interface PineTerminalProps {
   pools: XStockPoolConfig[];
   initialPoolAddress: string;
   initialBars: OhlcvBar[];
   initialBasis: BasisSnapshot;
+  headerKpis?: TerminalHeaderKpis;
+}
+
+function formatTradePrice(px: number): string {
+  if (!Number.isFinite(px) || px === 0) return "$0.00";
+  const abs = Math.abs(px);
+  if (abs >= 1) return `$${px.toFixed(2)}`;
+  if (abs >= 0.01) return `$${px.toFixed(4)}`;
+  if (abs >= 0.0001) return `$${px.toFixed(6)}`;
+  return `$${px.toFixed(8)}`;
 }
 
 export function PineTerminal({
@@ -33,6 +50,7 @@ export function PineTerminal({
   initialPoolAddress,
   initialBars,
   initialBasis,
+  headerKpis,
 }: PineTerminalProps) {
   const [availablePools, setAvailablePools] = useState<XStockPoolConfig[]>(pools);
   const [selectedPoolAddress, setSelectedPoolAddress] = useState(initialPoolAddress);
@@ -270,10 +288,43 @@ export function PineTerminal({
 
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
+      {headerKpis && (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <KpiCard
+            icon={Layers}
+            label="Verified Pools"
+            value={headerKpis.verifiedPoolCount}
+            sublabel="Raydium CLMM xStocks"
+          />
+          <KpiCard
+            icon={Activity}
+            label={`${selectedPool.ticker} Basis`}
+            value={
+              basis && basis.basisBps !== null
+                ? `${basis.basisBps >= 0 ? "+" : ""}${basis.basisBps.toFixed(1)} bps`
+                : "N/A"
+            }
+            sublabel="Cap: ±75 bps"
+          />
+          <KpiCard
+            icon={ShieldCheck}
+            label="Risk Floor"
+            value="$250K"
+            sublabel="Min active CLMM liquidity"
+          />
+          <KpiCard
+            icon={Cpu}
+            label="Telemetry Credits"
+            value={headerKpis.remainingCredits.toLocaleString()}
+            sublabel={`Plan: ${headerKpis.plan}`}
+          />
+        </div>
+      )}
+
       {/* Control Bar */}
       <div className="flex flex-wrap items-end justify-between gap-4 rounded-card border border-line bg-surface p-4 shadow-card">
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="flex w-full flex-wrap items-end gap-3 lg:w-auto">
           <MorphSelect
             label="Solana Pool"
             value={selectedPoolAddress}
@@ -283,10 +334,10 @@ export function PineTerminal({
               label: `${p.ticker} · ${p.pairLabel}`,
               badge: p.tier === "primary" ? "xStock" : "Onchain",
             }))}
-            className="w-56"
+            className="w-full sm:w-56"
           />
 
-          <div className="w-72">
+          <div className="w-full sm:w-72">
             <span className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-muted">
               Search Any Solana Pool
             </span>
@@ -337,7 +388,7 @@ export function PineTerminal({
               label: preset.name,
               badge: preset.expectedLintStatus,
             }))}
-            className="w-64"
+            className="w-full sm:w-64"
           />
         </div>
 
@@ -363,8 +414,8 @@ export function PineTerminal({
       </div>
 
       {/* Main Workspace Grid: Equal-Height IDE Editor (left) & Chart + Stats (right) */}
-      <div className="grid gap-5 lg:grid-cols-12 lg:items-stretch">
-        <div className="flex flex-col lg:col-span-5">
+      <div className="grid min-w-0 gap-5 lg:grid-cols-12 lg:items-stretch">
+        <div className="flex min-w-0 flex-col lg:col-span-5">
           <PineCodeEditor
             source={source}
             onChange={setSource}
@@ -375,7 +426,7 @@ export function PineTerminal({
         </div>
 
         {/* Chart & Backtest Metrics */}
-        <div className="flex flex-col justify-between gap-4 lg:col-span-7">
+        <div className="flex min-w-0 flex-col justify-between gap-4 lg:col-span-7">
           <TemperChart
             ticker={selectedPool.ticker}
             pairLabel={selectedPool.pairLabel}
@@ -429,10 +480,10 @@ export function PineTerminal({
       </div>
 
       {/* Unified Horizontal BeUI Tabs Analysis Dock (Eliminates scattered cards; <= 10 rows enforced) */}
-      <div className="rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
+      <div className="min-w-0 rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
         <Tabs defaultValue="gate" sound variant="segment" className="space-y-4">
-          <TabsList className="w-full justify-start overflow-x-auto">
-            <TabsTrigger value="gate" className="gap-2">
+          <TabsList className="flex w-full flex-wrap justify-start gap-1 rounded-2xl p-1">
+            <TabsTrigger value="gate" className="gap-1.5 px-3 py-1.5 text-xs">
               <span
                 className={`h-2 w-2 rounded-full ${
                   gateEval?.passed && !scriptEditedSincePass
@@ -442,16 +493,18 @@ export function PineTerminal({
                     : "bg-muted"
                 }`}
               />
-              Pre-Flight Gate (7-Point)
+              Pre-Flight Gate
             </TabsTrigger>
-            <TabsTrigger value="fills" className="gap-2">
+            <TabsTrigger value="fills" className="gap-1.5 px-3 py-1.5 text-xs">
               Simulated Fills
               <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-muted">
                 {execResult?.trades.length ?? 0}
               </span>
             </TabsTrigger>
-            <TabsTrigger value="depth">CLMM Depth &amp; Auto-TWAP</TabsTrigger>
-            <TabsTrigger value="firewall" className="gap-2">
+            <TabsTrigger value="depth" className="px-3 py-1.5 text-xs">
+              CLMM Depth &amp; TWAP
+            </TabsTrigger>
+            <TabsTrigger value="firewall" className="gap-1.5 px-3 py-1.5 text-xs">
               <span
                 className={`h-2 w-2 rounded-full ${
                   gateEval?.passed && !scriptEditedSincePass
@@ -459,9 +512,9 @@ export function PineTerminal({
                     : "bg-warn"
                 }`}
               />
-              Risk Firewall &amp; Memo v2
+              Risk Firewall
             </TabsTrigger>
-            <TabsTrigger value="shadow" className="gap-2">
+            <TabsTrigger value="shadow" className="gap-1.5 px-3 py-1.5 text-xs">
               <span className="h-2 w-2 rounded-full bg-preview" />
               Shadow &amp; Webhook
             </TabsTrigger>
@@ -520,10 +573,10 @@ export function PineTerminal({
                                   .replace("T", " ")}
                               </td>
                               <td className="px-4 py-2.5 text-right font-mono text-fg tabular-nums">
-                                ${t.entryPrice.toFixed(2)}
+                                {formatTradePrice(t.entryPrice)}
                               </td>
                               <td className="px-4 py-2.5 text-right font-mono text-fg tabular-nums">
-                                ${t.exitPrice.toFixed(2)}
+                                {formatTradePrice(t.exitPrice)}
                               </td>
                               <td
                                 className={`px-4 py-2.5 text-right font-mono font-medium tabular-nums ${

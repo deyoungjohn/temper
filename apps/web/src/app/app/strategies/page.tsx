@@ -4,23 +4,31 @@ import { PINE_PRESETS, lintPineScript, sha256Hex } from "@temper/core";
 import { PageHeader } from "@/components/shell/page-header";
 import { KpiCard } from "@/components/shell/kpi-card";
 import { SectionCard } from "@/components/shell/section-card";
+import { StrategiesTable, type StrategyRegistryRow } from "@/components/shell/strategies-table";
 
 export default async function StrategiesPage() {
-  const inspected = await Promise.all(
+  const rows: StrategyRegistryRow[] = await Promise.all(
     PINE_PRESETS.map(async (preset) => {
       const lint = lintPineScript(preset.source);
       const hash = await sha256Hex(preset.source);
       return {
-        preset,
-        lint,
+        id: preset.id,
+        name: preset.name,
+        description: preset.description,
         hash,
         errors: lint.errorCount,
         warnings: lint.warningCount,
+        diagnostics: lint.diagnostics.map((d) => ({
+          ruleId: d.ruleId,
+          severity: d.severity,
+          line: d.line,
+          message: d.message,
+        })),
       };
     })
   );
 
-  const cleanCount = inspected.filter(
+  const cleanCount = rows.filter(
     (s) => s.errors === 0 && s.warnings === 0
   ).length;
 
@@ -44,7 +52,7 @@ export default async function StrategiesPage() {
         <KpiCard
           icon={Code2}
           label="Built-In Presets"
-          value={inspected.length}
+          value={rows.length}
           sublabel="Pine v5/v6 compatible"
         />
         <KpiCard
@@ -64,53 +72,9 @@ export default async function StrategiesPage() {
       <SectionCard
         icon={Code2}
         title="Preset Strategy Registry"
-        description="Compare static forensic findings across naive 24/7 scripts and session-guarded xStocks templates."
+        description="Click any strategy row to expand its full description, SHA-256 digest, and static forensic findings."
       >
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-line text-xs uppercase text-muted">
-              <tr>
-                <th className="py-3 pr-4 font-medium">Strategy</th>
-                <th className="px-4 py-3 font-medium">SHA-256 Digest</th>
-                <th className="px-4 py-3 font-medium">Forensic Status</th>
-                <th className="py-3 pl-4 text-right font-medium">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {inspected.map(({ preset, hash, errors, warnings }) => (
-                <tr key={preset.id} className="align-top">
-                  <td className="py-4 pr-4">
-                    <div className="font-medium text-fg">{preset.name}</div>
-                    <div className="mt-0.5 text-xs text-muted">
-                      {preset.description}
-                    </div>
-                  </td>
-                  <td className="px-4 py-4 font-mono text-xs text-muted">
-                    {hash.slice(0, 14)}…
-                  </td>
-                  <td className="px-4 py-4">
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-2 px-2.5 py-0.5 font-mono text-[11px] font-medium text-fg">
-                      {errors > 0
-                        ? `${errors} error · ${warnings} warn`
-                        : warnings > 0
-                        ? `${warnings} warning${warnings === 1 ? "" : "s"}`
-                        : "CLEAN"}
-                    </span>
-                  </td>
-                  <td className="py-4 pl-4 text-right">
-                    <Link
-                      href="/app"
-                      className="inline-flex items-center gap-1 text-xs font-medium text-fg underline-offset-4 hover:underline"
-                    >
-                      Load
-                      <ArrowRight className="size-3" />
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <StrategiesTable rows={rows} />
       </SectionCard>
     </div>
   );

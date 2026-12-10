@@ -17,7 +17,7 @@ function formatUsd(n: number): string {
 
 export default async function MarketsPage() {
   const md = new MarketDataClient();
-  const basePools = VERIFIED_XSTOCKS_POOLS.filter((p) => p.tier === "primary");
+  const basePools = VERIFIED_XSTOCKS_POOLS;
 
   const hydratedPools: XStockPoolConfig[] = await Promise.all(
     basePools.map(async (pool) => {
@@ -52,7 +52,7 @@ export default async function MarketsPage() {
           icon={Layers}
           label="Verified Pools"
           value={hydratedPools.length}
-          sublabel="Primary Raydium CLMM"
+          sublabel="Raydium CLMM xStocks"
         />
         <KpiCard
           icon={BarChart3}
