@@ -3,6 +3,7 @@ export {
   sha256Hex,
   computeThresholdsFingerprint,
   splitDevHoldout,
+  hasSessionVolumeFilter,
   applySessionVolumeFilterDiff,
   evaluatePreFlightGate,
   verifyGatePass,

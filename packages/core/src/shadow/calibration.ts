@@ -182,7 +182,7 @@ export function validateTradingViewPayload(
   const tf =
     obj.timeframe === "15m" || obj.timeframe === "1h" || obj.timeframe === "1d"
       ? obj.timeframe
-      : "15m";
+      : "1h";
 
   return {
     ok: true,

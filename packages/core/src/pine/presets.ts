@@ -25,7 +25,7 @@ if ta.crossunder(fast, slow)
     id: "us-session-guarded",
     name: "US Session + Volume Guarded EMA",
     description:
-      "Hardened EMA crossover restricted to UTC US market hours (14:00–21:00 UTC) with a rolling volume floor and stop-loss exit.",
+      "Hardened EMA crossover restricted to active weekday US market & liquidity hours (13:00–22:00 UTC Mon–Fri) with a rolling volume floor and stop-loss exit.",
     expectedLintStatus: "CLEAN",
     source: `//@version=5
 strategy("US Session + Volume Guarded EMA", overlay=true, initial_capital=10000, default_qty_type=strategy.percent_of_equity, default_qty_value=50)
@@ -33,7 +33,7 @@ fast = ta.ema(close, 5)
 slow = ta.ema(close, 12)
 volFloor = ta.sma(volume, 20) * 0.35
 utcHour = hour(time, "UTC")
-inUsSession = utcHour >= 14 and utcHour < 21
+inUsSession = utcHour >= 13 and utcHour < 22
 isWeekday = dayofweek(time, "UTC") != dayofweek.saturday and dayofweek(time, "UTC") != dayofweek.sunday
 plot(fast, "Fast EMA", color=color.new(#10b981, 0))
 plot(slow, "Slow EMA", color=color.new(#a855f7, 0))

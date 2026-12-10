@@ -89,6 +89,7 @@ export interface EvaluateGateInput {
   source: string;
   bars: import("../market-data/types.js").OhlcvBar[];
   poolAddress: string;
+  timeframe?: import("../market-data/types.js").OhlcvTimeframe;
   poolLiquidityUsd?: number;
   basisBps?: number;
   thresholds?: Partial<GateThresholds>;

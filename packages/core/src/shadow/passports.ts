@@ -1,124 +1,103 @@
-import { sha256Hex } from "../gate/evaluator.js";
+import { evaluatePreFlightGate, sha256Hex } from "../gate/evaluator.js";
 import { PINE_PRESETS } from "../pine/presets.js";
 import type { GateEvaluationResult } from "../gate/types.js";
+import { loadFixtureOhlcv } from "../market-data/fixtures.js";
 import { VERIFIED_XSTOCKS_POOLS } from "../market-data/registry.js";
+import type { XStockPoolConfig } from "../market-data/types.js";
 import { computeShadowRealityCheck } from "./calibration.js";
 import type { SolanaActionGetResponse, StrategyPassportRecord } from "./types.js";
 
 const nvdaxPool = VERIFIED_XSTOCKS_POOLS.find((p) => p.ticker === "NVDAx")!;
 const tslaxPool = VERIFIED_XSTOCKS_POOLS.find((p) => p.ticker === "TSLAx")!;
 const guardedPreset = PINE_PRESETS.find((p) => p.id === "us-session-guarded") ?? PINE_PRESETS[0]!;
-const guardedPresetSha256 = sha256Hex(guardedPreset.source);
+
+function buildSeededPassport(params: {
+  id: string;
+  name: string;
+  pool: XStockPoolConfig;
+  createdAtIso: string;
+}): StrategyPassportRecord {
+  const bars = loadFixtureOhlcv(params.pool.poolAddress);
+  const nowMs = Date.parse(params.createdAtIso);
+  const evaluation = evaluatePreFlightGate({
+    source: guardedPreset.source,
+    bars,
+    poolAddress: params.pool.poolAddress,
+    timeframe: "1h",
+    poolLiquidityUsd: params.pool.snapshotLiquidityUsd,
+    basisBps: 0,
+    nowMs,
+  });
+
+  const lastBar = bars[bars.length - 1];
+  const signalPx = lastBar?.close ?? 130;
+  const simPx = Number(
+    (signalPx * (1 + evaluation.holdoutMetrics.avgSlippageDragBps / 10_000)).toFixed(4)
+  );
+  const candleWindowHash = sha256Hex(
+    `${params.pool.poolAddress}:1h:${bars.length}:${bars[0]?.timestampSec ?? 0}:${lastBar?.timestampSec ?? 0}`
+  );
+  const requestedQty = Number((250 / Math.max(1, signalPx)).toFixed(4));
+
+  return {
+    id: params.id,
+    name: params.name,
+    ticker: params.pool.ticker,
+    pairLabel: params.pool.pairLabel,
+    poolAddress: params.pool.poolAddress,
+    timeframe: "1h",
+    scriptSha256: evaluation.scriptSha256,
+    candleWindowHash,
+    thresholdsFingerprint: evaluation.thresholdsFingerprint,
+    gateStatus: evaluation.passed ? "PASS" : "FAIL",
+    gatePass: evaluation.gatePass
+      ? {
+          ...evaluation.gatePass,
+          id: `gp_${params.id.replace(/[^a-z0-9]/gi, "_")}`,
+          expiresAt: "2026-12-16T23:59:59.000Z",
+        }
+      : null,
+    criteria: evaluation.criteria,
+    holdoutSummary: {
+      barCount: evaluation.holdoutMetrics.barCount,
+      closedTrades: evaluation.holdoutMetrics.closedTrades,
+      netProfitUsd: evaluation.holdoutMetrics.netProfit,
+      winRatePct: evaluation.holdoutMetrics.winRate,
+      maxDrawdownPct: evaluation.holdoutMetrics.maxDrawdownPercent,
+      avgSlippageDragBps: evaluation.holdoutMetrics.avgSlippageDragBps,
+      weekendLossSharePct: evaluation.holdoutMetrics.weekendLossSharePct,
+    },
+    latestShadow: computeShadowRealityCheck({
+      ticker: params.pool.ticker,
+      side: "buy",
+      requestedQty,
+      executedQty: requestedQty,
+      pineBarClosePx: signalPx,
+      simulatedClmmFillPx: simPx,
+      actualJupiterFillPx: simPx,
+      simulatedStatus: evaluation.passed ? "FILLED" : "BLOCKED",
+      actualStatus: evaluation.passed ? "FILLED" : "BLOCKED",
+      basisBps: 0,
+    }),
+    solscanMemoTxSignature: null,
+    createdAtIso: params.createdAtIso,
+    seeded: true,
+  };
+}
 
 const SEEDED_PASSPORTS: StrategyPassportRecord[] = [
-  {
+  buildSeededPassport({
     id: "nvda-us-session-v1",
     name: "Nasdaq EMA Cross (US Session Guarded)",
-    ticker: nvdaxPool.ticker,
-    pairLabel: nvdaxPool.pairLabel,
-    poolAddress: nvdaxPool.poolAddress,
-    timeframe: "15m",
-    scriptSha256: guardedPresetSha256,
-    candleWindowHash: "9f14c8d30a7e4b2c1d885f6a1203e4b90c6a2d88f1e7a04b3d21c9f08a6b5e11",
-    thresholdsFingerprint: "bfd43a05409befc113f4b79b3282da1dea90da925be210aff3b2f6aa7d900403",
-    gateStatus: "PASS",
-    gatePass: {
-      id: "gp_nvda_us_session_v1",
-      scriptSha256: guardedPresetSha256,
-      poolAddress: nvdaxPool.poolAddress,
-      thresholdsFingerprint: "bfd43a05409befc113f4b79b3282da1dea90da925be210aff3b2f6aa7d900403",
-      issuedAt: "2026-12-09T15:00:00.000Z",
-      expiresAt: "2026-12-16T23:59:59.000Z",
-      status: "ACTIVE",
-    },
-    criteria: [
-      { id: "STATIC_LINT_ERRORS", label: "Static Lint Errors", passed: true, actual: 0, threshold: 0, operator: "==", unit: "errors" },
-      { id: "MIN_TRADES_EXECUTED", label: "Unseen Holdout Closed Trades", passed: true, actual: 1, threshold: 1, operator: ">=", unit: "trades" },
-      { id: "MAX_DRAWDOWN_PCT", label: "Unseen Holdout Max Drawdown", passed: true, actual: 0.84, threshold: 15, operator: "<=", unit: "%" },
-      { id: "MAX_AVG_SLIPPAGE_DRAG_BPS", label: "Avg CLMM Slippage Drag", passed: true, actual: 18.4, threshold: 75, operator: "<=", unit: "bps" },
-      { id: "MIN_POOL_LIQUIDITY_USD", label: "Pool Liquidity Floor", passed: true, actual: 2310000, threshold: 250000, operator: ">=", unit: "USD" },
-      { id: "MAX_WEEKEND_LOSS_SHARE_PCT", label: "Weekend (Sat–Sun UTC) Loss Share", passed: true, actual: 0, threshold: 40, operator: "<=", unit: "%" },
-      { id: "MAX_BASIS_BREACH_RATE_PCT", label: "Basis Spread Breach Rate", passed: true, actual: 0, threshold: 10, operator: "<=", unit: "%" },
-    ],
-    holdoutSummary: {
-      barCount: 150,
-      closedTrades: 1,
-      netProfitUsd: 42.15,
-      winRatePct: 100,
-      maxDrawdownPct: 0.84,
-      avgSlippageDragBps: 18.4,
-      weekendLossSharePct: 0,
-    },
-    latestShadow: computeShadowRealityCheck({
-      ticker: "NVDAx",
-      side: "buy",
-      requestedQty: 1.85,
-      executedQty: 1.85,
-      pineBarClosePx: 133.5,
-      simulatedClmmFillPx: 133.74,
-      actualJupiterFillPx: 133.81,
-      simulatedStatus: "FILLED",
-      actualStatus: "FILLED",
-      basisBps: 8.2,
-    }),
-    solscanMemoTxSignature: null,
+    pool: nvdaxPool,
     createdAtIso: "2026-12-09T15:00:00.000Z",
-    seeded: true,
-  },
-  {
+  }),
+  buildSeededPassport({
     id: "tsla-session-v1",
     name: "TSLAx Regular-Hours Momentum Guard",
-    ticker: tslaxPool.ticker,
-    pairLabel: tslaxPool.pairLabel,
-    poolAddress: tslaxPool.poolAddress,
-    timeframe: "15m",
-    scriptSha256: guardedPresetSha256,
-    candleWindowHash: "3e8a71b04c92f5d1a6b8e04c2d9f71a5b3c8d0e2f4a6b8c0d2e4f6a8b0c2d4e6",
-    thresholdsFingerprint: "bfd43a05409befc113f4b79b3282da1dea90da925be210aff3b2f6aa7d900403",
-    gateStatus: "PASS",
-    gatePass: {
-      id: "gp_tsla_session_v1",
-      scriptSha256: guardedPresetSha256,
-      poolAddress: tslaxPool.poolAddress,
-      thresholdsFingerprint: "bfd43a05409befc113f4b79b3282da1dea90da925be210aff3b2f6aa7d900403",
-      issuedAt: "2026-12-09T16:30:00.000Z",
-      expiresAt: "2026-12-16T23:59:59.000Z",
-      status: "ACTIVE",
-    },
-    criteria: [
-      { id: "STATIC_LINT_ERRORS", label: "Static Lint Errors", passed: true, actual: 0, threshold: 0, operator: "==", unit: "errors" },
-      { id: "MIN_TRADES_EXECUTED", label: "Unseen Holdout Closed Trades", passed: true, actual: 2, threshold: 1, operator: ">=", unit: "trades" },
-      { id: "MAX_DRAWDOWN_PCT", label: "Unseen Holdout Max Drawdown", passed: true, actual: 2.15, threshold: 15, operator: "<=", unit: "%" },
-      { id: "MAX_AVG_SLIPPAGE_DRAG_BPS", label: "Avg CLMM Slippage Drag", passed: true, actual: 24.1, threshold: 75, operator: "<=", unit: "bps" },
-      { id: "MIN_POOL_LIQUIDITY_USD", label: "Pool Liquidity Floor", passed: true, actual: 1620000, threshold: 250000, operator: ">=", unit: "USD" },
-      { id: "MAX_WEEKEND_LOSS_SHARE_PCT", label: "Weekend (Sat–Sun UTC) Loss Share", passed: true, actual: 0, threshold: 40, operator: "<=", unit: "%" },
-      { id: "MAX_BASIS_BREACH_RATE_PCT", label: "Basis Spread Breach Rate", passed: true, actual: 0, threshold: 10, operator: "<=", unit: "%" },
-    ],
-    holdoutSummary: {
-      barCount: 150,
-      closedTrades: 2,
-      netProfitUsd: 68.4,
-      winRatePct: 100,
-      maxDrawdownPct: 2.15,
-      avgSlippageDragBps: 24.1,
-      weekendLossSharePct: 0,
-    },
-    latestShadow: computeShadowRealityCheck({
-      ticker: "TSLAx",
-      side: "buy",
-      requestedQty: 0.72,
-      executedQty: 0.72,
-      pineBarClosePx: 348.2,
-      simulatedClmmFillPx: 349.04,
-      actualJupiterFillPx: 349.25,
-      simulatedStatus: "FILLED",
-      actualStatus: "FILLED",
-      basisBps: 11.4,
-    }),
-    solscanMemoTxSignature: null,
+    pool: tslaxPool,
     createdAtIso: "2026-12-09T16:30:00.000Z",
-    seeded: true,
-  },
+  }),
 ];
 
 // Global store survives Next.js hot reloads in dev and warm serverless invocations
@@ -152,21 +131,27 @@ export async function mintPassportFromGate(params: {
   evaluation: GateEvaluationResult;
   signalPriceUsd: number;
   basisBps: number;
+  actualJupiterFillPx?: number;
   candleWindowSeed?: string;
 }): Promise<StrategyPassportRecord> {
   const pool =
     VERIFIED_XSTOCKS_POOLS.find(
       (p) => p.poolAddress === params.evaluation.poolAddress
     ) ?? nvdaxPool;
-  const candleWindowHash = await sha256Hex(
+  const candleWindowHash = sha256Hex(
     params.candleWindowSeed ??
       `${pool.poolAddress}:${params.timeframe}:${params.evaluation.holdoutMetrics.barCount}:${params.evaluation.scriptSha256}`
   );
   const shortHash = params.evaluation.scriptSha256.slice(0, 8);
   const id = `${pool.ticker.toLowerCase()}-${params.timeframe}-${shortHash}`;
 
-  const simPx = params.signalPriceUsd * (1 + params.evaluation.holdoutMetrics.avgSlippageDragBps / 10_000);
-  const jupPx = simPx * 1.0004;
+  const simPx = Number(
+    (
+      params.signalPriceUsd *
+      (1 + params.evaluation.holdoutMetrics.avgSlippageDragBps / 10_000)
+    ).toFixed(4)
+  );
+  const jupPx = params.actualJupiterFillPx ?? simPx;
 
   const record: StrategyPassportRecord = {
     id,
