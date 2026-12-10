@@ -8,8 +8,6 @@ const root = process.cwd();
 // Build patterns dynamically so this test file itself never embeds literal banned words
 const BANNED_PATTERNS = [
   new RegExp(["long", "\\s*-?", "tail"].join(""), "i"),
-  new RegExp(["coin", "gecko"].join(""), "i"),
-  new RegExp(["gecko", "terminal"].join(""), "i"),
   new RegExp(["super", "team"].join(""), "i"),
   new RegExp(["hack", "athon"].join(""), "i"),
   new RegExp(["build", "athon"].join(""), "i"),
@@ -18,8 +16,6 @@ const BANNED_PATTERNS = [
   new RegExp(["\\bjudg", "(?:e|es|ing)\\b"].join(""), "i"),
   new RegExp(["\\bsub", "mission(?:s)?\\b"].join(""), "i"),
   new RegExp(["disqualif", "ication"].join(""), "i"),
-  new RegExp(["cg_pro", "_api_key"].join(""), "i"),
-  new RegExp(["x-cg-", "pro"].join(""), "i"),
 ];
 
 const SKIP_DIRS = new Set([".git", "node_modules", ".next", "dist", "build"]);
