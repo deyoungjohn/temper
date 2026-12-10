@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 export async function GET() {
   const secretConfigured = Boolean(process.env.TEMPER_WEBHOOK_SECRET?.trim());
-  const telemetryConfigured = Boolean(process.env.MARKET_DATA_API_KEY?.trim());
+  const telemetryConfigured = Boolean((process.env.MARKET_DATA_API_KEY ?? process.env.CG_PRO_API_KEY)?.trim());
 
   return NextResponse.json({
     status: "ok",
