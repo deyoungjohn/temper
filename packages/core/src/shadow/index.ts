@@ -7,6 +7,7 @@ export {
 export {
   listPassports,
   getPassportById,
+  recordPassportAnchorSignature,
   mintPassportFromGate,
   buildSolanaActionMetadata,
 } from "./passports.js";

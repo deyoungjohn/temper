@@ -235,3 +235,63 @@ test("runPineBacktest exposes live openPosition on entry bar before trade closes
   assert.equal(atEntry.openPosition.entryTime, firstEntryTs);
   assert.ok(atEntry.openPosition.size > 0);
 });
+
+test("buildMemoAnchorTransaction and buildBlinkMirrorTransaction produce genuine deserializable Solana VersionedTransactions with SPL Memo v2", async () => {
+  const { Keypair, VersionedTransaction } = await import("@solana/web3.js");
+  const {
+    SPL_MEMO_PROGRAM_ID,
+    buildMemoAnchorTransaction,
+    buildBlinkMirrorTransaction,
+    createCompactMemoReceipt,
+    parseMemoReceipt,
+  } = await import("../solana/index.js");
+  const { recordPassportAnchorSignature, getPassportById } = await import("../shadow/index.js");
+
+  const payer = Keypair.generate().publicKey;
+  const receipt = createCompactMemoReceipt({
+    pool: "49iMatQtoyabsYAQc8GafVq6aeBFVDxSRH44oiatyyw6",
+    scriptSha256: "2be5337b00a6d0482236f8a5e491fdaa3df313007757ad3424392ff957d5c8b1",
+    gatePassId: "gp_nvda_us_sessin_v1",
+    thresholdsFingerprint: "bfd43a05409befc113f4b79b3282da1dea90da925be210aff3b2f6aa7d900403",
+    signalPriceUsd: 133.5,
+    simPriceUsd: 133.74,
+    jupPriceUsd: 133.74,
+    dragBps: 18.0,
+    basisBps: 8.5,
+    mode: "ask",
+  });
+
+  const vtx = buildMemoAnchorTransaction({
+    payer,
+    receipt,
+    recentBlockhash: "11111111111111111111111111111111",
+  });
+  const b64 = Buffer.from(vtx.serialize()).toString("base64");
+  const decoded = VersionedTransaction.deserialize(Buffer.from(b64, "base64"));
+  assert.equal(decoded.version, 0);
+  const compiledIx = decoded.message.compiledInstructions[0];
+  assert.ok(compiledIx);
+  const programKey = decoded.message.staticAccountKeys[compiledIx.programIdIndex];
+  assert.equal(programKey?.toBase58(), SPL_MEMO_PROGRAM_ID.toBase58());
+  const parsedMemo = parseMemoReceipt(Buffer.from(compiledIx.data).toString("utf8"));
+  assert.equal(parsedMemo.app, "temper");
+  assert.equal(parsedMemo.gate_pass_id, "gp_nvda_us_sessi");
+
+  const blink = await buildBlinkMirrorTransaction({
+    account: payer.toBase58(),
+    amountUsd: 25,
+    receipt,
+    mode: "anchor",
+    rpcUrl: "http://127.0.0.1:1", // forces offline fallback cleanly
+  });
+  assert.equal(blink.txKind, "spl-memo-v2-anchor");
+  const decodedBlink = VersionedTransaction.deserialize(Buffer.from(blink.transactionBase64, "base64"));
+  assert.equal(decodedBlink.version, 0);
+
+  // Record valid signature on seeded passport & reject invalid signature
+  const fakeValidSig = "5".repeat(88);
+  const updated = recordPassportAnchorSignature("nvda-us-session-v1", fakeValidSig);
+  assert.equal(updated?.solscanMemoTxSignature, fakeValidSig);
+  assert.equal(getPassportById("nvda-us-session-v1")?.solscanMemoTxSignature, fakeValidSig);
+  assert.throws(() => recordPassportAnchorSignature("nvda-us-session-v1", "bad-sig!"));
+});

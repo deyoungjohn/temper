@@ -125,6 +125,26 @@ export function getPassportById(id: string): StrategyPassportRecord | null {
   return getStore().get(id) ?? null;
 }
 
+const SOLANA_SIG_RE = /^[1-9A-HJ-NP-Za-km-z]{64,96}$/;
+
+export function recordPassportAnchorSignature(
+  id: string,
+  signature: string
+): StrategyPassportRecord | null {
+  const cleanSig = signature.trim();
+  if (!SOLANA_SIG_RE.test(cleanSig)) {
+    throw new Error("Invalid Solana transaction signature format.");
+  }
+  const existing = getStore().get(id);
+  if (!existing) return null;
+  const updated: StrategyPassportRecord = {
+    ...existing,
+    solscanMemoTxSignature: cleanSig,
+  };
+  getStore().set(id, updated);
+  return updated;
+}
+
 export async function mintPassportFromGate(params: {
   name: string;
   timeframe: "15m" | "1h" | "1d";
@@ -217,6 +237,11 @@ export function buildSolanaActionMetadata(
           type: "transaction",
           label: `Mirror $100 ${passport.ticker}`,
           href: `${baseHref}?amountUsd=100`,
+        },
+        {
+          type: "transaction",
+          label: "Anchor Memo (0 USDC)",
+          href: `${baseHref}?mode=anchor`,
         },
         {
           type: "transaction",

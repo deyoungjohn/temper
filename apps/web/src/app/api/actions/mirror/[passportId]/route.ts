@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import {
+  ALLOWLISTED_XSTOCKS_MINTS,
   MarketDataClient,
+  buildBlinkMirrorTransaction,
   buildSolanaActionMetadata,
   createCompactMemoReceipt,
   getPassportById,
-  serializeMemoReceipt,
 } from "@temper/core";
 
 const ACTIONS_CORS_HEADERS: Record<string, string> = {
@@ -72,6 +73,7 @@ export async function POST(
   }
 
   const url = new URL(request.url);
+  const mode = url.searchParams.get("mode") === "anchor" ? "anchor" : "mirror";
   const amountUsd = Math.min(
     500,
     Math.max(1, Number(url.searchParams.get("amountUsd") ?? 25) || 25)
@@ -80,8 +82,8 @@ export async function POST(
   const md = new MarketDataClient();
   const basis = await md.getBasisSnapshot(passport.poolAddress);
 
-  // Enforce Risk Firewall ±75 bps basis cap before returning any Blink transaction
-  if (Math.abs(basis.basisBps) > 75) {
+  // Enforce Risk Firewall ±75 bps basis cap before returning any swap Blink transaction
+  if (mode === "mirror" && Math.abs(basis.basisBps) > 75) {
     return NextResponse.json(
       {
         message: `Risk Firewall BLOCKED Blink mirror: live basis spread (${basis.basisBps.toFixed(1)} bps) exceeds ±75 bps cap.`,
@@ -102,28 +104,36 @@ export async function POST(
     basisBps: basis.basisBps,
     mode: "ask",
   });
-  const serialized = serializeMemoReceipt(receipt);
 
-  // Build an unsigned Solana Action envelope (Memo receipt payload + Blink spec fields)
-  const unsignedEnvelope = Buffer.from(
-    JSON.stringify({
-      type: "temper-blink-unsigned-memo-v2",
-      feePayer: account,
-      pool: passport.poolAddress,
-      ticker: passport.ticker,
+  try {
+    const outputMint = ALLOWLISTED_XSTOCKS_MINTS[passport.ticker];
+    const built = await buildBlinkMirrorTransaction({
+      account,
+      outputMint,
       amountUsd,
-      memoProgram: "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr",
-      memo: serialized,
-    }),
-    "utf8"
-  ).toString("base64");
+      receipt,
+      mode,
+    });
 
-  return NextResponse.json(
-    {
-      type: "transaction",
-      transaction: unsignedEnvelope,
-      message: `Prepared non-custodial $${amountUsd} USDC → ${passport.ticker} mirror with SPL Memo v2 (${Buffer.byteLength(serialized, "utf8")} bytes) · Basis ${basis.basisBps.toFixed(1)} bps.`,
-    },
-    { headers: ACTIONS_CORS_HEADERS }
-  );
+    const summary =
+      built.txKind === "jupiter-swap-with-memo"
+        ? `Prepared non-custodial $${amountUsd} USDC → ${passport.ticker} Jupiter Swap V1 + SPL Memo v2 VersionedTransaction (${built.memoBytes}B) · Basis ${basis.basisBps.toFixed(1)} bps.`
+        : `Prepared SPL Memo v2 Gate Pass Anchor VersionedTransaction (${built.memoBytes}B) for ${passport.ticker} · Basis ${basis.basisBps.toFixed(1)} bps.`;
+
+    return NextResponse.json(
+      {
+        type: "transaction",
+        transaction: built.transactionBase64,
+        txKind: built.txKind,
+        message: summary,
+      },
+      { headers: ACTIONS_CORS_HEADERS }
+    );
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Failed to construct Solana VersionedTransaction.";
+    return NextResponse.json(
+      { message: msg },
+      { status: 400, headers: ACTIONS_CORS_HEADERS }
+    );
+  }
 }
