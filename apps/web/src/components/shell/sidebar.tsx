@@ -12,7 +12,7 @@ import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { TemperLogoMark } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/motion/theme-toggle";
 import { FOOTER_NAV, MAIN_NAV, ShellNav } from "@/components/shell/nav";
@@ -20,6 +20,8 @@ import { SIDEBAR_COOKIE } from "@/components/shell/sidebar-cookie";
 import { Drawer } from "@/components/ui/drawer";
 import { POPOVER_UP_MOTION } from "@/components/ui/motion";
 import { cn } from "@/lib/utils";
+import { GlassSearch, type GlassSearchLayer } from "@/components/ui/glass-search";
+import { Compass, Globe } from "lucide-react";
 
 function WorkspaceMenu({
   collapsed,
@@ -117,12 +119,38 @@ function SidebarBody({
     ? [...MAIN_NAV, ...FOOTER_NAV].filter((item) => item.label.toLowerCase().includes(term))
     : MAIN_NAV;
 
-  const submit = () => {
-    if (!term || matches.length === 0) return;
-    router.push(matches[0].href);
-    setQuery("");
-    onNavigate?.();
-  };
+  const sidebarSearchLayers: GlassSearchLayer[] = useMemo(
+    () => [
+      {
+        value: "pages",
+        label: "Pages",
+        icon: <Compass className="size-3.5 text-accent" />,
+        items: [...MAIN_NAV, ...FOOTER_NAV].map((item) => ({
+          value: item.href,
+          label: item.label,
+          description: item.href,
+        })),
+      },
+      {
+        value: "pools",
+        label: "Pools",
+        icon: <Globe className="size-3.5 text-success" />,
+        search: async (q, signal) => {
+          const res = await fetch(`/api/pools?query=${encodeURIComponent(q)}`, { signal });
+          const json = (await res.json()) as {
+            pools?: Array<{ poolAddress: string; name: string; dexId: string; volume24hUsd: number }>;
+          };
+          return (json.pools ?? []).slice(0, 6).map((pool) => ({
+            value: pool.poolAddress,
+            label: pool.name,
+            description: `${pool.dexId || "solana"} · ${pool.poolAddress.slice(0, 8)}…`,
+            badge: `$${(pool.volume24hUsd / 1000).toFixed(0)}K`,
+          }));
+        },
+      },
+    ],
+    []
+  );
 
   return (
     <div className="flex h-full flex-col gap-4">
@@ -168,40 +196,40 @@ function SidebarBody({
           <Search className="size-[18px]" />
         </button>
       ) : (
-        <form
-          role="search"
-          onSubmit={(e) => {
-            e.preventDefault();
-            submit();
+        <GlassSearch
+          compact
+          layers={sidebarSearchLayers}
+          label="Search pages and Solana pools"
+          placeholder="Search pages or Solana pools…"
+          onQueryChange={setQuery}
+          onAction={(item, layer) => {
+            if (layer.value === "pools") {
+              router.push(`/app?pool=${encodeURIComponent(item.value)}`);
+            } else {
+              router.push(item.value);
+            }
+            setQuery("");
+            onNavigate?.();
           }}
-          className="flex h-10 items-center gap-2 rounded-[12px] bg-surface-2 px-3 text-muted transition-shadow duration-200 focus-within:bg-surface focus-within:ring-2 focus-within:ring-fg/20"
-        >
-          <Search className={cn("size-4 shrink-0", term && "text-fg")} />
-          <input
-            ref={(input) => {
-              if (input && focusSearch.current) {
-                focusSearch.current = false;
-                input.focus();
-              }
-            }}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => e.key === "Escape" && setQuery("")}
-            placeholder="Search pages..."
-            aria-label="Search pages"
-            className="min-w-0 flex-1 bg-transparent text-xs text-fg outline-none placeholder:text-muted"
-          />
-          {query ? (
-            <button
-              type="button"
-              onClick={() => setQuery("")}
-              aria-label="Clear search"
-              className="grid size-5 shrink-0 animate-fade-in place-items-center rounded-full bg-line/70 text-muted hover:text-fg"
-            >
-              <X className="size-3" />
-            </button>
-          ) : null}
-        </form>
+          onSubmitRaw={(q) => {
+            if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(q)) {
+              router.push(`/app?pool=${encodeURIComponent(q)}`);
+              setQuery("");
+              onNavigate?.();
+            } else if (matches[0]) {
+              router.push(matches[0].href);
+              setQuery("");
+              onNavigate?.();
+            }
+          }}
+          inputRef={(input) => {
+            if (input && focusSearch.current) {
+              focusSearch.current = false;
+              input.focus();
+            }
+          }}
+          empty="No matching pages or pools."
+        />
       )}
 
       <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:none]">

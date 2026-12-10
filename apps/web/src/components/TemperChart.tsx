@@ -34,6 +34,21 @@ function toUtcTime(sec: number): UTCTimestamp {
   return sec as UTCTimestamp;
 }
 
+function computePriceFormat(bars: OhlcvBar[]): { type: "price"; precision: number; minMove: number } {
+  const closes = bars
+    .map((b) => b.close)
+    .filter((v) => Number.isFinite(v) && v > 0)
+    .sort((a, b) => a - b);
+  const med = closes[Math.floor(closes.length / 2)] ?? 100;
+  if (med < 0.00001) return { type: "price", precision: 9, minMove: 0.000000001 };
+  if (med < 0.0001) return { type: "price", precision: 8, minMove: 0.00000001 };
+  if (med < 0.001) return { type: "price", precision: 7, minMove: 0.0000001 };
+  if (med < 0.01) return { type: "price", precision: 6, minMove: 0.000001 };
+  if (med < 0.1) return { type: "price", precision: 5, minMove: 0.00001 };
+  if (med < 1) return { type: "price", precision: 4, minMove: 0.0001 };
+  return { type: "price", precision: 2, minMove: 0.01 };
+}
+
 function IndicatorSwitch({
   label,
   checked,
@@ -108,7 +123,7 @@ export function TemperChart({
   const basisSeriesData = useMemo(() => {
     if (bars.length === 0) return [];
     return bars.map((bar) => {
-      const safeClose = Math.max(bar.close, 0.0001);
+      const safeClose = bar.close > 0 ? bar.close : 1e-12;
       const intrabarRangeBps = Number((((bar.high - bar.low) / safeClose) * 10_000).toFixed(2));
       return {
         time: toUtcTime(bar.timestampSec),
@@ -182,6 +197,8 @@ export function TemperChart({
       );
     }
 
+    const priceFormat = computePriceFormat(bars);
+
     // TradingView official Bull (#089981) & Bear (#F23645) candlesticks
     const candles = mainChart.addSeries(CandlestickSeries, {
       upColor: "#089981",
@@ -190,6 +207,7 @@ export function TemperChart({
       borderDownColor: "#f23645",
       wickUpColor: "#089981",
       wickDownColor: "#f23645",
+      priceFormat,
     });
     candles.setData(
       bars.map((b) => ({
@@ -209,6 +227,7 @@ export function TemperChart({
         lineWidth: 2,
         title: s.title,
         priceLineVisible: false,
+        priceFormat,
       });
       const validPoints = s.points
         .filter((pt) => Number.isFinite(pt.value))
