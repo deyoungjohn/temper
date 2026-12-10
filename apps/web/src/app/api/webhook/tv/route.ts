@@ -16,6 +16,41 @@ import {
   type WebhookEvaluationResult,
 } from "@temper/core";
 
+const MAX_WEBHOOK_LOG_EVENTS = 50;
+
+const globalStore = globalThis as typeof globalThis & {
+  __temperWebhookLog?: WebhookEvaluationResult[];
+};
+
+function getWebhookLog(): WebhookEvaluationResult[] {
+  if (!globalStore.__temperWebhookLog) {
+    globalStore.__temperWebhookLog = [];
+  }
+  return globalStore.__temperWebhookLog;
+}
+
+function recordWebhookEvent(entry: WebhookEvaluationResult): void {
+  const log = getWebhookLog();
+  log.unshift(entry);
+  if (log.length > MAX_WEBHOOK_LOG_EVENTS) {
+    log.length = MAX_WEBHOOK_LOG_EVENTS;
+  }
+}
+
+export async function GET() {
+  const secretConfigured = Boolean(process.env.TEMPER_WEBHOOK_SECRET?.trim());
+  const events = getWebhookLog();
+  const liveEventCount = events.filter((e) => !e.simulated).length;
+
+  return NextResponse.json({
+    mode: secretConfigured ? "LIVE_TRADINGVIEW" : "LOCAL_NO_SUB",
+    secretConfigured,
+    liveEventCount,
+    totalEventCount: events.length,
+    events,
+  });
+}
+
 export async function POST(request: Request) {
   let raw: unknown;
   try {
@@ -142,6 +177,8 @@ export async function POST(request: Request) {
     memoBytes,
     receivedAtIso: new Date().toISOString(),
   };
+
+  recordWebhookEvent(result);
 
   return NextResponse.json(result);
 }

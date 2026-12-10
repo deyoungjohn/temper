@@ -1,0 +1,18 @@
+# Caddyfile for AWS Lightsail (automatic Let's Encrypt HTTPS)
+# Install at /etc/caddy/Caddyfile and run: sudo systemctl reload caddy
+
+temper.incepture.dev {
+  encode zstd gzip
+
+  reverse_proxy 127.0.0.1:3000 {
+    health_uri /api/health
+    health_interval 30s
+    health_timeout 5s
+  }
+
+  header {
+    Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+    X-Content-Type-Options "nosniff"
+    Referrer-Policy "strict-origin-when-cross-origin"
+  }
+}
