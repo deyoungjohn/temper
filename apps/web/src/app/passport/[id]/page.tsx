@@ -1,0 +1,288 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import {
+  Activity,
+  ArrowLeft,
+  ArrowUpRight,
+  BadgeCheck,
+  CheckCircle2,
+  ExternalLink,
+  ShieldCheck,
+  XCircle,
+} from "lucide-react";
+import { getPassportById } from "@temper/core";
+import { MarketingNavbar } from "@/components/marketing/navbar";
+import { MarketingFooter } from "@/components/marketing/footer";
+
+export const dynamic = "force-dynamic";
+
+const HONESTY_ROWS = [
+  {
+    property: "Zero Lookahead / Repainting Static Check",
+    type: "Enforced by Code",
+    detail: "Static AST linter blocks GATE_PASS on any ERROR diagnostic.",
+  },
+  {
+    property: "70% Dev / 30% Unseen Holdout Partition",
+    type: "Enforced by Code",
+    detail: "Deterministic slice with immutable thresholdsFingerprint SHA-256.",
+  },
+  {
+    property: "±75 bps Basis Cap & $250K Liquidity Floor",
+    type: "Enforced by Code",
+    detail: "Stateless Risk Firewall rejects orders & Blinks violating bounds.",
+  },
+  {
+    property: "Non-Custodial Execution (Zero Custom Anchor)",
+    type: "Enforced by Code",
+    detail: "Routes through Jupiter v6 + standard SPL Memo v2 program.",
+  },
+  {
+    property: "Historical Holdout Return & Drawdown",
+    type: "Measured (Historical)",
+    detail: "Observed on past Raydium OHLCV; future regimes may diverge.",
+  },
+  {
+    property: "3-Way Shadow Reality Check (bps Diff)",
+    type: "Measured (Point-in-Time)",
+    detail: "Tracks Pine Bar-Close vs. Simulated CLMM vs. Jupiter Quote.",
+  },
+];
+
+export default async function PublicPassportPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const passport = getPassportById(id);
+  if (!passport) {
+    notFound();
+  }
+
+  return (
+    <div className="flex min-h-dvh flex-col bg-bg text-fg">
+      <MarketingNavbar />
+
+      <main className="mx-auto w-full max-w-5xl flex-1 space-y-6 px-4 py-10 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Link
+            href="/app/passports"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-muted hover:text-fg"
+          >
+            <ArrowLeft className="size-3.5" />
+            Back to Strategy Passports
+          </Link>
+          <span className="rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-medium text-muted">
+            Solana Onchain Telemetry
+          </span>
+        </div>
+
+        {/* Header Banner */}
+        <section className="rounded-card border border-line bg-surface p-6 shadow-card">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-preview-bg px-2.5 py-0.5 font-mono text-[11px] font-semibold text-preview">
+                  <BadgeCheck className="size-3.5" />
+                  STRATEGY PASSPORT
+                </span>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
+                    passport.gateStatus === "PASS"
+                      ? "bg-success-bg text-success"
+                      : "bg-danger-bg text-danger"
+                  }`}
+                >
+                  GATE_{passport.gateStatus}
+                </span>
+                <span className="font-mono text-xs text-muted">
+                  {passport.ticker} · {passport.timeframe}
+                </span>
+              </div>
+              <h1 className="mt-3 text-2xl font-semibold tracking-tight text-fg sm:text-3xl">
+                {passport.name}
+              </h1>
+              <p className="mt-1 font-mono text-xs text-muted">
+                Pool: {passport.poolAddress}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href={`/api/actions/mirror/${passport.id}`}
+                target="_blank"
+                className="inline-flex h-9 items-center gap-1.5 rounded-control bg-accent px-4 text-xs font-medium text-accent-ink hover:bg-accent-hover"
+              >
+                Solana Blink Action JSON
+                <ExternalLink className="size-3.5" />
+              </Link>
+              <Link
+                href="/app"
+                className="inline-flex h-9 items-center gap-1.5 rounded-control border border-line bg-surface-2 px-4 text-xs font-medium text-fg hover:bg-bg-soft"
+              >
+                Open in Terminal
+                <ArrowUpRight className="size-3.5" />
+              </Link>
+            </div>
+          </div>
+
+          {/* Cryptographic Hashes */}
+          <div className="mt-5 grid gap-3 sm:grid-cols-3">
+            <div className="rounded-control border border-line bg-bg-soft p-3">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
+                .pine Source SHA-256
+              </div>
+              <div className="mt-1 truncate font-mono text-xs text-fg">
+                {passport.scriptSha256}
+              </div>
+            </div>
+            <div className="rounded-control border border-line bg-bg-soft p-3">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
+                Candle Window Hash
+              </div>
+              <div className="mt-1 truncate font-mono text-xs text-fg">
+                {passport.candleWindowHash}
+              </div>
+            </div>
+            <div className="rounded-control border border-line bg-bg-soft p-3">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
+                Thresholds Fingerprint
+              </div>
+              <div className="mt-1 truncate font-mono text-xs text-fg">
+                {passport.thresholdsFingerprint}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 7-Point Holdout Gate Scorecard + 3-Way Shadow Reality Check */}
+        <div className="grid gap-5 lg:grid-cols-12">
+          <section className="rounded-card border border-line bg-surface p-5 shadow-card lg:col-span-7">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="inline-flex items-center gap-2 text-sm font-semibold text-fg">
+                <ShieldCheck className="size-4 text-success" />
+                7-Point Unseen Holdout Scorecard
+              </h2>
+              <span className="font-mono text-[11px] text-muted">
+                {passport.holdoutSummary.barCount} unseen bars
+              </span>
+            </div>
+            <div className="divide-y divide-line">
+              {passport.criteria.map((c) => (
+                <div
+                  key={c.id}
+                  className="flex items-center justify-between gap-3 py-2.5 text-xs"
+                >
+                  <div className="flex items-center gap-2">
+                    {c.passed ? (
+                      <CheckCircle2 className="size-3.5 shrink-0 text-success" />
+                    ) : (
+                      <XCircle className="size-3.5 shrink-0 text-danger" />
+                    )}
+                    <span className="text-fg">{c.label}</span>
+                  </div>
+                  <div className="font-mono tabular-nums">
+                    <span className={c.passed ? "text-success" : "text-danger"}>
+                      {c.actual} {c.unit}
+                    </span>
+                    <span className="ml-2 text-[11px] text-muted">
+                      ({c.operator} {c.threshold})
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="flex flex-col justify-between gap-4 rounded-card border border-line bg-surface p-5 shadow-card lg:col-span-5">
+            <div>
+              <h2 className="inline-flex items-center gap-2 text-sm font-semibold text-fg">
+                <Activity className="size-4 text-info" />
+                3-Way Shadow Reality Check
+              </h2>
+              <p className="mt-1 text-xs text-muted">
+                Latest calibration snapshot comparing Pine bar-close, simulated CLMM fill,
+                and Jupiter quote.
+              </p>
+
+              <div className="mt-4 space-y-2.5 text-xs">
+                <div className="flex justify-between rounded-control border border-line bg-bg-soft px-3 py-2">
+                  <span className="text-muted">Pine Bar-Close</span>
+                  <span className="font-mono font-semibold text-fg">
+                    ${passport.latestShadow.pineBarClosePx.toFixed(2)}
+                  </span>
+                </div>
+                <div className="flex justify-between rounded-control border border-line bg-bg-soft px-3 py-2">
+                  <span className="text-muted">Simulated CLMM Fill</span>
+                  <span className="font-mono font-semibold text-info">
+                    ${passport.latestShadow.simulatedClmmFillPx.toFixed(2)} (
+                    {passport.latestShadow.simVsSignalBps} bps)
+                  </span>
+                </div>
+                <div className="flex justify-between rounded-control border border-line bg-bg-soft px-3 py-2">
+                  <span className="text-muted">Actual Jupiter Fill</span>
+                  <span className="font-mono font-semibold text-success">
+                    ${passport.latestShadow.actualJupiterFillPx.toFixed(2)} (
+                    {passport.latestShadow.jupVsSignalBps} bps)
+                  </span>
+                </div>
+                <div className="flex justify-between rounded-control border border-line bg-bg-soft px-3 py-2">
+                  <span className="text-muted">Avg Price Diff (Live − Sim)</span>
+                  <span className="font-mono font-semibold text-fg">
+                    {passport.latestShadow.avgPriceDiffBps >= 0 ? "+" : ""}
+                    {passport.latestShadow.avgPriceDiffBps} bps
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {passport.latestShadow.hints[0] && (
+              <div className="rounded-control border border-success/30 bg-success-bg/50 p-3 text-xs">
+                <div className="font-mono text-[11px] font-semibold text-success">
+                  {passport.latestShadow.hints[0].code}
+                </div>
+                <p className="mt-0.5 text-fg">
+                  {passport.latestShadow.hints[0].message}
+                </p>
+              </div>
+            )}
+          </section>
+        </div>
+
+        {/* Enforced-by-Code vs. Measured Honesty Table */}
+        <section className="rounded-card border border-line bg-surface p-5 shadow-card">
+          <h2 className="text-sm font-semibold text-fg">
+            Enforced-by-Code vs. Measured Honesty Table
+          </h2>
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-line text-[11px] uppercase text-muted">
+                <tr>
+                  <th className="py-2.5 pr-4">Property</th>
+                  <th className="px-4 py-2.5">Classification</th>
+                  <th className="py-2.5 pl-4">Verification Mechanism</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {HONESTY_ROWS.map((row) => (
+                  <tr key={row.property}>
+                    <td className="py-2.5 pr-4 font-medium text-fg">{row.property}</td>
+                    <td className="px-4 py-2.5">
+                      <span className="rounded-full border border-line bg-surface-2 px-2 py-0.5 font-mono text-[10px] font-medium text-fg">
+                        {row.type}
+                      </span>
+                    </td>
+                    <td className="py-2.5 pl-4 text-muted">{row.detail}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <MarketingFooter />
+    </div>
+  );
+}

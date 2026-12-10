@@ -1,8 +1,12 @@
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, FileCheck2, ShieldCheck } from "lucide-react";
+import { listPassports } from "@temper/core";
 import { PageHeader } from "@/components/shell/page-header";
 import { KpiCard } from "@/components/shell/kpi-card";
 import { SectionCard } from "@/components/shell/section-card";
+import { PassportsTable } from "@/components/shell/passports-table";
+
+export const dynamic = "force-dynamic";
 
 const HONESTY_ROWS = [
   {
@@ -31,24 +35,26 @@ const HONESTY_ROWS = [
     mechanism: "Computed on past Raydium OHLCV; future market regimes can diverge.",
   },
   {
-    claim: "CLMM Slippage & Basis Estimate",
+    claim: "3-Way Shadow Reality Check & CLMM Slippage",
     category: "Measured (Point-in-Time)",
-    mechanism: "Derived from live pool telemetry at quote time; subject to block latency.",
+    mechanism: "Derived from live pool telemetry & Jupiter quotes at execution time.",
   },
 ];
 
 export default function PassportsPage() {
+  const passports = listPassports();
+
   return (
     <div className="space-y-5">
       <PageHeader
         title="Strategy Passports"
-        description="Cryptographic verification records binding a Pine Script SHA-256 digest to its 7-Point Pre-Flight Gate verdict."
+        description="Public shareable verification records binding a Pine Script SHA-256 digest to its 7-Point Pre-Flight Gate verdict and Solana Blink mirror endpoint."
         action={
           <Link
             href="/app"
             className="inline-flex items-center gap-1.5 rounded-control bg-accent px-3.5 py-2 text-xs font-medium text-accent-ink transition-colors hover:bg-accent-hover"
           >
-            Generate Passport in Terminal
+            Mint Passport in Terminal
             <ArrowRight className="size-3.5" />
           </Link>
         }
@@ -57,9 +63,9 @@ export default function PassportsPage() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <KpiCard
           icon={FileCheck2}
-          label="Hash Algorithm"
-          value="SHA-256"
-          sublabel="WebCrypto deterministic digest"
+          label="Active Passports"
+          value={passports.length}
+          sublabel="Public /passport/[id] + Blink"
         />
         <KpiCard
           icon={ShieldCheck}
@@ -71,9 +77,17 @@ export default function PassportsPage() {
           icon={CheckCircle2}
           label="Custody Model"
           value="Zero"
-          sublabel="User-signed Jupiter v6 only"
+          sublabel="User-signed Jupiter v6 + Memo v2"
         />
       </div>
+
+      <SectionCard
+        icon={FileCheck2}
+        title="Verified Strategy Passports & Solana Blinks"
+        description="Click any passport to open its public shareable verification page or inspect its Solana Actions JSON."
+      >
+        <PassportsTable passports={passports} />
+      </SectionCard>
 
       <SectionCard
         icon={ShieldCheck}

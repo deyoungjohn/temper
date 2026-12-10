@@ -14,6 +14,7 @@ import { PineCodeEditor } from "./PineCodeEditor";
 import { ClmmDepthPanel } from "./ClmmDepthPanel";
 import { PreFlightGatePanel } from "./PreFlightGatePanel";
 import { RiskFirewallPanel } from "./RiskFirewallPanel";
+import { ShadowWebhookPanel } from "./ShadowWebhookPanel";
 import { MorphSelect } from "./motion/morph-select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./motion/tabs";
 import { MotionPagination } from "./motion/pagination";
@@ -354,6 +355,10 @@ export function PineTerminal({
               />
               Risk Firewall &amp; Memo v2
             </TabsTrigger>
+            <TabsTrigger value="shadow" className="gap-2">
+              <span className="h-2 w-2 rounded-full bg-preview" />
+              Shadow &amp; Webhook
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="gate">
@@ -449,6 +454,19 @@ export function PineTerminal({
             <RiskFirewallPanel
               source={source}
               poolAddress={selectedPoolAddress}
+              gateEval={gateEval}
+              scriptEditedSincePass={scriptEditedSincePass}
+            />
+          </TabsContent>
+
+          <TabsContent value="shadow">
+            <ShadowWebhookPanel
+              ticker={selectedPool.ticker}
+              poolAddress={selectedPoolAddress}
+              timeframe={timeframe}
+              strategyName={PINE_PRESETS.find((p) => p.id === selectedPresetId)?.name ?? "Custom Pine Strategy"}
+              latestPriceUsd={bars[bars.length - 1]?.close ?? basis?.solanaPoolPriceUsd ?? 133.5}
+              basisBps={basis?.basisBps ?? 0}
               gateEval={gateEval}
               scriptEditedSincePass={scriptEditedSincePass}
             />
