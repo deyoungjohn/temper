@@ -1,0 +1,90 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { ArrowUpRight, ExternalLink } from "lucide-react";
+import type { StrategyPassportRecord } from "@temper/core";
+import { MotionPagination } from "@/components/motion/pagination";
+
+export function PassportsTable({
+  passports,
+}: {
+  passports: StrategyPassportRecord[];
+}) {
+  const [page, setPage] = useState(1);
+  const pageSize = 5;
+  const visible = passports.slice((page - 1) * pageSize, page * pageSize);
+
+  return (
+    <div className="space-y-3">
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-line text-xs uppercase text-muted">
+            <tr>
+              <th className="py-3 pr-4 font-medium">Passport</th>
+              <th className="px-4 py-3 font-medium">Pool / TF</th>
+              <th className="px-4 py-3 font-medium">SHA-256</th>
+              <th className="px-4 py-3 font-medium">Gate</th>
+              <th className="py-3 pl-4 text-right font-medium">Links</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {visible.map((p) => (
+              <tr key={p.id} className="hover:bg-surface-2/60">
+                <td className="py-3.5 pr-4">
+                  <div className="font-medium text-fg">{p.name}</div>
+                  <div className="font-mono text-[11px] text-muted">{p.id}</div>
+                </td>
+                <td className="px-4 py-3.5 font-mono text-xs text-fg">
+                  {p.ticker} · {p.timeframe}
+                </td>
+                <td className="px-4 py-3.5 font-mono text-xs text-muted">
+                  {p.scriptSha256.slice(0, 12)}…
+                </td>
+                <td className="px-4 py-3.5">
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
+                      p.gateStatus === "PASS"
+                        ? "bg-success-bg text-success"
+                        : "bg-danger-bg text-danger"
+                    }`}
+                  >
+                    GATE_{p.gateStatus}
+                  </span>
+                </td>
+                <td className="py-3.5 pl-4 text-right">
+                  <div className="inline-flex items-center gap-3 text-xs">
+                    <Link
+                      href={`/passport/${p.id}`}
+                      className="inline-flex items-center gap-1 font-medium text-link hover:underline"
+                    >
+                      Public Page
+                      <ArrowUpRight className="size-3.5" />
+                    </Link>
+                    <Link
+                      href={`/api/actions/mirror/${p.id}`}
+                      target="_blank"
+                      className="inline-flex items-center gap-1 font-mono text-[11px] text-muted hover:text-fg"
+                    >
+                      Blink
+                      <ExternalLink className="size-3" />
+                    </Link>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {passports.length > pageSize && (
+        <MotionPagination
+          page={page}
+          totalItems={passports.length}
+          pageSize={pageSize}
+          onPageChange={setPage}
+        />
+      )}
+    </div>
+  );
+}

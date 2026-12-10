@@ -12,3 +12,4 @@ export * from "./clmm/index.js";
 export * from "./gate/index.js";
 export * from "./firewall/index.js";
 export * from "./solana/index.js";
+export * from "./shadow/index.js";
