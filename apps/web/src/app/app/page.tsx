@@ -14,7 +14,7 @@ export default async function AppTerminalPage() {
   const [budget, basis, bars] = await Promise.all([
     md.getCreditBudget(),
     md.getBasisSnapshot(defaultPool.poolAddress),
-    md.getPoolOhlcv(defaultPool.poolAddress, "15m"),
+    md.getPoolOhlcv(defaultPool.poolAddress, "1h"),
   ]);
 
   return (

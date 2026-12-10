@@ -65,12 +65,13 @@ function evaluateWindow(
   medianWeekdayVol: number,
   anchorBasisBps: number,
   maxBasisBps: number,
-  symbol: string
+  symbol: string,
+  timeframe: import("../market-data/types.js").OhlcvTimeframe = "1h"
 ): GateWindowMetrics {
   const candles = toPineCandles(bars);
   const sim = runPineBacktest(source, candles, {
     symbol,
-    timeframe: "1h",
+    timeframe,
     timezone: "UTC",
     currency: "USDC",
   });
@@ -130,8 +131,18 @@ function evaluateWindow(
   };
 }
 
+export function hasSessionVolumeFilter(source: string): boolean {
+  const hasSessionGuard =
+    /\b(in_us_session|inUsSession)\b/i.test(source) ||
+    (/\bhour\s*\(/.test(source) && /\bdayofweek\b/.test(source));
+  const hasVolumeFloor =
+    /\b(vol_floor|volFloor)\b/i.test(source) ||
+    /ta\.sma\s*\(\s*volume\b/.test(source);
+  return hasSessionGuard && hasVolumeFloor;
+}
+
 export function applySessionVolumeFilterDiff(source: string): PinePatchDiff | null {
-  if (/\bin_us_session\b/.test(source) && /\bvol_floor\b/.test(source)) {
+  if (hasSessionVolumeFilter(source)) {
     return null;
   }
 
@@ -197,13 +208,15 @@ export function evaluatePreFlightGate(input: EvaluateGateInput): GateEvaluationR
   const { devBars, holdoutBars } = splitDevHoldout(input.bars, thresholds.devSplitRatio);
   const medianWeekdayVol = computeMedianWeekdayVolume(input.bars);
 
+  const timeframe = input.timeframe ?? "1h";
   const devMetrics = evaluateWindow(
     input.source,
     devBars,
     medianWeekdayVol,
     anchorBasisBps,
     thresholds.maxBasisBps,
-    symbol
+    symbol,
+    timeframe
   );
   const holdoutMetrics = evaluateWindow(
     input.source,
@@ -211,7 +224,8 @@ export function evaluatePreFlightGate(input: EvaluateGateInput): GateEvaluationR
     medianWeekdayVol,
     anchorBasisBps,
     thresholds.maxBasisBps,
-    symbol
+    symbol,
+    timeframe
   );
 
   const criteria: GateCriterionResult[] = [
@@ -314,8 +328,16 @@ export function evaluatePreFlightGate(input: EvaluateGateInput): GateEvaluationR
     }
   }
 
+  const needsSessionVolumeFix =
+    holdoutMetrics.weekendLossSharePct > thresholds.maxWeekendLossSharePct ||
+    holdoutMetrics.avgSlippageDragBps > thresholds.maxAvgSlippageDragBps ||
+    holdoutMetrics.basisBreachRatePct > thresholds.maxBasisBreachRatePct ||
+    holdoutMetrics.maxDrawdownPercent > thresholds.maxDrawdownPct;
+
   const suggestedPatch =
-    !passed && lint.errorCount === 0 ? applySessionVolumeFilterDiff(input.source) : null;
+    !passed && lint.errorCount === 0 && needsSessionVolumeFix
+      ? applySessionVolumeFilterDiff(input.source)
+      : null;
 
   const gatePass: GatePass | null = passed
     ? {

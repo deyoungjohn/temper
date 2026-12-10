@@ -8,7 +8,9 @@ import {
   planAutoTwap,
 } from "../clmm/index.js";
 import {
+  applySessionVolumeFilterDiff,
   evaluatePreFlightGate,
+  hasSessionVolumeFilter,
   verifyGatePass,
 } from "../gate/index.js";
 import { loadFixtureOhlcv } from "../market-data/fixtures.js";
@@ -126,4 +128,40 @@ test("Pre-Flight Gate: naive EMA FAILS unseen holdout, 3-line diff flips to PASS
   );
   assert.equal(expiredCheck.valid, false);
   assert.match(expiredCheck.reason ?? "", /expired/i);
+});
+
+test("US Session Guarded preset PASSES 1h holdout and never receives a redundant session-filter patch", () => {
+  const pool = findVerifiedPool("NVDAx");
+  assert.ok(pool);
+  const bars = loadFixtureOhlcv(pool.poolAddress);
+  const guarded = getPinePresetById("us-session-guarded");
+  assert.ok(guarded);
+
+  assert.equal(hasSessionVolumeFilter(guarded.source), true);
+  assert.equal(applySessionVolumeFilterDiff(guarded.source), null);
+
+  const evalFull = evaluatePreFlightGate({
+    source: guarded.source,
+    bars,
+    poolAddress: pool.poolAddress,
+    timeframe: "1h",
+    poolLiquidityUsd: pool.snapshotLiquidityUsd,
+    basisBps: 18,
+  });
+  assert.equal(evalFull.passed, true);
+  assert.ok(evalFull.holdoutMetrics.closedTrades >= 1);
+  assert.equal(evalFull.holdoutMetrics.weekendLossSharePct, 0);
+  assert.equal(evalFull.suggestedPatch, null);
+
+  // Even on a tiny window with 0 closed trades, an already-guarded preset must never get a duplicate filter suggestion
+  const evalShort = evaluatePreFlightGate({
+    source: guarded.source,
+    bars: bars.slice(0, 20),
+    poolAddress: pool.poolAddress,
+    timeframe: "1h",
+    poolLiquidityUsd: pool.snapshotLiquidityUsd,
+    basisBps: 18,
+  });
+  assert.equal(evalShort.passed, false);
+  assert.equal(evalShort.suggestedPatch, null);
 });

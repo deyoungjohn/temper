@@ -28,16 +28,23 @@ export async function POST(request: Request) {
 
   const md = new MarketDataClient();
   const pool = findVerifiedPool(poolAddress);
-  const [bars, basis] = await Promise.all([
+  const [bars, basis, meta] = await Promise.all([
     md.getPoolOhlcv(poolAddress, timeframe),
     md.getBasisSnapshot(poolAddress),
+    md.getPoolMetadata(poolAddress).catch(() => null),
   ]);
+
+  const poolLiquidityUsd =
+    meta?.reserveInUsd && meta.reserveInUsd > 0
+      ? meta.reserveInUsd
+      : (pool?.snapshotLiquidityUsd ?? 0);
 
   const evaluation = evaluatePreFlightGate({
     source,
     bars,
     poolAddress,
-    poolLiquidityUsd: pool?.snapshotLiquidityUsd ?? 0,
+    timeframe,
+    poolLiquidityUsd,
     basisBps: basis.basisBps,
   });
 

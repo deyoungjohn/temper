@@ -35,7 +35,7 @@ export async function POST(request: Request) {
 
   const passport = await mintPassportFromGate({
     name: body.name?.trim() || "Custom Temper Strategy",
-    timeframe: body.timeframe ?? "15m",
+    timeframe: body.timeframe ?? "1h",
     evaluation: body.evaluation,
     signalPriceUsd: Number(body.signalPriceUsd ?? 133.5) || 133.5,
     basisBps: Number(body.basisBps ?? 0) || 0,
