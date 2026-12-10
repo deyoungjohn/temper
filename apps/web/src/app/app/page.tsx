@@ -6,10 +6,38 @@ import { KpiCard } from "@/components/shell/kpi-card";
 
 export const dynamic = "force-dynamic";
 
-export default async function AppTerminalPage() {
+export default async function AppTerminalPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ pool?: string }>;
+}) {
   const md = new MarketDataClient();
+  const resolvedParams = await searchParams;
+  const requestedPool = resolvedParams.pool?.trim();
   const primaryPools = VERIFIED_XSTOCKS_POOLS.filter((p) => p.tier === "primary");
-  const defaultPool = primaryPools[0]!;
+  const matchedPool = requestedPool
+    ? VERIFIED_XSTOCKS_POOLS.find((p) => p.poolAddress === requestedPool)
+    : undefined;
+  let initialPools = [...primaryPools];
+  let defaultPool = matchedPool ?? primaryPools[0]!;
+  if (requestedPool && !matchedPool && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(requestedPool)) {
+    const meta = await md.getPoolMetadata(requestedPool).catch(() => null);
+    const ticker = meta?.baseSymbol || requestedPool.slice(0, 6);
+    defaultPool = {
+      ticker,
+      pairLabel: meta?.name || `${ticker} / USDC`,
+      dex: "Raydium CLMM",
+      poolAddress: requestedPool,
+      tier: "secondary",
+      quoteSymbol: meta?.quoteSymbol?.toUpperCase() === "SOL" ? "SOL" : "USDC",
+      snapshotLiquidityUsd: meta?.reserveInUsd ?? 0,
+      snapshotVolume24hUsd: meta?.volume24hUsd ?? 0,
+      globalRefSymbol: ticker,
+    };
+    initialPools = [defaultPool, ...primaryPools];
+  } else if (matchedPool && !primaryPools.some((p) => p.poolAddress === matchedPool.poolAddress)) {
+    initialPools = [matchedPool, ...primaryPools];
+  }
 
   const [budget, basis, bars] = await Promise.all([
     md.getCreditBudget(),
@@ -62,7 +90,7 @@ export default async function AppTerminalPage() {
       </div>
 
       <PineTerminal
-        pools={primaryPools}
+        pools={initialPools}
         initialPoolAddress={defaultPool.poolAddress}
         initialBars={bars}
         initialBasis={basis}

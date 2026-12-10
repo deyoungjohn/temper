@@ -142,7 +142,25 @@ export function runPineBacktest(
     };
   }
 
-  const msCandles = candles.map((c) => ({ ...c, time: c.time < 1e12 ? c.time * 1000 : c.time }));
+  // OpenPineScript quantizes order fills to 0.01 mintick; scale sub-dollar assets (e.g. BONK) up cleanly
+  const positiveCloses = candles
+    .map((c) => c.close)
+    .filter((v) => Number.isFinite(v) && v > 0)
+    .sort((a, b) => a - b);
+  const medianClose = positiveCloses[Math.floor(positiveCloses.length / 2)] ?? 100;
+  const priceScale =
+    medianClose > 0 && medianClose < 1
+      ? Math.pow(10, Math.min(10, Math.max(0, Math.ceil(2 - Math.log10(medianClose)))))
+      : 1;
+
+  const msCandles = candles.map((c) => ({
+    ...c,
+    time: c.time < 1e12 ? c.time * 1000 : c.time,
+    open: c.open * priceScale,
+    high: c.high * priceScale,
+    low: c.low * priceScale,
+    close: c.close * priceScale,
+  }));
   const sim = session.runHistory(msCandles);
   const runtimeErrors = sim.errors.map(mapEngineError);
 
@@ -177,9 +195,30 @@ export function runPineBacktest(
     ok: runtimeErrors.every((e) => e.severity !== "error"),
     meta: sim.meta ? { title: sim.meta.title, type: sim.meta.kind } : null,
     barsProcessed: sim.barsProcessed,
-    series: mapSeries(sim.series, candles),
-    trades: mapTrades(sim.trades as Trade[]),
-    openPosition: mapOpenPosition((sim as { position?: unknown }).position),
+    series: mapSeries(sim.series, candles).map((s) =>
+      priceScale === 1
+        ? s
+        : { ...s, points: s.points.map((pt) => ({ ...pt, value: pt.value / priceScale })) }
+    ),
+    trades: mapTrades(sim.trades as Trade[]).map((tr) =>
+      priceScale === 1
+        ? tr
+        : {
+            ...tr,
+            entryPrice: tr.entryPrice / priceScale,
+            exitPrice: tr.exitPrice / priceScale,
+            qty: tr.qty * priceScale,
+          }
+    ),
+    openPosition: (() => {
+      const pos = mapOpenPosition((sim as { position?: unknown }).position);
+      if (!pos || priceScale === 1) return pos;
+      return {
+        ...pos,
+        avgPrice: pos.avgPrice / priceScale,
+        size: pos.size * priceScale,
+      };
+    })(),
     performance,
     equity: sim.equity.map((pt) => ({
       time: pt.time >= 1e12 ? Math.floor(pt.time / 1000) : pt.time,

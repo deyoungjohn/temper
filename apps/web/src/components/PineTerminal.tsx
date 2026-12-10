@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BasisSnapshot, GateEvaluationResult, OhlcvBar, OhlcvTimeframe, PoolSearchResult, XStockPoolConfig } from "@temper/core";
-import { Search, Loader2 } from "lucide-react";
+import { Globe, Layers } from "lucide-react";
+import { GlassSearch, type GlassSearchLayer } from "./ui/glass-search";
 import { lintPineScript, type LintReport } from "@temper/core/linter";
 import {
   PINE_PRESETS,
@@ -35,10 +36,7 @@ export function PineTerminal({
 }: PineTerminalProps) {
   const [availablePools, setAvailablePools] = useState<XStockPoolConfig[]>(pools);
   const [selectedPoolAddress, setSelectedPoolAddress] = useState(initialPoolAddress);
-  const [poolSearchQuery, setPoolSearchQuery] = useState("");
-  const [poolSearchResults, setPoolSearchResults] = useState<PoolSearchResult[]>([]);
-  const [searchingPools, setSearchingPools] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
+  const searchCacheRef = useRef<Map<string, PoolSearchResult>>(new Map());
   const [timeframe, setTimeframe] = useState<OhlcvTimeframe>("1h");
   const [fillsPage, setFillsPage] = useState(1);
   const [selectedPresetId, setSelectedPresetId] = useState(PINE_PRESETS[0]!.id);
@@ -151,47 +149,25 @@ export function PineTerminal({
     }
   };
 
-  const handlePoolSearch = async (query: string) => {
-    const q = query.trim();
-    if (!q) {
-      setPoolSearchResults([]);
-      setSearchOpen(false);
-      return;
+  const handleLoadRawPoolAddress = async (addr: string) => {
+    const q = addr.trim();
+    if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(q)) return;
+    const existing = availablePools.find((p) => p.poolAddress === q);
+    if (!existing) {
+      const customPool: XStockPoolConfig = {
+        ticker: q.slice(0, 6),
+        pairLabel: `${q.slice(0, 6)}…/Solana`,
+        dex: "Raydium CLMM",
+        poolAddress: q,
+        quoteSymbol: "USDC",
+        globalRefSymbol: q.slice(0, 6),
+        tier: "secondary",
+        snapshotLiquidityUsd: 0,
+        snapshotVolume24hUsd: 0,
+      };
+      setAvailablePools((prev) => [customPool, ...prev]);
     }
-    // Direct paste of a 32-44 char Solana base58 pool address
-    if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(q)) {
-      const existing = availablePools.find((p) => p.poolAddress === q);
-      if (!existing) {
-        const customPool: XStockPoolConfig = {
-          ticker: q.slice(0, 6),
-          pairLabel: `${q.slice(0, 6)}…/Solana`,
-          dex: "Raydium CLMM",
-          poolAddress: q,
-          quoteSymbol: "USDC",
-          globalRefSymbol: q.slice(0, 6),
-          tier: "secondary",
-          snapshotLiquidityUsd: 0,
-          snapshotVolume24hUsd: 0,
-        };
-        setAvailablePools((prev) => [customPool, ...prev]);
-      }
-      setSearchOpen(false);
-      setPoolSearchQuery("");
-      await handleMarketChange(q, timeframe);
-      return;
-    }
-
-    setSearchingPools(true);
-    setSearchOpen(true);
-    try {
-      const res = await fetch(`/api/pools?query=${encodeURIComponent(q)}`);
-      const json = (await res.json()) as { pools?: PoolSearchResult[] };
-      setPoolSearchResults((json.pools ?? []).slice(0, 8));
-    } catch {
-      setPoolSearchResults([]);
-    } finally {
-      setSearchingPools(false);
-    }
+    await handleMarketChange(q, timeframe);
   };
 
   const handleSelectSearchedPool = async (result: PoolSearchResult) => {
@@ -211,10 +187,45 @@ export function PineTerminal({
       };
       setAvailablePools((prev) => [customPool, ...prev]);
     }
-    setSearchOpen(false);
-    setPoolSearchQuery("");
     await handleMarketChange(result.poolAddress, timeframe);
   };
+
+  const terminalSearchLayers: GlassSearchLayer[] = useMemo(
+    () => [
+      {
+        value: "xstocks",
+        label: "xStocks",
+        icon: <Layers className="size-3.5 text-accent" />,
+        items: availablePools.map((pool) => ({
+          value: pool.poolAddress,
+          label: `${pool.ticker} · ${pool.pairLabel}`,
+          description: `${pool.dex} · ${pool.poolAddress.slice(0, 8)}…`,
+          badge: pool.tier === "primary" ? "xStock" : "Onchain",
+          keywords: [pool.ticker, pool.globalRefSymbol, pool.poolAddress],
+        })),
+      },
+      {
+        value: "solana",
+        label: "Solana",
+        icon: <Globe className="size-3.5 text-success" />,
+        search: async (q, signal) => {
+          const res = await fetch(`/api/pools?query=${encodeURIComponent(q)}`, { signal });
+          const json = (await res.json()) as { pools?: PoolSearchResult[] };
+          const list = (json.pools ?? []).slice(0, 8);
+          for (const item of list) {
+            searchCacheRef.current.set(item.poolAddress, item);
+          }
+          return list.map((item) => ({
+            value: item.poolAddress,
+            label: item.name,
+            description: `${item.dexId || "solana"} · TVL $${(item.reserveInUsd / 1000).toFixed(0)}K`,
+            badge: `24h $${(item.volume24hUsd / 1000).toFixed(0)}K`,
+          }));
+        },
+      },
+    ],
+    [availablePools]
+  );
 
   const handlePresetChange = (presetId: string) => {
     const preset = PINE_PRESETS.find((p) => p.id === presetId);
@@ -275,67 +286,28 @@ export function PineTerminal({
             className="w-56"
           />
 
-          <div className="relative w-60">
+          <div className="w-72">
             <span className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-muted">
               Search Any Solana Pool
             </span>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void handlePoolSearch(poolSearchQuery);
+            <GlassSearch
+              compact
+              layers={terminalSearchLayers}
+              label="Search any Solana pool or paste address"
+              placeholder="SOL, BONK, JUP, xStocks or pool address…"
+              onAction={async (item, layer) => {
+                if (layer.value === "solana") {
+                  const cached = searchCacheRef.current.get(item.value);
+                  if (cached) {
+                    await handleSelectSearchedPool(cached);
+                    return;
+                  }
+                }
+                await handleMarketChange(item.value, timeframe);
               }}
-              className="flex items-center gap-1 rounded-control border border-line bg-bg-soft px-2.5 py-1.5"
-            >
-              {searchingPools ? (
-                <Loader2 className="size-3.5 shrink-0 animate-spin text-muted" />
-              ) : (
-                <Search className="size-3.5 shrink-0 text-muted" />
-              )}
-              <input
-                type="text"
-                value={poolSearchQuery}
-                onChange={(e) => setPoolSearchQuery(e.target.value)}
-                placeholder="BONK, JUP, SOL or pool address…"
-                className="w-full bg-transparent text-xs text-fg placeholder:text-muted/70 focus:outline-none"
-              />
-              <button
-                type="submit"
-                className="rounded bg-surface px-1.5 py-0.5 text-[10px] font-medium text-muted hover:text-fg"
-              >
-                Go
-              </button>
-            </form>
-            {searchOpen && (
-              <div className="absolute left-0 right-0 top-full z-40 mt-1 max-h-64 overflow-y-auto rounded-control border border-line bg-surface p-1 shadow-lg">
-                {searchingPools ? (
-                  <div className="px-2.5 py-2 text-xs text-muted">Searching Solana pools…</div>
-                ) : poolSearchResults.length === 0 ? (
-                  <div className="px-2.5 py-2 text-xs text-muted">
-                    No matching Solana pools found. Paste a pool address directly to load it.
-                  </div>
-                ) : (
-                  poolSearchResults.map((res) => (
-                    <button
-                      key={res.poolAddress}
-                      type="button"
-                      onClick={() => void handleSelectSearchedPool(res)}
-                      className="flex w-full items-center justify-between gap-2 rounded px-2.5 py-1.5 text-left text-xs hover:bg-surface-2"
-                    >
-                      <div className="min-w-0">
-                        <div className="truncate font-medium text-fg">{res.name}</div>
-                        <div className="truncate font-mono text-[10px] text-muted">
-                          {res.dexId || "solana"} · {res.poolAddress.slice(0, 8)}…
-                        </div>
-                      </div>
-                      <div className="shrink-0 text-right font-mono text-[10px] text-muted tabular-nums">
-                        <div>TVL ${(res.reserveInUsd / 1000).toFixed(0)}K</div>
-                        <div>24h ${(res.volume24hUsd / 1000).toFixed(0)}K</div>
-                      </div>
-                    </button>
-                  ))
-                )}
-              </div>
-            )}
+              onSubmitRaw={handleLoadRawPoolAddress}
+              empty="No matching Solana pools. Paste a 32–44 char pool address and press Enter."
+            />
           </div>
 
           <div>

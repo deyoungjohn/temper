@@ -95,3 +95,26 @@ test("OpenPineScript executes deterministically on NVDAx 1h fixture candles", ()
   assert.deepEqual(run1.trades, run2.trades);
   assert.deepEqual(run1.performance, run2.performance);
 });
+
+test("OpenPineScript preserves exact prices and non-zero PnL on sub-penny Solana tokens like BONK", () => {
+  const naive = getPinePresetById("nasdaq-ema-naive");
+  assert.ok(naive);
+  const baseTs = 1764000000;
+  const candles = Array.from({ length: 100 }, (_, i) => {
+    const px = 0.000018 * (1 + 0.12 * Math.sin(i * 0.25) + 0.002 * i);
+    return {
+      time: baseTs + i * 3600,
+      open: px * 0.995,
+      high: px * 1.015,
+      low: px * 0.985,
+      close: px,
+      volume: 50000,
+    };
+  });
+  const res = runPineBacktest(naive.source, candles, { symbol: "BONK/USDC", timeframe: "1h" });
+  assert.equal(res.ok, true);
+  assert.ok(res.trades.length >= 1, "Expected at least 1 closed BONK trade");
+  assert.ok(res.trades[0]!.entryPrice > 0.00001 && res.trades[0]!.entryPrice < 0.0001);
+  assert.ok(res.trades[0]!.exitPrice > 0.00001 && res.trades[0]!.exitPrice < 0.0001);
+  assert.notEqual(res.performance?.netProfit, 0, "Sub-penny BONK PnL must not round to 0");
+});

@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { KpiCard } from "@/components/shell/kpi-card";
 import { SectionCard } from "@/components/shell/section-card";
 import { MarketsTable } from "@/components/shell/markets-table";
+import { MarketsGlassSearch } from "@/components/MarketsGlassSearch";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +44,7 @@ export default async function MarketsPage() {
       <PageHeader
         title="xStocks Markets"
         description="Verified Raydium CLMM tokenized equity pools with live liquidity, 24h volume, and interactive Jupiter depth & Auto-TWAP modeling."
+        action={<MarketsGlassSearch pools={VERIFIED_XSTOCKS_POOLS} />}
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

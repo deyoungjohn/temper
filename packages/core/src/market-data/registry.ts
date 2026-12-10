@@ -150,5 +150,5 @@ export function filterEligibleSolanaPools(
       }
       return pool.reserveInUsd >= minLiquidityUsd;
     })
-    .sort((a, b) => b.reserveInUsd - a.reserveInUsd);
+    .sort((a, b) => (b.volume24hUsd - a.volume24hUsd) || (b.reserveInUsd - a.reserveInUsd));
 }

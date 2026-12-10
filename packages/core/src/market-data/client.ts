@@ -135,21 +135,24 @@ export class MarketDataClient {
     const data = await this.requestJson<{
       data?: { attributes?: { ohlcv_list?: [number, number, number, number, number, number][] } };
     }>(
-      `/onchain/networks/solana/pools/${encodeURIComponent(poolAddress)}/ohlcv/${tf.endpoint}?aggregate=${tf.aggregate}&limit=500`
+      `/onchain/networks/solana/pools/${encodeURIComponent(poolAddress)}/ohlcv/${tf.endpoint}?aggregate=${tf.aggregate}&limit=500&currency=usd&token=base&include_empty_intervals=true`
     );
 
     const list = data.data?.attributes?.ohlcv_list ?? [];
-    const bars: OhlcvBar[] = list
-      .map(([timestampSec, open, high, low, close, volumeUsd]) => ({
+    const byTs = new Map<number, OhlcvBar>();
+    for (const [timestampSec, open, high, low, close, volumeUsd] of list) {
+      if (!Number.isFinite(timestampSec) || !Number.isFinite(close) || close <= 0) continue;
+      byTs.set(timestampSec, {
         timestampSec,
-        open,
-        high,
-        low,
+        open: Number.isFinite(open) && open > 0 ? open : close,
+        high: Number.isFinite(high) && high > 0 ? high : close,
+        low: Number.isFinite(low) && low > 0 ? low : close,
         close,
-        volumeUsd,
+        volumeUsd: Number.isFinite(volumeUsd) && volumeUsd >= 0 ? volumeUsd : 0,
         regime: classifyMarketRegime(timestampSec),
-      }))
-      .sort((a, b) => a.timestampSec - b.timestampSec);
+      });
+    }
+    const bars: OhlcvBar[] = Array.from(byTs.values()).sort((a, b) => a.timestampSec - b.timestampSec);
 
     await this.cache.set(cacheKey, bars, MARKET_DATA_CACHE_TTLS.ohlcvSec);
     return bars;
