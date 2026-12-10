@@ -35,7 +35,7 @@ export const MARKET_DATA_CACHE_TTLS = {
   creditKeySec: 600, // 10 minutes
 } as const;
 
-const DEFAULT_PRO_BASE_URL = "";
+const DEFAULT_PRO_BASE_URL = "https://pro-api.coingecko.com/api/v3";
 
 export interface MarketDataClientOptions {
   apiKey?: string;
@@ -72,8 +72,8 @@ export class MarketDataClient {
 
   constructor(options: MarketDataClientOptions = {}) {
     assertServerOnly();
-    this.apiKey = (options.apiKey ?? process.env.MARKET_DATA_API_KEY)?.trim() || undefined;
-    this.apiHeaderName = (options.apiHeaderName ?? process.env.MARKET_DATA_API_HEADER)?.trim() || "x-api-key";
+    this.apiKey = (options.apiKey ?? process.env.MARKET_DATA_API_KEY ?? process.env.CG_PRO_API_KEY)?.trim() || undefined;
+    this.apiHeaderName = (options.apiHeaderName ?? process.env.MARKET_DATA_API_HEADER)?.trim() || "x-cg-pro-api-key";
     this.baseUrl = (options.baseUrl ?? process.env.MARKET_DATA_API_BASE_URL ?? DEFAULT_PRO_BASE_URL).replace(/\/+$/, "");
     this.cache = options.cache ?? createCacheClient();
     this.fetchFn = options.fetchFn ?? fetch;

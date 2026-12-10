@@ -75,9 +75,9 @@ curl -s https://temper.incepture.dev/api/webhook/tv
 
 ---
 
-## How Solana Onchain Telemetry API Is Used
+## How CoinGecko Pro API (Solana Onchain Telemetry) Is Used
 
-All market-data requests execute strictly server-side inside `packages/core/src/market-data/client.ts` (`MARKET_DATA_API_KEY` is never exposed to browser bundles, verified in CI):
+All market-data requests execute strictly server-side via the **CoinGecko Pro API** (`https://pro-api.coingecko.com/api/v3` with `x-cg-pro-api-key`, or Demo API with `https://api.coingecko.com/api/v3` and `x-cg-demo-api-key`) inside `packages/core/src/market-data/client.ts` (`MARKET_DATA_API_KEY` / `CG_PRO_API_KEY` is never exposed to browser bundles, verified in CI):
 
 - **Pool OHLCV (`15m`, `1h`, `1d`):** Cached 60s server-side; powers both Lightweight Charts v5 rendering and the 70% Dev / 30% Unseen Holdout replay.
 - **Cross-Venue Basis (`basis_bps`):** Compares live Raydium CLMM pool mid-price against sanity-checked global spot prices (ratio-guarded `0.5–2.0`) to enforce the `±75 bps` Risk Firewall cap.
