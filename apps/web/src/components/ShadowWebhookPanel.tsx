@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -9,6 +9,7 @@ import {
   Check,
   Copy,
   Play,
+  Radio,
   ShieldAlert,
   Webhook,
 } from "lucide-react";
@@ -17,6 +18,8 @@ import type {
   StrategyPassportRecord,
   WebhookEvaluationResult,
 } from "@temper/core";
+import { MotionPagination } from "./motion/pagination";
+import { playTabTick } from "@/lib/sound";
 
 function formatTradingViewAlertJson(params: {
   ticker: string;
@@ -44,8 +47,14 @@ function formatTradingViewAlertJson(params: {
     2
   );
 }
-import { MotionPagination } from "./motion/pagination";
-import { playTabTick } from "@/lib/sound";
+
+interface WebhookFeedResponse {
+  mode: "LIVE_TRADINGVIEW" | "LOCAL_NO_SUB";
+  secretConfigured: boolean;
+  liveEventCount: number;
+  totalEventCount: number;
+  events: WebhookEvaluationResult[];
+}
 
 interface ShadowWebhookPanelProps {
   ticker: string;
@@ -72,8 +81,35 @@ export function ShadowWebhookPanel({
   const [minting, setMinting] = useState(false);
   const [mintedPassport, setMintedPassport] = useState<StrategyPassportRecord | null>(null);
   const [events, setEvents] = useState<WebhookEvaluationResult[]>([]);
+  const [webhookMode, setWebhookMode] = useState<"LIVE_TRADINGVIEW" | "LOCAL_NO_SUB">(
+    "LOCAL_NO_SUB"
+  );
+  const [liveEventCount, setLiveEventCount] = useState(0);
   const [logPage, setLogPage] = useState(1);
   const [copiedTpl, setCopiedTpl] = useState(false);
+
+  const loadFeed = useCallback(async () => {
+    try {
+      const res = await fetch("/api/webhook/tv", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as WebhookFeedResponse;
+      setWebhookMode(data.mode);
+      setLiveEventCount(data.liveEventCount);
+      if (Array.isArray(data.events)) {
+        setEvents(data.events);
+      }
+    } catch {
+      // ignore transient poll errors
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadFeed();
+    const timer = setInterval(() => {
+      void loadFeed();
+    }, 15_000);
+    return () => clearInterval(timer);
+  }, [loadFeed]);
 
   const alertTemplate = useMemo(
     () =>
@@ -162,16 +198,27 @@ export function ShadowWebhookPanel({
 
   return (
     <div className="space-y-4">
-      {/* Top Action Bar: Simulate Live Bar / Alert + Mint Shareable Passport */}
+      {/* Top Action Bar: Live Feed Mode Badge + Simulate Live Bar / Alert + Mint Shareable Passport */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-line bg-bg-soft p-3.5">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-fg">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-fg">
             <Webhook className="size-3.5 text-accent" />
-            TradingView Webhook &amp; Parallel Shadow Mode
+            <span>TradingView Webhook &amp; Parallel Shadow Mode</span>
+            {webhookMode === "LIVE_TRADINGVIEW" ? (
+              <span className="inline-flex items-center gap-1 rounded-pill border border-success/40 bg-success-bg px-2 py-0.5 font-mono text-[10px] font-semibold text-success">
+                <Radio className="size-2.5" />
+                FULL LIVE FEED ({liveEventCount} TV ALERTS)
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-pill border border-line bg-surface px-2 py-0.5 font-mono text-[10px] font-semibold text-muted">
+                LOCAL NO-SUB MODE
+              </span>
+            )}
           </div>
           <p className="mt-0.5 text-[11px] text-muted">
-            Zero TradingView API key required — test live alerts directly through{" "}
-            <code className="font-mono text-fg">POST /api/webhook/tv</code> or paste the JSON below into TradingView Alerts.
+            {webhookMode === "LIVE_TRADINGVIEW"
+              ? "Live server feed receives real TradingView Premium alerts for all visitors — zero personal subscription required to watch or simulate."
+              : "Runs locally with zero TradingView subscription. Use Simulate buttons below to test POST /api/webhook/tv, or view the live TradingView feed on the hosted app."}
           </p>
         </div>
 
@@ -251,165 +298,227 @@ export function ShadowWebhookPanel({
             </span>
           </div>
 
-          {!latestEvent ? (
-            <div className="rounded-control border border-line bg-surface p-5 text-center text-xs text-muted">
-              Click <strong className="text-fg">Simulate Live Alert (Clean)</strong> or{" "}
-              <strong className="text-fg">Simulate +140 bps Breach</strong> above to inspect
-              3-way execution divergence and automatic calibration hints.
-            </div>
-          ) : (
+          {latestEvent ? (
             <div className="space-y-3">
-              <div className="grid grid-cols-3 gap-2.5 text-xs">
+              <div className="grid grid-cols-3 gap-2.5">
                 <div className="rounded-control border border-line bg-surface p-3">
-                  <div className="text-[10px] uppercase text-muted">Pine Bar-Close</div>
-                  <div className="mt-1 font-mono text-sm font-semibold text-fg tabular-nums">
+                  <div className="text-[10px] uppercase tracking-wider text-muted">
+                    Pine Bar-Close
+                  </div>
+                  <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-fg">
                     ${latestEvent.shadow.pineBarClosePx.toFixed(2)}
                   </div>
-                  <div className="mt-0.5 text-[10px] text-muted">Signal reference</div>
+                  <div className="mt-0.5 font-mono text-[10px] text-muted">
+                    0.0 bps reference
+                  </div>
                 </div>
                 <div className="rounded-control border border-line bg-surface p-3">
-                  <div className="text-[10px] uppercase text-muted">Simulated CLMM</div>
-                  <div className="mt-1 font-mono text-sm font-semibold text-info tabular-nums">
+                  <div className="text-[10px] uppercase tracking-wider text-muted">
+                    CLMM Sim Fill
+                  </div>
+                  <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-fg">
                     ${latestEvent.shadow.simulatedClmmFillPx.toFixed(2)}
                   </div>
-                  <div className="mt-0.5 font-mono text-[10px] text-muted">
-                    {latestEvent.shadow.simVsSignalBps >= 0 ? "+" : ""}
-                    {latestEvent.shadow.simVsSignalBps} bps
+                  <div className="mt-0.5 font-mono text-[10px] text-warning">
+                    +{latestEvent.shadow.simVsSignalBps.toFixed(1)} bps drag
                   </div>
                 </div>
                 <div className="rounded-control border border-line bg-surface p-3">
-                  <div className="text-[10px] uppercase text-muted">Actual Jupiter</div>
-                  <div className="mt-1 font-mono text-sm font-semibold text-success tabular-nums">
+                  <div className="text-[10px] uppercase tracking-wider text-muted">
+                    Jupiter Quote Fill
+                  </div>
+                  <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-fg">
                     ${latestEvent.shadow.actualJupiterFillPx.toFixed(2)}
                   </div>
-                  <div className="mt-0.5 font-mono text-[10px] text-muted">
-                    Diff: {latestEvent.shadow.avgPriceDiffBps >= 0 ? "+" : ""}
-                    {latestEvent.shadow.avgPriceDiffBps} bps
+                  <div className="mt-0.5 font-mono text-[10px] text-link">
+                    +{latestEvent.shadow.jupVsSignalBps.toFixed(1)} bps total
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2.5 text-xs">
+                <div className="rounded-control border border-line bg-surface px-3 py-2">
+                  <span className="text-[10px] text-muted">Sim vs. Jup Drift</span>
+                  <div className="font-mono font-semibold tabular-nums text-fg">
+                    {latestEvent.shadow.avgPriceDiffBps >= 0 ? "+" : ""}
+                    {latestEvent.shadow.avgPriceDiffBps.toFixed(1)} bps
+                  </div>
+                </div>
+                <div className="rounded-control border border-line bg-surface px-3 py-2">
+                  <span className="text-[10px] text-muted">Qty Fill Parity</span>
+                  <div className="font-mono font-semibold tabular-nums text-fg">
+                    {latestEvent.shadow.executedQtyDiffPct.toFixed(2)}% diff
+                  </div>
+                </div>
+                <div className="rounded-control border border-line bg-surface px-3 py-2">
+                  <span className="text-[10px] text-muted">Status Match</span>
+                  <div
+                    className={`font-mono font-semibold ${
+                      latestEvent.shadow.statusMatch ? "text-success" : "text-danger"
+                    }`}
+                  >
+                    {latestEvent.shadow.statusMatch ? "MATCHED" : "DIVERGED"}
                   </div>
                 </div>
               </div>
 
               {/* Calibration Hints */}
-              <div className="space-y-1.5">
-                {latestEvent.shadow.hints.map((h) => (
-                  <div
-                    key={h.code}
-                    className={`rounded-control border px-3 py-2 text-xs ${
-                      h.severity === "OK"
-                        ? "border-success/30 bg-success-bg/60"
-                        : h.severity === "TUNE"
-                        ? "border-warn/30 bg-warn-bg/60"
-                        : "border-danger/30 bg-danger-bg/60"
-                    }`}
-                  >
-                    <div className="font-mono text-[11px] font-semibold text-fg">
-                      [{h.severity}] {h.code}
-                    </div>
-                    <div className="mt-0.5 text-fg">{h.message}</div>
-                    <div className="mt-0.5 text-[11px] text-muted">{h.recommendation}</div>
+              {latestEvent.shadow.hints.map((hint, i) => (
+                <div
+                  key={`${hint.code}-${i}`}
+                  className={`rounded-control border p-3 text-xs ${
+                    hint.severity === "OK"
+                      ? "border-success/35 bg-success-bg text-success"
+                      : hint.severity === "ACTION"
+                        ? "border-danger/35 bg-danger-bg text-danger"
+                        : "border-warning/35 bg-warning-bg text-warning"
+                  }`}
+                >
+                  <div className="font-mono text-[10px] font-semibold uppercase tracking-wider">
+                    Calibration Hint · {hint.code}
                   </div>
-                ))}
-              </div>
+                  <p className="mt-1 leading-relaxed text-fg">{hint.message}</p>
+                </div>
+              ))}
+
+              {latestEvent.memoJson && (
+                <div className="rounded-control border border-line bg-surface p-2.5 font-mono text-[10px] text-muted">
+                  <div className="mb-1 flex items-center justify-between text-fg">
+                    <span>SPL Memo v2 Payload</span>
+                    <span className="text-success">{latestEvent.memoBytes} / 566 bytes</span>
+                  </div>
+                  <div className="break-all text-muted">{latestEvent.memoJson}</div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="rounded-control border border-dashed border-line bg-surface/50 px-4 py-8 text-center text-xs text-muted">
+              Click{" "}
+              <span className="font-medium text-fg">Simulate Live Alert (Clean)</span> or{" "}
+              <span className="font-medium text-fg">Simulate +140 bps Breach</span> to run the
+              full webhook, Risk Firewall, 3-Way Shadow Reality Check, and SPL Memo v2 pipeline.
             </div>
           )}
         </div>
 
-        {/* 1-Click TradingView Alert Message Generator */}
-        <div className="flex flex-col justify-between rounded-control border border-line bg-bg-soft/60 p-4 lg:col-span-5">
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-fg">
-                TradingView <code>alert_message</code> JSON
-              </span>
-              <button
-                type="button"
-                onClick={copyTemplate}
-                className="inline-flex h-7 items-center gap-1 rounded-[7px] border border-line bg-surface px-2 text-[11px] font-medium text-muted hover:text-fg"
-              >
-                {copiedTpl ? (
-                  <>
-                    <Check className="size-3 text-success" />
-                    <span className="text-success">Copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="size-3" />
-                    <span>Copy JSON</span>
-                  </>
-                )}
-              </button>
-            </div>
-            <pre className="mt-2.5 max-h-48 overflow-auto rounded-control border border-line bg-bg p-3 font-mono text-[11px] leading-5 text-fg">
-              {alertTemplate}
-            </pre>
+        {/* Right: 1-Click TradingView alert_message JSON */}
+        <div className="flex flex-col rounded-control border border-line bg-bg-soft/60 p-4 lg:col-span-5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-fg">
+              TradingView Alert JSON Template
+            </span>
+            <button
+              type="button"
+              onClick={copyTemplate}
+              className="inline-flex h-7 items-center gap-1 rounded-control border border-line bg-surface px-2.5 text-[11px] font-medium text-fg hover:bg-surface-2"
+            >
+              {copiedTpl ? (
+                <>
+                  <Check className="size-3 text-success" />
+                  Copied
+                </>
+              ) : (
+                <>
+                  <Copy className="size-3" />
+                  Copy JSON
+                </>
+              )}
+            </button>
           </div>
-          <div className="mt-2.5 text-[11px] text-muted">
-            Webhook URL: <code className="font-mono text-fg">/api/webhook/tv</code> · Optional{" "}
-            <code className="font-mono text-fg">TEMPER_WEBHOOK_SECRET</code> env var.
-          </div>
+          <p className="mt-1 text-[11px] text-muted">
+            Webhook URL: <code className="font-mono text-fg">/api/webhook/tv</code> · Optional
+            server secret via <code className="font-mono text-fg">TEMPER_WEBHOOK_SECRET</code>.
+          </p>
+          <pre className="mt-2.5 flex-1 overflow-x-auto rounded-control border border-line bg-surface p-3 font-mono text-[11px] leading-relaxed text-fg">
+            {alertTemplate}
+          </pre>
         </div>
       </div>
 
-      {/* Paginated Webhook / Shadow Event Log (strictly <= 10 rows) */}
-      {events.length > 0 && (
-        <div className="space-y-3">
-          <div className="overflow-x-auto rounded-control border border-line">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-line bg-bg-soft text-[11px] uppercase text-muted">
-                <tr>
-                  <th className="px-3 py-2">Status</th>
-                  <th className="px-3 py-2">Ticker</th>
-                  <th className="px-3 py-2 text-right">Signal Px</th>
-                  <th className="px-3 py-2 text-right">Sim vs Jup</th>
-                  <th className="px-3 py-2 text-right">Basis</th>
-                  <th className="px-3 py-2">Reason</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {pageRows.map((ev, idx) => (
-                  <tr key={`${ev.receivedAtIso}-${idx}`} className="hover:bg-surface-2/60">
-                    <td className="px-3 py-2">
-                      <span
-                        className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
-                          ev.accepted
-                            ? "bg-success-bg text-success"
-                            : "bg-danger-bg text-danger"
-                        }`}
-                      >
-                        {ev.accepted ? "ALLOW" : "BLOCK"}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2 font-mono font-medium text-fg">
-                      {ev.ticker} ({ev.action.toUpperCase()})
-                    </td>
-                    <td className="px-3 py-2 text-right font-mono text-fg tabular-nums">
-                      ${ev.signalPriceUsd.toFixed(2)}
-                    </td>
-                    <td className="px-3 py-2 text-right font-mono text-info tabular-nums">
-                      {ev.shadow.avgPriceDiffBps >= 0 ? "+" : ""}
-                      {ev.shadow.avgPriceDiffBps} bps
-                    </td>
-                    <td className="px-3 py-2 text-right font-mono text-warn tabular-nums">
-                      {ev.shadow.basisBps.toFixed(1)} bps
-                    </td>
-                    <td className="px-3 py-2 font-mono text-[11px] text-muted">
-                      {ev.reason}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {events.length > pageSize && (
-            <MotionPagination
-              page={logPage}
-              totalItems={events.length}
-              pageSize={pageSize}
-              onPageChange={setLogPage}
-            />
-          )}
+      {/* Paginated Webhook Event Log (<= 10 rows per page global rule) */}
+      <div className="overflow-hidden rounded-control border border-line bg-surface">
+        <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
+          <span className="text-xs font-semibold text-fg">
+            Webhook &amp; Shadow Event Log ({events.length})
+          </span>
+          <span className="font-mono text-[11px] text-muted">
+            POST /api/webhook/tv · Solana Onchain Telemetry
+          </span>
         </div>
-      )}
+
+        {events.length === 0 ? (
+          <div className="px-4 py-5 text-center text-xs text-muted">
+            No webhook events recorded yet. Trigger a simulated alert above or wait for the next live TradingView bar close.
+          </div>
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left font-mono text-[11px]">
+                <thead className="border-b border-line bg-bg-soft text-[10px] uppercase tracking-wider text-muted">
+                  <tr>
+                    <th className="px-4 py-2">Time (UTC)</th>
+                    <th className="px-4 py-2">Source</th>
+                    <th className="px-4 py-2">Pool</th>
+                    <th className="px-4 py-2">Action</th>
+                    <th className="px-4 py-2 text-right">Signal Px</th>
+                    <th className="px-4 py-2 text-right">Jup Drag</th>
+                    <th className="px-4 py-2">Verdict</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {pageRows.map((ev, idx) => (
+                    <tr key={`${ev.receivedAtIso}-${idx}`} className="hover:bg-bg-soft/60">
+                      <td className="px-4 py-2 text-muted">
+                        {ev.receivedAtIso.slice(11, 19)}
+                      </td>
+                      <td className="px-4 py-2">
+                        <span
+                          className={`rounded-pill px-2 py-0.5 text-[10px] font-semibold ${
+                            ev.simulated
+                              ? "border border-line bg-bg-soft text-muted"
+                              : "border border-success/40 bg-success-bg text-success"
+                          }`}
+                        >
+                          {ev.simulated ? "SIMULATED" : "LIVE TV"}
+                        </span>
+                      </td>
+                      <td className="px-4 py-2 font-semibold text-fg">{ev.ticker}</td>
+                      <td className="px-4 py-2 uppercase text-fg">{ev.action}</td>
+                      <td className="px-4 py-2 text-right tabular-nums text-fg">
+                        ${ev.signalPriceUsd.toFixed(2)}
+                      </td>
+                      <td className="px-4 py-2 text-right tabular-nums text-warning">
+                        +{ev.shadow.jupVsSignalBps.toFixed(1)} bps
+                      </td>
+                      <td className="px-4 py-2">
+                        <span
+                          className={`rounded-pill px-2 py-0.5 text-[10px] font-semibold ${
+                            ev.accepted
+                              ? "bg-success-bg text-success"
+                              : "bg-danger-bg text-danger"
+                          }`}
+                        >
+                          {ev.accepted ? "ALLOW" : ev.reason}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {events.length > pageSize && (
+              <div className="border-t border-line px-4 py-2.5">
+                <MotionPagination
+                  page={logPage}
+                  totalItems={events.length}
+                  pageSize={pageSize}
+                  onPageChange={setLogPage}
+                />
+              </div>
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 }
