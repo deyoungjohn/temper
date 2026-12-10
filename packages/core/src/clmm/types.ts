@@ -42,6 +42,7 @@ export interface ClmmQuoteOptions {
   jupiterBaseUrl?: string;
   fetchFn?: typeof fetch;
   spotPriceUsd?: number;
+  poolLiquidityUsd?: number;
   pool?: XStockPoolConfig;
   outputMint?: string;
 }

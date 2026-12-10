@@ -1,3 +1,20 @@
+import { ALLOWLISTED_XSTOCKS_MINTS } from "../firewall/index.js";
+
+/**
+ * Official Pyth Network Hermes US Equity Price Feed IDs (Equity.US.<SYMBOL>/USD).
+ * Used as the institutional TradFi reference price for live cross-venue basis_bps.
+ */
+const PYTH_EQUITY_FEED_IDS: Readonly<Record<string, string>> = {
+  NVDA: "0xb1073854ed24cbc755dc527418f52b7d271f6cc967bbf8d8129112b18860a593",
+  TSLA: "0x16dad506d7db8da01c87581c87ca897a012a153557d4d578c3b9c9e1bc0632f1",
+  QQQ: "0x9695e2b96ea7b3859da9ed25b7a46a920a776e2fdae19a7bcfdf2b219230452d",
+  SPY: "0x19e09bb805456ada3979a7d1cbb4b6d63babc3a0f8e8a9509f68afa5c4c11cd5",
+  META: "0x78a3e3b8e676a8f73c439f5d749737034b139bbbe899ba5775216fba596607fe",
+  COIN: "0xfee33f2a978bf32dd6b662b65ba8083c6773b494f8401194ec1870c640860245",
+  AMZN: "0xb5d0e0fa58a1f8b81498ae670ce93c872d14434b72c364885d4fa1b257cbb07a",
+  AAPL: "0x49f6b65cb1de6b10eaf75e7c03ca029c306d0357e91b5311b175084a5ad55688",
+};
+
 import { createCacheClient, type CacheClient } from "../cache/redis.js";
 import { classifyMarketRegime, computeBasisBps } from "./basis.js";
 import {
@@ -235,20 +252,56 @@ export class MarketDataClient {
 
     const meta = await this.getPoolMetadata(poolAddress);
     const verified = findVerifiedPool(poolAddress);
-    const coinId = globalCoinId ?? verified?.ticker.toLowerCase() ?? "nvidia-xstock";
+    const refSymbol = (globalCoinId ?? verified?.globalRefSymbol ?? "").toUpperCase();
+    const pythFeedId = PYTH_EQUITY_FEED_IDS[refSymbol];
 
     let globalRefPriceUsd = meta.baseTokenPriceUsd;
-    try {
-      const spot = await this.requestJson<Record<string, { usd?: number }>>(
-        `/simple/price?ids=${encodeURIComponent(coinId)}&vs_currencies=usd`
-      );
-      const usd = spot[coinId]?.usd;
-      const ratio = meta.baseTokenPriceUsd > 0 && typeof usd === "number" ? usd / meta.baseTokenPriceUsd : 0;
-      if (typeof usd === "number" && usd > 0 && ratio >= 0.5 && ratio <= 2.0) {
-        globalRefPriceUsd = usd;
+    let resolvedRef = false;
+
+    // 1. Primary: Official Pyth Hermes US Equity Oracle Feed (TradFi reference price)
+    if (pythFeedId) {
+      try {
+        const pythRes = await this.fetchFn(
+          `https://hermes.pyth.network/v2/updates/price/latest?ids[]=${encodeURIComponent(pythFeedId)}`,
+          { headers: { accept: "application/json" } }
+        );
+        if (pythRes.ok) {
+          const pythJson = (await pythRes.json()) as {
+            parsed?: Array<{ price?: { price?: string; expo?: number } }>;
+          };
+          const rawPrice = pythJson.parsed?.[0]?.price;
+          if (rawPrice?.price !== undefined && typeof rawPrice.expo === "number") {
+            const usd = Number(rawPrice.price) * Math.pow(10, rawPrice.expo);
+            const ratio = meta.baseTokenPriceUsd > 0 ? usd / meta.baseTokenPriceUsd : 0;
+            if (Number.isFinite(usd) && usd > 0 && ratio >= 0.5 && ratio <= 2.0) {
+              globalRefPriceUsd = Number(usd.toFixed(4));
+              resolvedRef = true;
+            }
+          }
+        }
+      } catch {
+        // Fall through to CoinGecko cross-venue Solana token price
       }
-    } catch {
-      // Fall back to pool price if coinId is not mapped on /simple/price
+    }
+
+    // 2. Fallback: CoinGecko cross-venue aggregated Solana token price by verified mint
+    if (!resolvedRef && verified) {
+      const mint = ALLOWLISTED_XSTOCKS_MINTS[verified.ticker];
+      if (mint) {
+        try {
+          const spot = await this.requestJson<Record<string, { usd?: number }>>(
+            `/simple/token_price/solana?contract_addresses=${encodeURIComponent(mint)}&vs_currencies=usd`
+          );
+          const usd = spot[mint]?.usd ?? spot[mint.toLowerCase()]?.usd;
+          const ratio =
+            meta.baseTokenPriceUsd > 0 && typeof usd === "number" ? usd / meta.baseTokenPriceUsd : 0;
+          if (typeof usd === "number" && usd > 0 && ratio >= 0.5 && ratio <= 2.0) {
+            globalRefPriceUsd = Number(usd.toFixed(4));
+          }
+        } catch {
+          // Keep pool mid-price if both reference feeds are temporarily unavailable
+        }
+      }
     }
 
     const timestampSec = Math.floor(Date.now() / 1000);

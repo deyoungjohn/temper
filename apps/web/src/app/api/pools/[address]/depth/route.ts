@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import {
+  ALLOWLISTED_XSTOCKS_MINTS,
   MarketDataClient,
   fetchClmmDepthLadder,
+  findVerifiedPool,
   planAutoTwap,
 } from "@temper/core";
 
@@ -15,9 +17,18 @@ export async function GET(
   const maxSlippageBps = Math.max(5, Number(searchParams.get("maxSlippageBps") ?? "50") || 50);
 
   const md = new MarketDataClient();
-  const basis = await md.getBasisSnapshot(address);
+  const [basis, meta] = await Promise.all([
+    md.getBasisSnapshot(address),
+    md.getPoolMetadata(address),
+  ]);
+  const pool = findVerifiedPool(address);
+  const outputMint = pool ? ALLOWLISTED_XSTOCKS_MINTS[pool.ticker] : undefined;
+
   const ladder = await fetchClmmDepthLadder(address, {
     spotPriceUsd: basis.solanaPoolPriceUsd,
+    poolLiquidityUsd: meta.reserveInUsd,
+    outputMint,
+    fetchFn: fetch,
   });
   const twap = planAutoTwap(orderUsd, ladder, maxSlippageBps);
 

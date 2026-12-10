@@ -26,18 +26,34 @@ export async function fetchClmmDepthLadder(
   const pool: XStockPoolConfig | undefined = options.pool ?? findVerifiedPool(poolAddress);
   const ticker = pool?.ticker ?? "xStock";
   const spotPriceUsd = options.spotPriceUsd ?? 130;
-  const liquidityUsd = pool?.snapshotLiquidityUsd ?? 1_500_000;
+  const liquidityUsd =
+    options.poolLiquidityUsd && options.poolLiquidityUsd > 0
+      ? options.poolLiquidityUsd
+      : (pool?.snapshotLiquidityUsd ?? 1_500_000);
 
-  const jupBase = (options.jupiterBaseUrl ?? process.env.JUPITER_API_BASE_URL ?? "").replace(/\/+$/, "");
+  const rawJupBase = (
+    options.jupiterBaseUrl ??
+    process.env.JUPITER_API_BASE_URL ??
+    "https://api.jup.ag/swap/v1"
+  ).replace(/\/+$/, "");
+  // Migrate legacy quote-api.jup.ag default transparently to Swap V1
+  const jupBase = rawJupBase.includes("quote-api.jup.ag")
+    ? "https://api.jup.ag/swap/v1"
+    : rawJupBase;
+  const quotePath = jupBase.endsWith("/swap/v1") || jupBase.endsWith("/v6") ? "/quote" : "/swap/v1/quote";
+  const jupApiKey = process.env.JUPITER_API_KEY?.trim();
   const fetchFn = options.fetchFn ?? fetch;
 
   if (jupBase && options.outputMint && options.fetchFn) {
     try {
+      const headers: Record<string, string> = { accept: "application/json" };
+      if (jupApiKey) headers["x-api-key"] = jupApiKey;
+
       const points = await Promise.all(
         CLMM_LADDER_TIERS_USD.map(async (orderSizeUsd): Promise<ClmmDepthPoint> => {
           const amountBaseUnits = Math.round(orderSizeUsd * 1_000_000);
-          const url = `${jupBase}/v6/quote?inputMint=${USDC_MINT}&outputMint=${options.outputMint}&amount=${amountBaseUnits}&slippageBps=50`;
-          const res = await fetchFn(url, { headers: { accept: "application/json" } });
+          const url = `${jupBase}${quotePath}?inputMint=${USDC_MINT}&outputMint=${options.outputMint}&amount=${amountBaseUnits}&slippageBps=50`;
+          const res = await fetchFn(url, { headers });
           if (!res.ok) {
             throw new Error(`Jupiter HTTP ${res.status}`);
           }
