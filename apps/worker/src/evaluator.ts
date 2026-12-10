@@ -34,6 +34,7 @@ export interface ClosedBarEvalOutput {
 }
 
 export class HeadlessBarEvaluator {
+  private static readonly MAX_BLOCKED_LOG = 500;
   readonly blockedLog: BlockedTradeRecord[] = [];
 
   evaluateClosedBars(params: {
@@ -112,6 +113,9 @@ export class HeadlessBarEvaluator {
     );
 
     if (!decision.allowed && decision.blockedRecord) {
+      if (this.blockedLog.length >= HeadlessBarEvaluator.MAX_BLOCKED_LOG) {
+        this.blockedLog.shift();
+      }
       this.blockedLog.push(decision.blockedRecord);
       return {
         evaluatedAt: new Date(market.nowMs ?? Date.now()).toISOString(),

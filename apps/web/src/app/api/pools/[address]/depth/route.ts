@@ -6,15 +6,29 @@ import {
   findVerifiedPool,
   planAutoTwap,
 } from "@temper/core";
+import { checkRateLimit, rateLimitExceededResponse } from "@/lib/rate-limit";
+import { isValidSolanaAddress } from "@/lib/validation";
 
 export async function GET(
   request: Request,
   context: { params: Promise<{ address: string }> }
 ) {
+  const rl = checkRateLimit(request, "pools:depth", 60, 60_000);
+  if (!rl.allowed) {
+    return rateLimitExceededResponse(rl.retryAfterSec);
+  }
+
   const { address } = await context.params;
+  if (!isValidSolanaAddress(address)) {
+    return NextResponse.json(
+      { error: "Invalid Solana pool address format." },
+      { status: 400 }
+    );
+  }
+
   const { searchParams } = new URL(request.url);
-  const orderUsd = Math.max(10, Number(searchParams.get("orderUsd") ?? "25000") || 25000);
-  const maxSlippageBps = Math.max(5, Number(searchParams.get("maxSlippageBps") ?? "50") || 50);
+  const orderUsd = Math.max(10, Math.min(1_000_000, Number(searchParams.get("orderUsd") ?? "25000") || 25000));
+  const maxSlippageBps = Math.max(5, Math.min(500, Number(searchParams.get("maxSlippageBps") ?? "50") || 50));
 
   const md = new MarketDataClient();
   const [basis, meta] = await Promise.all([

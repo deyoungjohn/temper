@@ -5,6 +5,8 @@ import {
   findVerifiedPool,
   type OhlcvTimeframe,
 } from "@temper/core";
+import { checkRateLimit, rateLimitExceededResponse } from "@/lib/rate-limit";
+import { isValidSolanaAddress, MAX_PINE_SOURCE_BYTES } from "@/lib/validation";
 
 interface EvaluateRequestBody {
   source?: string;
@@ -13,15 +15,40 @@ interface EvaluateRequestBody {
 }
 
 export async function POST(request: Request) {
-  const body = (await request.json()) as EvaluateRequestBody;
-  const source = typeof body.source === "string" ? body.source : "";
-  const poolAddress = typeof body.poolAddress === "string" ? body.poolAddress : "";
-  const timeframe: OhlcvTimeframe =
-    body.timeframe === "15m" || body.timeframe === "1d" ? body.timeframe : "1h";
+  const rl = checkRateLimit(request, "gate:evaluate", 20, 60_000);
+  if (!rl.allowed) {
+    return rateLimitExceededResponse(rl.retryAfterSec);
+  }
 
-  if (!source.trim() || !poolAddress.trim()) {
+  let body: EvaluateRequestBody;
+  try {
+    body = (await request.json()) as EvaluateRequestBody;
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
+  }
+
+  const source = typeof body?.source === "string" ? body.source : "";
+  const poolAddress = typeof body?.poolAddress === "string" ? body.poolAddress.trim() : "";
+  const timeframe: OhlcvTimeframe =
+    body?.timeframe === "15m" || body?.timeframe === "1d" ? body.timeframe : "1h";
+
+  if (!source.trim() || !poolAddress) {
     return NextResponse.json(
       { error: "Both source and poolAddress are required." },
+      { status: 400 }
+    );
+  }
+
+  if (Buffer.byteLength(source, "utf8") > MAX_PINE_SOURCE_BYTES) {
+    return NextResponse.json(
+      { error: `Pine script source exceeds ${MAX_PINE_SOURCE_BYTES} byte limit.` },
+      { status: 413 }
+    );
+  }
+
+  if (!isValidSolanaAddress(poolAddress)) {
+    return NextResponse.json(
+      { error: "Invalid Solana poolAddress format." },
       { status: 400 }
     );
   }

@@ -15,7 +15,7 @@ const PYTH_EQUITY_FEED_IDS: Readonly<Record<string, string>> = {
   AAPL: "0x49f6b65cb1de6b10eaf75e7c03ca029c306d0357e91b5311b175084a5ad55688",
 };
 
-import { createCacheClient, type CacheClient } from "../cache/redis.js";
+import { getCacheClient, type CacheClient } from "../cache/redis.js";
 import { classifyMarketRegime, computeBasisBps } from "./basis.js";
 import {
   loadFixtureBasis,
@@ -33,6 +33,8 @@ import type {
   PoolSearchResult,
   PoolTrade,
 } from "./types.js";
+
+const OUTBOUND_FETCH_TIMEOUT_MS = 8_000;
 
 export class UnsupportedEndpointError extends Error {
   constructor(endpoint: string) {
@@ -92,7 +94,7 @@ export class MarketDataClient {
     this.apiKey = (options.apiKey ?? process.env.MARKET_DATA_API_KEY ?? process.env.CG_PRO_API_KEY)?.trim() || undefined;
     this.apiHeaderName = (options.apiHeaderName ?? process.env.MARKET_DATA_API_HEADER)?.trim() || "x-cg-pro-api-key";
     this.baseUrl = (options.baseUrl ?? process.env.MARKET_DATA_API_BASE_URL ?? DEFAULT_PRO_BASE_URL).replace(/\/+$/, "");
-    this.cache = options.cache ?? createCacheClient();
+    this.cache = options.cache ?? getCacheClient();
     this.fetchFn = options.fetchFn ?? fetch;
   }
 
@@ -113,6 +115,7 @@ export class MarketDataClient {
         accept: "application/json",
         [this.apiHeaderName]: this.apiKey,
       },
+      signal: AbortSignal.timeout(OUTBOUND_FETCH_TIMEOUT_MS),
     });
     if (!res.ok) {
       throw new Error(`Market Data API HTTP ${res.status} for ${path}`);
@@ -266,7 +269,10 @@ export class MarketDataClient {
       try {
         const pythRes = await this.fetchFn(
           `https://hermes.pyth.network/v2/updates/price/latest?ids[]=${encodeURIComponent(pythFeedId)}`,
-          { headers: { accept: "application/json" } }
+          {
+            headers: { accept: "application/json" },
+            signal: AbortSignal.timeout(OUTBOUND_FETCH_TIMEOUT_MS),
+          }
         );
         if (pythRes.ok) {
           const pythJson = (await pythRes.json()) as {

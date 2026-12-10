@@ -10,6 +10,8 @@ import {
   serializeMemoReceipt,
   type GatePass,
 } from "@temper/core";
+import { checkRateLimit, rateLimitExceededResponse } from "@/lib/rate-limit";
+import { isValidSolanaAddress, MAX_PINE_SOURCE_BYTES } from "@/lib/validation";
 
 interface FirewallCheckBody {
   source?: string;
@@ -23,6 +25,11 @@ interface FirewallCheckBody {
 }
 
 export async function POST(request: Request) {
+  const rl = checkRateLimit(request, "firewall:check", 30, 60_000);
+  if (!rl.allowed) {
+    return rateLimitExceededResponse(rl.retryAfterSec);
+  }
+
   let body: FirewallCheckBody;
   try {
     body = (await request.json()) as FirewallCheckBody;
@@ -30,21 +37,47 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
   }
 
-  if (!body || typeof body.source !== "string" || !body.source.trim() || typeof body.poolAddress !== "string" || !body.poolAddress.trim()) {
+  if (
+    !body ||
+    typeof body.source !== "string" ||
+    !body.source.trim() ||
+    typeof body.poolAddress !== "string" ||
+    !body.poolAddress.trim()
+  ) {
     return NextResponse.json(
       { error: "Both source and poolAddress are required." },
       { status: 400 }
     );
   }
 
-  const pool = findVerifiedPool(body.poolAddress);
+  if (Buffer.byteLength(body.source, "utf8") > MAX_PINE_SOURCE_BYTES) {
+    return NextResponse.json(
+      { error: `Pine script source exceeds ${MAX_PINE_SOURCE_BYTES} byte limit.` },
+      { status: 413 }
+    );
+  }
+
+  const poolAddress = body.poolAddress.trim();
+  if (!isValidSolanaAddress(poolAddress)) {
+    return NextResponse.json(
+      { error: "Invalid Solana poolAddress format." },
+      { status: 400 }
+    );
+  }
+
+  const simulationMode =
+    typeof body.basisBpsOverride === "number" ||
+    typeof body.dailyLossOverride === "number" ||
+    typeof body.poolLiquidityOverride === "number";
+
+  const pool = findVerifiedPool(poolAddress);
   const md = new MarketDataClient();
-  const basis = await md.getBasisSnapshot(body.poolAddress);
-  const ladder = await fetchClmmDepthLadder(body.poolAddress, {
+  const basis = await md.getBasisSnapshot(poolAddress);
+  const ladder = await fetchClmmDepthLadder(poolAddress, {
     spotPriceUsd: basis.solanaPoolPriceUsd,
   });
 
-  const notionalUsd = Math.max(1, Number(body.notionalUsd ?? 250) || 250);
+  const notionalUsd = Math.max(1, Math.min(1_000_000, Number(body.notionalUsd ?? 250) || 250));
   const basisBps =
     typeof body.basisBpsOverride === "number" ? body.basisBpsOverride : basis.basisBps;
   const dailyRealizedLossUsd =
@@ -60,7 +93,7 @@ export async function POST(request: Request) {
   const decision = evaluateRiskFirewall(
     {
       strategyId: "terminal-preview",
-      poolAddress: body.poolAddress,
+      poolAddress,
       inputMint: USDC_MINT,
       outputMint,
       direction: "BUY",
@@ -73,7 +106,10 @@ export async function POST(request: Request) {
     },
     gatePass,
     {
-      poolLiquidityUsd: typeof body.poolLiquidityOverride === "number" ? body.poolLiquidityOverride : (pool?.snapshotLiquidityUsd ?? 0),
+      poolLiquidityUsd:
+        typeof body.poolLiquidityOverride === "number"
+          ? body.poolLiquidityOverride
+          : (pool?.snapshotLiquidityUsd ?? 0),
       basisBps,
       estimatedSlippageBps: ladder.points[1]?.priceImpactBps ?? 5,
       dailyRealizedLossUsd,
@@ -81,10 +117,11 @@ export async function POST(request: Request) {
     ladder
   );
 
+  // Never emit an executable SPL Memo receipt when client-supplied simulation overrides were active.
   let memoJson: string | null = null;
-  if (decision.allowed && gatePass) {
+  if (!simulationMode && decision.allowed && gatePass) {
     const receipt = createCompactMemoReceipt({
-      pool: body.poolAddress,
+      pool: poolAddress,
       scriptSha256: gatePass.scriptSha256,
       gatePassId: gatePass.id,
       thresholdsFingerprint,
@@ -105,6 +142,7 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     decision,
+    simulationMode,
     memoJson,
     memoBytes: memoJson ? Buffer.byteLength(memoJson, "utf8") : 0,
   });

@@ -60,6 +60,8 @@ export interface GatePass {
   issuedAt: string;
   expiresAt: string;
   status: "ACTIVE";
+  /** Server-side HMAC-SHA256 hex digest preventing client-side forgery. */
+  signature: string;
 }
 
 export interface PinePatchDiff {

@@ -57,6 +57,7 @@ interface WebhookFeedResponse {
 }
 
 interface ShadowWebhookPanelProps {
+  source: string;
   ticker: string;
   poolAddress: string;
   timeframe: "15m" | "1h" | "1d";
@@ -68,6 +69,7 @@ interface ShadowWebhookPanelProps {
 }
 
 export function ShadowWebhookPanel({
+  source,
   ticker,
   poolAddress,
   timeframe,
@@ -167,10 +169,9 @@ export function ShadowWebhookPanel({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           name: strategyName,
+          source,
+          poolAddress,
           timeframe,
-          evaluation: gateEval,
-          signalPriceUsd: latestPriceUsd > 0 ? latestPriceUsd : 133.5,
-          basisBps,
         }),
       });
       if (res.ok) {

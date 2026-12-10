@@ -1,11 +1,14 @@
-import { evaluatePreFlightGate, sha256Hex } from "../gate/evaluator.js";
+import { evaluatePreFlightGate, sha256Hex, signGatePass } from "../gate/evaluator.js";
 import { PINE_PRESETS } from "../pine/presets.js";
-import type { GateEvaluationResult } from "../gate/types.js";
+import type { GateEvaluationResult, GatePass } from "../gate/types.js";
 import { loadFixtureOhlcv } from "../market-data/fixtures.js";
 import { VERIFIED_XSTOCKS_POOLS } from "../market-data/registry.js";
 import type { XStockPoolConfig } from "../market-data/types.js";
 import { computeShadowRealityCheck } from "./calibration.js";
 import type { SolanaActionGetResponse, StrategyPassportRecord } from "./types.js";
+
+const MAX_STORED_PASSPORTS = 100;
+const SEEDED_PASSPORT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 const nvdaxPool = VERIFIED_XSTOCKS_POOLS.find((p) => p.ticker === "NVDAx")!;
 const tslaxPool = VERIFIED_XSTOCKS_POOLS.find((p) => p.ticker === "TSLAx")!;
@@ -18,7 +21,7 @@ function buildSeededPassport(params: {
   createdAtIso: string;
 }): StrategyPassportRecord {
   const bars = loadFixtureOhlcv(params.pool.poolAddress);
-  const nowMs = Date.parse(params.createdAtIso);
+  const nowMs = Date.now();
   const evaluation = evaluatePreFlightGate({
     source: guardedPreset.source,
     bars,
@@ -39,6 +42,23 @@ function buildSeededPassport(params: {
   );
   const requestedQty = Number((250 / Math.max(1, signalPx)).toFixed(4));
 
+  let seededGatePass: GatePass | null = null;
+  if (evaluation.gatePass) {
+    const unsignedPass: Omit<GatePass, "signature"> = {
+      id: `gp_${params.id.replace(/[^a-z0-9]/gi, "_")}`,
+      scriptSha256: evaluation.gatePass.scriptSha256,
+      poolAddress: evaluation.gatePass.poolAddress,
+      thresholdsFingerprint: evaluation.gatePass.thresholdsFingerprint,
+      issuedAt: new Date(nowMs).toISOString(),
+      expiresAt: new Date(nowMs + SEEDED_PASSPORT_TTL_MS).toISOString(),
+      status: "ACTIVE",
+    };
+    seededGatePass = {
+      ...unsignedPass,
+      signature: signGatePass(unsignedPass),
+    };
+  }
+
   return {
     id: params.id,
     name: params.name,
@@ -50,13 +70,7 @@ function buildSeededPassport(params: {
     candleWindowHash,
     thresholdsFingerprint: evaluation.thresholdsFingerprint,
     gateStatus: evaluation.passed ? "PASS" : "FAIL",
-    gatePass: evaluation.gatePass
-      ? {
-          ...evaluation.gatePass,
-          id: `gp_${params.id.replace(/[^a-z0-9]/gi, "_")}`,
-          expiresAt: "2026-12-16T23:59:59.000Z",
-        }
-      : null,
+    gatePass: seededGatePass,
     criteria: evaluation.criteria,
     holdoutSummary: {
       barCount: evaluation.holdoutMetrics.barCount,
@@ -100,6 +114,8 @@ const SEEDED_PASSPORTS: StrategyPassportRecord[] = [
   }),
 ];
 
+const SEEDED_PASSPORT_IDS = new Set(SEEDED_PASSPORTS.map((p) => p.id));
+
 // Global store survives Next.js hot reloads in dev and warm serverless invocations
 const globalStore = globalThis as unknown as {
   __temperPassports?: Map<string, StrategyPassportRecord>;
@@ -113,6 +129,10 @@ function getStore(): Map<string, StrategyPassportRecord> {
     }
   }
   return globalStore.__temperPassports;
+}
+
+export function isSeededPassportId(id: string): boolean {
+  return SEEDED_PASSPORT_IDS.has(id);
 }
 
 export function listPassports(): StrategyPassportRecord[] {
@@ -137,6 +157,9 @@ export function recordPassportAnchorSignature(
   }
   const existing = getStore().get(id);
   if (!existing) return null;
+  if (existing.solscanMemoTxSignature) {
+    throw new Error("Passport is already anchored on-chain and cannot be overwritten.");
+  }
   const updated: StrategyPassportRecord = {
     ...existing,
     solscanMemoTxSignature: cleanSig,
@@ -163,7 +186,23 @@ export async function mintPassportFromGate(params: {
       `${pool.poolAddress}:${params.timeframe}:${params.evaluation.holdoutMetrics.barCount}:${params.evaluation.scriptSha256}`
   );
   const shortHash = params.evaluation.scriptSha256.slice(0, 8);
-  const id = `${pool.ticker.toLowerCase()}-${params.timeframe}-${shortHash}`;
+  let id = `${pool.ticker.toLowerCase()}-${params.timeframe}-${shortHash}`;
+
+  const store = getStore();
+  // Never overwrite seeded passports or existing anchored passports.
+  if (SEEDED_PASSPORT_IDS.has(id) || store.get(id)?.solscanMemoTxSignature) {
+    id = `${id}-${Date.now().toString(36).slice(-4)}`;
+  }
+
+  // Enforce bounded passport store capacity (evict oldest non-seeded entry).
+  if (!store.has(id) && store.size >= MAX_STORED_PASSPORTS) {
+    for (const [candidateId, candidate] of store.entries()) {
+      if (!candidate.seeded) {
+        store.delete(candidateId);
+        break;
+      }
+    }
+  }
 
   const simPx = Number(
     (
@@ -175,7 +214,7 @@ export async function mintPassportFromGate(params: {
 
   const record: StrategyPassportRecord = {
     id,
-    name: params.name,
+    name: params.name.trim().slice(0, 120) || "Custom Temper Strategy",
     ticker: pool.ticker,
     pairLabel: pool.pairLabel,
     poolAddress: pool.poolAddress,
@@ -211,7 +250,7 @@ export async function mintPassportFromGate(params: {
     createdAtIso: new Date().toISOString(),
   };
 
-  getStore().set(record.id, record);
+  store.set(record.id, record);
   return record;
 }
 

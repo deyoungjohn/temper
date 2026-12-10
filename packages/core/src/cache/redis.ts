@@ -12,6 +12,8 @@ interface MemoryEntry {
   expiresAtMs: number;
 }
 
+const MAX_MEMORY_ENTRIES = 1_000;
+
 class InMemoryTtlCache implements CacheClient {
   public readonly backend = "memory" as const;
   private readonly store = new Map<string, MemoryEntry>();
@@ -27,10 +29,23 @@ class InMemoryTtlCache implements CacheClient {
   }
 
   async set<T>(key: string, value: T, ttlSeconds: number): Promise<void> {
+    const now = Date.now();
+    if (!this.store.has(key) && this.store.size >= MAX_MEMORY_ENTRIES) {
+      for (const [k, entry] of this.store.entries()) {
+        if (now >= entry.expiresAtMs) {
+          this.store.delete(k);
+        }
+      }
+      while (this.store.size >= MAX_MEMORY_ENTRIES) {
+        const oldestKey = this.store.keys().next().value;
+        if (oldestKey === undefined) break;
+        this.store.delete(oldestKey);
+      }
+    }
     const ttlMs = Math.max(0, ttlSeconds) * 1000;
     this.store.set(key, {
       value,
-      expiresAtMs: Date.now() + ttlMs,
+      expiresAtMs: now + ttlMs,
     });
   }
 
@@ -61,7 +76,9 @@ class UpstashCache implements CacheClient {
   }
 }
 
-let cachedClient: CacheClient | null = null;
+const globalCache = globalThis as typeof globalThis & {
+  __temperCacheClient?: CacheClient;
+};
 
 export function createCacheClient(env: Record<string, string | undefined> = process.env): CacheClient {
   const url = env.UPSTASH_REDIS_REST_URL?.trim();
@@ -73,8 +90,8 @@ export function createCacheClient(env: Record<string, string | undefined> = proc
 }
 
 export function getCacheClient(): CacheClient {
-  if (!cachedClient) {
-    cachedClient = createCacheClient();
+  if (!globalCache.__temperCacheClient) {
+    globalCache.__temperCacheClient = createCacheClient();
   }
-  return cachedClient;
+  return globalCache.__temperCacheClient;
 }
