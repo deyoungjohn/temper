@@ -19,6 +19,7 @@ interface FirewallCheckBody {
   notionalUsd?: number;
   basisBpsOverride?: number;
   dailyLossOverride?: number;
+  poolLiquidityOverride?: number;
 }
 
 export async function POST(request: Request) {
@@ -72,7 +73,7 @@ export async function POST(request: Request) {
     },
     gatePass,
     {
-      poolLiquidityUsd: pool?.snapshotLiquidityUsd ?? 0,
+      poolLiquidityUsd: typeof body.poolLiquidityOverride === "number" ? body.poolLiquidityOverride : (pool?.snapshotLiquidityUsd ?? 0),
       basisBps,
       estimatedSlippageBps: ladder.points[1]?.priceImpactBps ?? 5,
       dailyRealizedLossUsd,

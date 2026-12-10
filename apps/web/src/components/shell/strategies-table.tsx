@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, Check, ChevronRight, Copy, ShieldAlert, ShieldCheck } from "lucide-react";
 import { playTabTick } from "@/lib/sound";
 import { cn } from "@/lib/utils";
+import { MotionPagination } from "@/components/motion/pagination";
 
 export interface StrategyRegistryRow {
   id: string;
@@ -25,6 +26,9 @@ export interface StrategyRegistryRow {
 export function StrategiesTable({ rows }: { rows: StrategyRegistryRow[] }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
+  const visibleRows = rows.slice((page - 1) * pageSize, page * pageSize);
 
   const toggleRow = (id: string) => {
     playTabTick();
@@ -53,7 +57,7 @@ export function StrategiesTable({ rows }: { rows: StrategyRegistryRow[] }) {
       </div>
 
       {/* Expandable Rows */}
-      {rows.map((row) => {
+      {visibleRows.map((row) => {
         const isOpen = expandedId === row.id;
         const isError = row.errors > 0;
         const isWarn = !isError && row.warnings > 0;
@@ -201,6 +205,16 @@ export function StrategiesTable({ rows }: { rows: StrategyRegistryRow[] }) {
           </div>
         );
       })}
+      {rows.length > pageSize && (
+        <div className="pt-2">
+          <MotionPagination
+            page={page}
+            totalItems={rows.length}
+            pageSize={pageSize}
+            onPageChange={setPage}
+          />
+        </div>
+      )}
     </div>
   );
 }
