@@ -137,10 +137,10 @@ export function TemperChart({
     const basisEl = showBasisPane ? basisContainerRef.current : null;
     if (!mainEl || bars.length === 0) return;
 
-    const bgHex = isDark ? "#131722" : "#ffffff";
-    const textHex = isDark ? "#9598a1" : "#787b86";
-    const gridHex = isDark ? "rgba(42, 46, 57, 0.55)" : "rgba(224, 227, 235, 0.7)";
-    const borderHex = isDark ? "#2a2e39" : "#e0e3eb";
+    const bgHex = isDark ? "#0e0e11" : "#ffffff";
+    const textHex = isDark ? "#8e8e93" : "#787b86";
+    const gridHex = isDark ? "rgba(38, 38, 44, 0.55)" : "rgba(224, 227, 235, 0.7)";
+    const borderHex = isDark ? "#222227" : "#e0e3eb";
 
     const commonLayout = {
       background: { type: ColorType.Solid, color: bgHex },

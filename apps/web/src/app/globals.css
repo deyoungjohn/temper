@@ -54,46 +54,46 @@
 }
 
 :root[data-theme="dark"] {
-  /* TradingView Dark Theme — Midnight Slate #131722 + Elevated #1E222D */
-  --bg: #131722;
-  --bg-soft: #181c27;
-  --surface: #1e222d;
-  --surface-2: #2a2e39;
-  --surface-dark: #131722;
-  --surface-dark-elevated: #1e222d;
-  --text: #d1d4dc;
-  --muted: #787b86;
-  --muted-soft: #5d606b;
-  --border: #2a2e39;
-  --border-soft: #222631;
+  /* True Obsidian Dark Theme — Carbon #09090B canvas + Elevated #121215 cards */
+  --bg: #09090b;
+  --bg-soft: #0e0e11;
+  --surface: #121215;
+  --surface-2: #1a1a1f;
+  --surface-dark: #09090b;
+  --surface-dark-elevated: #121215;
+  --text: #f5f5f7;
+  --muted: #8e8e93;
+  --muted-soft: #636366;
+  --border: #222227;
+  --border-soft: #1a1a1f;
 
-  /* TradingView Electric Blue pops cleanly on #131722 / #1E222D */
-  --accent: #2962ff;
-  --accent-hover: #1e53e5;
+  /* High-Contrast Electric Blue */
+  --accent: #1d6bff;
+  --accent-hover: #1558d6;
   --accent-ink: #ffffff;
   --accent-text: #5b9cf6;
 
   --link: #5b9cf6;
-  --link-secondary: #2962ff;
-  --link-bright: #5b9cf6;
+  --link-secondary: #1d6bff;
+  --link-bright: #7cb3ff;
 
-  /* Subtle dark TradingView blue hero glow */
-  --sky-light: rgba(41, 98, 255, 0.22);
-  --sky-mid: rgba(8, 153, 129, 0.12);
+  /* Subtle dark hero glow */
+  --sky-light: rgba(29, 107, 255, 0.18);
+  --sky-mid: rgba(8, 153, 129, 0.08);
 
-  --success: #089981;
-  --success-bg: rgba(8, 153, 129, 0.18);
-  --warn: #fb8c00;
-  --warn-bg: rgba(251, 140, 0, 0.18);
+  --success: #16c784;
+  --success-bg: rgba(22, 199, 132, 0.14);
+  --warn: #f59e0b;
+  --warn-bg: rgba(245, 158, 11, 0.14);
   --preview: #9575ff;
-  --preview-bg: rgba(123, 97, 255, 0.18);
+  --preview-bg: rgba(149, 117, 255, 0.15);
   --danger: #f23645;
-  --danger-bg: rgba(242, 54, 69, 0.18);
+  --danger-bg: rgba(242, 54, 69, 0.15);
   --info: #5b9cf6;
-  --info-bg: rgba(41, 98, 255, 0.18);
-  --scrim: rgba(9, 12, 20, 0.78);
+  --info-bg: rgba(29, 107, 255, 0.16);
+  --scrim: rgba(0, 0, 0, 0.8);
 
-  --card-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+  --card-shadow: 0 8px 28px rgba(0, 0, 0, 0.48);
 }
 
 html {

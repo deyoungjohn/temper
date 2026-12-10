@@ -1,14 +1,15 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import {
   Check,
-  ChevronDown,
-  ChevronUp,
   Copy,
+  ExternalLink,
   FileCode2,
   ShieldAlert,
   ShieldCheck,
+  X,
 } from "lucide-react";
 import type { LintReport } from "@temper/core";
 import type { PineExecutionResult } from "@temper/core/pine";
@@ -140,6 +141,15 @@ export function PineCodeEditor({
   }, [lintReport]);
 
   const totalIssues = lintReport.diagnostics.length + compileErrors.length;
+
+  useEffect(() => {
+    if (!diagnosticsOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDiagnosticsOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [diagnosticsOpen]);
 
   const syncScroll = () => {
     const ta = textareaRef.current;
@@ -341,57 +351,16 @@ export function PineCodeEditor({
         </div>
       </div>
 
-      {/* Folded Compact Static Linter & IDE Status Bar (docked inside the editor card) */}
+      {/* Compact Static Linter & IDE Status Bar — clicks open forensic modal */}
       <div className="border-t border-line bg-bg-soft/90">
-        {diagnosticsOpen && totalIssues > 0 && (
-          <div className="max-h-36 space-y-1.5 overflow-y-auto border-b border-line p-2.5 text-[11px]">
-            {lintReport.diagnostics.map((d, idx) => (
-              <div
-                key={`${d.ruleId}-${d.line}-${idx}`}
-                className={`rounded-[7px] border px-2.5 py-1.5 ${
-                  d.severity === "ERROR"
-                    ? "border-danger/30 bg-danger-bg/60"
-                    : "border-warn/30 bg-warn-bg/60"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2 font-mono">
-                  <span
-                    className={`font-semibold ${
-                      d.severity === "ERROR" ? "text-danger" : "text-warn"
-                    }`}
-                  >
-                    [{d.severity}] {d.ruleId}
-                  </span>
-                  <span className="text-muted">
-                    Ln {d.line}:{d.column}
-                  </span>
-                </div>
-                <p className="mt-0.5 text-fg">{d.message}</p>
-              </div>
-            ))}
-            {compileErrors.map((e, i) => (
-              <div
-                key={`ce-${i}`}
-                className="rounded-[7px] border border-danger/30 bg-danger-bg/60 px-2.5 py-1.5 font-mono text-danger"
-              >
-                Compile Error {e.line ? `(Ln ${e.line})` : ""}: {e.message}
-              </div>
-            ))}
-          </div>
-        )}
-
         <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-[11px]">
           <button
             type="button"
             onClick={() => {
-              if (totalIssues > 0) {
-                playTabTick();
-                setDiagnosticsOpen((v) => !v);
-              }
+              playTabTick();
+              setDiagnosticsOpen(true);
             }}
-            className={`inline-flex items-center gap-1.5 font-medium ${
-              totalIssues > 0 ? "cursor-pointer hover:underline" : "cursor-default"
-            } ${
+            className={`inline-flex cursor-pointer items-center gap-1.5 font-medium transition-opacity hover:opacity-85 ${
               lintReport.blocksLiveGate || compileErrors.length > 0
                 ? "text-danger"
                 : lintReport.warningCount > 0
@@ -410,11 +379,7 @@ export function PineCodeEditor({
                 <span>
                   Static Linter: {totalIssues} diagnostic{totalIssues === 1 ? "" : "s"}
                 </span>
-                {diagnosticsOpen ? (
-                  <ChevronDown className="size-3.5" />
-                ) : (
-                  <ChevronUp className="size-3.5" />
-                )}
+                <ExternalLink className="size-3 opacity-80" />
               </>
             )}
           </button>
@@ -428,6 +393,136 @@ export function PineCodeEditor({
           </div>
         </div>
       </div>
+
+      {/* Static Linter Diagnostics Modal */}
+      <AnimatePresence>
+        {diagnosticsOpen ? (
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="static-linter-modal-title"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            onClick={() => setDiagnosticsOpen(false)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 6 }}
+              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              onClick={(e) => e.stopPropagation()}
+              className="flex max-h-[80vh] w-full max-w-xl flex-col overflow-hidden rounded-[16px] border border-line bg-surface shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+            >
+              <div className="flex items-center justify-between gap-3 border-b border-line bg-bg-soft px-5 py-3.5">
+                <div className="flex items-center gap-2.5">
+                  {totalIssues === 0 ? (
+                    <span className="inline-flex size-8 items-center justify-center rounded-[10px] bg-success-bg text-success">
+                      <ShieldCheck className="size-4" />
+                    </span>
+                  ) : (
+                    <span
+                      className={`inline-flex size-8 items-center justify-center rounded-[10px] ${
+                        lintReport.blocksLiveGate || compileErrors.length > 0
+                          ? "bg-danger-bg text-danger"
+                          : "bg-warn-bg text-warn"
+                      }`}
+                    >
+                      <ShieldAlert className="size-4" />
+                    </span>
+                  )}
+                  <div>
+                    <h3
+                      id="static-linter-modal-title"
+                      className="text-sm font-semibold text-fg"
+                    >
+                      Static Pine Forensic Audit
+                    </h3>
+                    <p className="text-[11px] text-muted">
+                      {fileSlug} · {lintReport.errorCount} error
+                      {lintReport.errorCount === 1 ? "" : "s"}, {lintReport.warningCount} warning
+                      {lintReport.warningCount === 1 ? "" : "s"}
+                      {compileErrors.length > 0
+                        ? `, ${compileErrors.length} compile error${compileErrors.length === 1 ? "" : "s"}`
+                        : ""}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setDiagnosticsOpen(false)}
+                  aria-label="Close diagnostics modal"
+                  className="inline-flex size-8 items-center justify-center rounded-[8px] border border-line bg-surface-2 text-muted transition-colors hover:text-fg"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+
+              <div className="flex-1 space-y-2.5 overflow-y-auto p-5">
+                {totalIssues === 0 ? (
+                  <div className="rounded-control border border-success/25 bg-success-bg/50 p-4 text-xs text-fg">
+                    <div className="font-semibold text-success">
+                      Zero lookahead, repainting, or unbounded-risk issues detected.
+                    </div>
+                    <p className="mt-1 text-muted">
+                      This script clears Temper&apos;s static AST checks and is eligible for the 7-Point Pre-Flight Gate.
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    {lintReport.diagnostics.map((d, idx) => (
+                      <div
+                        key={`${d.ruleId}-${d.line}-${idx}`}
+                        className={`rounded-control border p-3.5 text-xs ${
+                          d.severity === "ERROR"
+                            ? "border-danger/30 bg-danger-bg/50"
+                            : "border-warn/30 bg-warn-bg/50"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 font-mono">
+                          <span
+                            className={`font-semibold ${
+                              d.severity === "ERROR" ? "text-danger" : "text-warn"
+                            }`}
+                          >
+                            [{d.severity}] {d.ruleId}
+                          </span>
+                          <span className="rounded bg-surface px-2 py-0.5 text-[10px] text-muted">
+                            Ln {d.line}:{d.column}
+                          </span>
+                        </div>
+                        <p className="mt-1.5 leading-relaxed text-fg">{d.message}</p>
+                      </div>
+                    ))}
+                    {compileErrors.map((e, i) => (
+                      <div
+                        key={`ce-${i}`}
+                        className="rounded-control border border-danger/30 bg-danger-bg/50 p-3.5 font-mono text-xs text-danger"
+                      >
+                        Compile Error {e.line ? `(Ln ${e.line})` : ""}: {e.message}
+                      </div>
+                    ))}
+                  </>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between border-t border-line bg-bg-soft px-5 py-3 text-[11px] text-muted">
+                <span>Press Esc or click outside to close</span>
+                <button
+                  type="button"
+                  onClick={() => setDiagnosticsOpen(false)}
+                  className="rounded-control bg-accent px-3.5 py-1.5 text-xs font-medium text-accent-ink transition-colors hover:bg-accent-hover"
+                >
+                  Done
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </div>
   );
 }
