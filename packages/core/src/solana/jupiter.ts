@@ -7,7 +7,10 @@ import {
   TransactionMessage,
   VersionedTransaction,
 } from "@solana/web3.js";
-import { buildMemoInstruction, type TemperMemoReceipt } from "./memo.js";
+import { buildMemoInstruction, serializeMemoReceipt, type TemperMemoReceipt } from "./memo.js";
+
+const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+const FALLBACK_BLOCKHASH = "11111111111111111111111111111111";
 
 export interface JupiterQuoteResponse {
   inputMint: string;
@@ -43,6 +46,20 @@ function getJupiterBaseUrl(override?: string): string {
   return raw.includes("quote-api.jup.ag") ? "https://api.jup.ag/swap/v1" : raw;
 }
 
+function resolveJupiterEndpoint(baseUrl: string, leaf: "quote" | "swap-instructions"): string {
+  if (baseUrl.endsWith("/swap/v1") || baseUrl.endsWith("/v6")) {
+    return `${baseUrl}/${leaf}`;
+  }
+  return `${baseUrl}/swap/v1/${leaf}`;
+}
+
+function getJupiterHeaders(extra?: Record<string, string>): Record<string, string> {
+  const headers: Record<string, string> = { accept: "application/json", ...extra };
+  const apiKey = process.env.JUPITER_API_KEY?.trim();
+  if (apiKey) headers["x-api-key"] = apiKey;
+  return headers;
+}
+
 export function loadScopedPolicyKeypair(secretKeyJson?: string): Keypair {
   const raw = (secretKeyJson ?? process.env.EXECUTION_WALLET_SECRET_KEY ?? "").trim();
   if (!raw) {
@@ -71,11 +88,12 @@ export async function fetchJupiterQuote(params: {
   const baseUrl = getJupiterBaseUrl(params.jupiterBaseUrl);
   const fetchFn = params.fetchFn ?? fetch;
   const slippage = params.slippageBps ?? 50;
-  const url = `${baseUrl}/v6/quote?inputMint=${params.inputMint}&outputMint=${params.outputMint}&amount=${Math.round(
+  const endpoint = resolveJupiterEndpoint(baseUrl, "quote");
+  const url = `${endpoint}?inputMint=${params.inputMint}&outputMint=${params.outputMint}&amount=${Math.round(
     params.amountBaseUnits
   )}&slippageBps=${slippage}`;
 
-  const res = await fetchFn(url, { headers: { accept: "application/json" } });
+  const res = await fetchFn(url, { headers: getJupiterHeaders() });
   if (!res.ok) {
     throw new Error(`Jupiter quote HTTP ${res.status}`);
   }
@@ -90,12 +108,10 @@ export async function fetchJupiterSwapInstructions(params: {
 }): Promise<JupiterSwapInstructionsResponse> {
   const baseUrl = getJupiterBaseUrl(params.jupiterBaseUrl);
   const fetchFn = params.fetchFn ?? fetch;
-  const res = await fetchFn(`${baseUrl}/v6/swap-instructions`, {
+  const endpoint = resolveJupiterEndpoint(baseUrl, "swap-instructions");
+  const res = await fetchFn(endpoint, {
     method: "POST",
-    headers: {
-      "content-type": "application/json",
-      accept: "application/json",
-    },
+    headers: getJupiterHeaders({ "content-type": "application/json" }),
     body: JSON.stringify({
       quoteResponse: params.quoteResponse,
       userPublicKey: params.userPublicKey,
@@ -119,6 +135,21 @@ function deserializeInstruction(ix: JupiterSerializedInstruction): TransactionIn
     })),
     data: Buffer.from(ix.data, "base64"),
   });
+}
+
+export function buildMemoAnchorTransaction(params: {
+  payer: PublicKey;
+  receipt: TemperMemoReceipt;
+  recentBlockhash: string;
+}): VersionedTransaction {
+  const memoIx = buildMemoInstruction(params.receipt, params.payer);
+  const messageV0 = new TransactionMessage({
+    payerKey: params.payer,
+    recentBlockhash: params.recentBlockhash,
+    instructions: [memoIx],
+  }).compileToV0Message();
+
+  return new VersionedTransaction(messageV0);
 }
 
 export async function buildVersionedSwapWithMemo(params: {
@@ -169,6 +200,82 @@ export async function buildVersionedSwapWithMemo(params: {
   }).compileToV0Message(lookupTableAccounts);
 
   return new VersionedTransaction(messageV0);
+}
+
+export async function buildBlinkMirrorTransaction(params: {
+  account: string;
+  outputMint?: string;
+  amountUsd: number;
+  receipt: TemperMemoReceipt;
+  mode?: "mirror" | "anchor";
+  rpcUrl?: string;
+  jupiterBaseUrl?: string;
+  fetchFn?: typeof fetch;
+}): Promise<{
+  transactionBase64: string;
+  txKind: "jupiter-swap-with-memo" | "spl-memo-v2-anchor";
+  memoBytes: number;
+  recentBlockhash: string;
+}> {
+  const payer = new PublicKey(params.account);
+  const serializedMemo = serializeMemoReceipt(params.receipt);
+  const memoBytes = Buffer.byteLength(serializedMemo, "utf8");
+  const rpcUrl = params.rpcUrl ?? process.env.SOLANA_RPC_URL ?? "https://api.mainnet-beta.solana.com";
+  const connection = new Connection(rpcUrl, "confirmed");
+
+  if (params.mode !== "anchor" && params.outputMint) {
+    try {
+      const quoteResponse = await fetchJupiterQuote({
+        inputMint: USDC_MINT,
+        outputMint: params.outputMint,
+        amountBaseUnits: Math.round(params.amountUsd * 1_000_000),
+        slippageBps: 50,
+        jupiterBaseUrl: params.jupiterBaseUrl,
+        fetchFn: params.fetchFn,
+      });
+      const swapInstructions = await fetchJupiterSwapInstructions({
+        quoteResponse,
+        userPublicKey: payer.toBase58(),
+        jupiterBaseUrl: params.jupiterBaseUrl,
+        fetchFn: params.fetchFn,
+      });
+      const vtx = await buildVersionedSwapWithMemo({
+        connection,
+        payer,
+        swapInstructions,
+        receipt: params.receipt,
+      });
+      return {
+        transactionBase64: Buffer.from(vtx.serialize()).toString("base64"),
+        txKind: "jupiter-swap-with-memo",
+        memoBytes,
+        recentBlockhash: vtx.message.recentBlockhash,
+      };
+    } catch {
+      // Fall back cleanly to a valid SPL Memo v2 VersionedTransaction anchor
+    }
+  }
+
+  let recentBlockhash = FALLBACK_BLOCKHASH;
+  try {
+    const latest = await connection.getLatestBlockhash("confirmed");
+    recentBlockhash = latest.blockhash;
+  } catch {
+    // Offline/sandbox fallback keeps valid base58 blockhash for deterministic serialization
+  }
+
+  const vtx = buildMemoAnchorTransaction({
+    payer,
+    receipt: params.receipt,
+    recentBlockhash,
+  });
+
+  return {
+    transactionBase64: Buffer.from(vtx.serialize()).toString("base64"),
+    txKind: "spl-memo-v2-anchor",
+    memoBytes,
+    recentBlockhash,
+  };
 }
 
 export async function executeScopedSwapWithMemo(params: {

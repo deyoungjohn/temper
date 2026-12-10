@@ -13,6 +13,7 @@ import {
 import { getPassportById } from "@temper/core";
 import { MarketingNavbar } from "@/components/marketing/navbar";
 import { MarketingFooter } from "@/components/marketing/footer";
+import { PassportAnchorActions } from "@/components/PassportAnchorActions";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +36,7 @@ const HONESTY_ROWS = [
   {
     property: "Non-Custodial Execution (Zero Custom Anchor)",
     type: "Enforced by Code",
-    detail: "Routes through Jupiter v6 + standard SPL Memo v2 program.",
+    detail: "Routes through Jupiter Swap V1 + standard SPL Memo v2 program.",
   },
   {
     property: "Historical Holdout Return & Drawdown",
@@ -154,6 +155,11 @@ export default async function PublicPassportPage({
               </div>
             </div>
           </div>
+
+          <PassportAnchorActions
+            passportId={passport.id}
+            initialSignature={passport.solscanMemoTxSignature}
+          />
         </section>
 
         {/* 7-Point Holdout Gate Scorecard + 3-Way Shadow Reality Check */}

@@ -89,6 +89,6 @@ test("Strategy Passports and Solana Actions / Blinks metadata adhere to spec", (
 
   const action = buildSolanaActionMetadata(nvda, "https://temper.incepture.dev");
   assert.equal(action.type, "action");
-  assert.equal(action.links.actions.length, 3);
+  assert.equal(action.links.actions.length, 4);
   assert.ok(action.links.actions[0]!.href.includes("/api/actions/mirror/nvda-us-session-v1"));
 });
