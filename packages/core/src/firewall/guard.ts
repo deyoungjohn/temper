@@ -31,16 +31,29 @@ export const ALLOWLISTED_XSTOCKS_MINTS: Record<string, string> = {
   AAPLx: "XsbEhLAtcf6HdfpFZ5xEMdqW8nfAvcsP5bdudRLJzJp",
 };
 
-// Allowlisted Solana blue-chip SPL mints with deep DEX liquidity
-export const ALLOWLISTED_SOLANA_BLUECHIP_MINTS: Record<string, string> = {
-  JUP: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
-  BONK: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
-  WIF: "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm",
+// Extended allowlisted tokenized equity mints (Top 15 xStocks + PreStocks)
+export const ALLOWLISTED_EXTENDED_EQUITY_MINTS: Record<string, string> = {
+  SPCXx: "Xs3oZwbHvqis4NYcf4YKWmEia2eC84wSiVrcYcTqpH8",
+  GOOGLx: "XsCPL9dNWBMvFtTmwcCA5v3xWPSMEBCszbQdiLLq6aN",
+  GLDx: "Xsv9hRk1z5ystj9MhnA7Lq4vjSsLwzL2nxrwmwtD3re",
+  MSFTx: "XspzcW1PRtgf6Wj92HCiZdjzKCyFekVD8P5Ueh3dRMX",
+  AVGOx: "XsgSaSvNSqLTtFuyWPBhK9196Xb9Bbdyjj4fH3cPJGo",
+  OPENAI: "PreweJYECqtQwBtpxHL171nL2K6umo692gTm7Q3rpgF",
+  ANTHROPIC: "Pren1FvFX6J3E4kXhJuCiAD5aDmGEb7qJRncwA8Lkhw",
+  NEURALINK: "PrekqLJvJ3qVdXmBGDiexvwUTF4rLFDa6HWS4HJbw9S",
+  FIGUREAI: "PreZad18qfPtbxNpMtMuAuX2zVpvkEU8DnJx56faCWd",
+  ANDURIL: "PresTj4Yc2bAR197Er7wz4UUKSfqt6FryBEdAriBoQB",
+  KALSHI: "PreLWGkkeqG1s4HEfFZSy9moCrJ7btsHuUtfcCeoRua",
+  DATABRICKS: "PreDc2cmtrna6MC8z6pYMoQJbbJGAuimCK3AxQ81ZpQ",
+  POLYMARKET: "Pre8AREmFPtoJFT8mQSXQLh56cwJmM7CFDRuoGBZiUP",
+  OURA: "Pre9atBqkocK1QngFy7Q7zvyQictEFpXdLi6bZ2qnYy",
+  SPACEX: "PreANxuXjsy2pvisWWMNB6YaJNzr7681wJJr2rHsfTh",
+  XAI: "PreC1KtJ1sBPPqaeeqL6Qb15GTLCYVvyYEwxhdfTwfx",
 };
 
 export const ALLOWLISTED_ALL_MINTS: Record<string, string> = {
   ...ALLOWLISTED_XSTOCKS_MINTS,
-  ...ALLOWLISTED_SOLANA_BLUECHIP_MINTS,
+  ...ALLOWLISTED_EXTENDED_EQUITY_MINTS,
 };
 
 export const DEFAULT_RISK_POLICY: RiskPolicy = {

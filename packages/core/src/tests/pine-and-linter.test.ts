@@ -96,7 +96,7 @@ test("OpenPineScript executes deterministically on NVDAx 1h fixture candles", ()
   assert.deepEqual(run1.performance, run2.performance);
 });
 
-test("OpenPineScript preserves exact prices and non-zero PnL on sub-penny Solana tokens like BONK", () => {
+test("OpenPineScript preserves exact prices and non-zero PnL on sub-dollar fractional equity tokens", () => {
   const naive = getPinePresetById("nasdaq-ema-naive");
   assert.ok(naive);
   const baseTs = 1764000000;
@@ -111,10 +111,10 @@ test("OpenPineScript preserves exact prices and non-zero PnL on sub-penny Solana
       volume: 50000,
     };
   });
-  const res = runPineBacktest(naive.source, candles, { symbol: "BONK/USDC", timeframe: "1h" });
+  const res = runPineBacktest(naive.source, candles, { symbol: "FRACx/USDC", timeframe: "1h" });
   assert.equal(res.ok, true);
-  assert.ok(res.trades.length >= 1, "Expected at least 1 closed BONK trade");
+  assert.ok(res.trades.length >= 1, "Expected at least 1 closed fractional equity trade");
   assert.ok(res.trades[0]!.entryPrice > 0.00001 && res.trades[0]!.entryPrice < 0.0001);
   assert.ok(res.trades[0]!.exitPrice > 0.00001 && res.trades[0]!.exitPrice < 0.0001);
-  assert.notEqual(res.performance?.netProfit, 0, "Sub-penny BONK PnL must not round to 0");
+  assert.notEqual(res.performance?.netProfit, 0, "Sub-dollar fractional equity PnL must not round to 0");
 });

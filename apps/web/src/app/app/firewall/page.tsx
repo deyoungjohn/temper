@@ -3,10 +3,9 @@ import Link from "next/link";
 import { FileCheck2, Lock, ShieldAlert, ShieldCheck } from "lucide-react";
 import {
   ALLOWLISTED_ALL_MINTS,
-  CURATED_MARKETS_UNIVERSE,
+  CURATED_EQUITY_POOLS,
   DEFAULT_GATE_THRESHOLDS,
   PINE_PRESETS,
-  VERIFIED_XSTOCKS_POOLS,
   computeThresholdsFingerprint,
   sha256Hex,
   signGatePass,
@@ -26,14 +25,15 @@ export const metadata: Metadata = {
 
 export default async function FirewallPage() {
   const allowlistedCount = Object.keys(ALLOWLISTED_ALL_MINTS).length;
-  const xStocksCount = VERIFIED_XSTOCKS_POOLS.length;
+  const xStocksCount = CURATED_EQUITY_POOLS.filter((p) => p.issuer !== "PreStocks").length;
+  const preStocksCount = CURATED_EQUITY_POOLS.filter((p) => p.issuer === "PreStocks").length;
   const guardedSource = PINE_PRESETS[1]?.source ?? PINE_PRESETS[0]!.source;
   const validScriptSha256 = sha256Hex(guardedSource);
   const thresholdsFingerprint = computeThresholdsFingerprint(DEFAULT_GATE_THRESHOLDS);
 
   const now = Date.now();
   const signedGatePasses: Record<string, GatePass> = {};
-  for (const pool of CURATED_MARKETS_UNIVERSE) {
+  for (const pool of CURATED_EQUITY_POOLS) {
     const unsignedPass: Omit<GatePass, "signature"> = {
       id: `gp_workbench_${pool.poolAddress.slice(0, 6)}`,
       scriptSha256: validScriptSha256,
@@ -81,7 +81,7 @@ export default async function FirewallPage() {
           icon={ShieldAlert}
           label="Allowlisted Mints"
           value={allowlistedCount}
-          sublabel={`${xStocksCount} xStocks + SOL, JUP, BONK, WIF & USDC`}
+          sublabel={`${xStocksCount} xStocks + ${preStocksCount} PreStocks + quote mints`}
         />
         <KpiCard
           icon={FileCheck2}
@@ -97,7 +97,7 @@ export default async function FirewallPage() {
         description="Adjust any market or policy lever below to execute a real server-side POST /api/firewall/check and inspect the resulting block reason or SPL Memo v2 receipt."
       >
         <FirewallWorkbench
-          pools={[...CURATED_MARKETS_UNIVERSE]}
+          pools={[...CURATED_EQUITY_POOLS]}
           validScriptSha256={validScriptSha256}
           thresholdsFingerprint={thresholdsFingerprint}
           signedGatePasses={signedGatePasses}

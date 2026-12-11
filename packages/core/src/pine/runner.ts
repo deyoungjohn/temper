@@ -142,7 +142,7 @@ export function runPineBacktest(
     };
   }
 
-  // OpenPineScript quantizes order fills to 0.01 mintick; scale sub-dollar assets (e.g. BONK) up cleanly
+  // OpenPineScript quantizes order fills to 0.01 mintick; scale sub-dollar assets (e.g. fractional equity tokens) up cleanly
   const positiveCloses = candles
     .map((c) => c.close)
     .filter((v) => Number.isFinite(v) && v > 0)

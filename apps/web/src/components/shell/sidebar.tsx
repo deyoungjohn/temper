@@ -6,7 +6,6 @@ import {
   PanelLeft,
   Search,
   Sparkles,
-  X,
 } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
@@ -45,7 +44,7 @@ function WorkspaceMenu({
       >
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="grid size-7 shrink-0 place-items-center rounded-full bg-accent text-[11px] font-semibold text-accent-ink">
-            SOL
+            EQ
           </span>
           {collapsed ? null : (
             <span className="flex min-w-0 flex-col leading-tight">
@@ -135,6 +134,7 @@ function SidebarBody({
               ticker: string;
               pairLabel: string;
               dex: string;
+              issuer?: string;
               snapshotVolume24hUsd: number;
               globalRefSymbol: string;
             }>;
@@ -145,9 +145,15 @@ function SidebarBody({
             json.pools.map((pool) => ({
               value: pool.poolAddress,
               label: pool.pairLabel,
-              description: `${pool.dex} · ${pool.poolAddress.slice(0, 8)}…`,
+              description: `${pool.issuer ?? "xStocks"} · ${pool.dex}`,
               badge: `$${(pool.snapshotVolume24hUsd / 1000).toFixed(0)}K`,
-              keywords: [pool.ticker, pool.globalRefSymbol, pool.poolAddress, "solana", "xstocks"],
+              keywords: [
+                pool.ticker,
+                pool.globalRefSymbol,
+                pool.poolAddress,
+                pool.issuer ?? "xStocks",
+                "equities",
+              ],
             }))
           );
         }
@@ -179,7 +185,7 @@ function SidebarBody({
       },
       {
         value: "pools",
-        label: "Pools",
+        label: "Equities",
         icon: <Globe className="size-3.5 text-success" />,
         items: suggestedPools,
         search: async (q, signal) => {
@@ -214,7 +220,7 @@ function SidebarBody({
               <span className="truncate text-[15px] font-semibold tracking-[-0.02em] text-fg">
                 Temper
               </span>
-              <span className="truncate text-xs text-muted">Solana Risk Engine</span>
+              <span className="truncate text-xs text-muted">Equity Risk Engine</span>
             </span>
           )}
         </Link>
@@ -246,8 +252,8 @@ function SidebarBody({
         <GlassSearch
           compact
           layers={sidebarSearchLayers}
-          label="Search pages and Solana pools"
-          placeholder="Search pages or Solana pools…"
+          label="Search pages and tokenized equity pools"
+          placeholder="Search pages or equities…"
           onQueryChange={setQuery}
           onAction={(item, layer) => {
             if (layer.value === "pools") {
@@ -275,7 +281,7 @@ function SidebarBody({
               input.focus();
             }
           }}
-          empty="No matching pages or pools."
+          empty="No matching pages or equity pools."
         />
       )}
 
@@ -345,7 +351,7 @@ export function MobileNav() {
             <span className="truncate text-[15px] font-semibold tracking-[-0.02em] text-fg">
               Temper
             </span>
-            <span className="truncate text-xs text-muted">Solana Risk Engine</span>
+            <span className="truncate text-xs text-muted">Equity Risk Engine</span>
           </span>
         </Link>
         <div className="flex items-center gap-2">

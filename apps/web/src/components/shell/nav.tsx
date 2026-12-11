@@ -25,7 +25,7 @@ export type ShellNavItem = {
 export const MAIN_NAV: ShellNavItem[] = [
   { href: "/app", label: "Terminal", icon: Activity },
   { href: "/app/strategies", label: "Strategies", icon: Code2 },
-  { href: "/app/markets", label: "xStocks Markets", icon: Layers },
+  { href: "/app/markets", label: "Equity Markets", icon: Layers },
   { href: "/app/firewall", label: "Risk Firewall", icon: ShieldAlert },
   { href: "/app/passports", label: "Passports", icon: BadgeCheck },
 ];

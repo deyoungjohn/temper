@@ -22,7 +22,7 @@ export interface XStockPoolConfig {
   snapshotLiquidityUsd: number;
   snapshotVolume24hUsd: number;
   globalRefSymbol: string;
-  category?: "xstocks" | "solana";
+  issuer?: "xStocks" | "PreStocks";
 }
 
 export interface PoolMetadata {

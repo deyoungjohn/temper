@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { MarketDataClient, VERIFIED_XSTOCKS_POOLS } from "@temper/core";
+import { CURATED_EQUITY_POOLS, MarketDataClient } from "@temper/core";
 import { checkRateLimit, rateLimitExceededResponse } from "@/lib/rate-limit";
 import { MAX_POOL_SEARCH_QUERY_LEN } from "@/lib/validation";
 
@@ -29,6 +29,6 @@ export async function GET(request: Request) {
 
   return NextResponse.json({
     attribution: "Solana Onchain Telemetry",
-    pools: VERIFIED_XSTOCKS_POOLS,
+    pools: CURATED_EQUITY_POOLS,
   });
 }
