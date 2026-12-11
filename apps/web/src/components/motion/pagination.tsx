@@ -63,7 +63,7 @@ export function MotionPagination({
         className
       )}
     >
-      <span className="font-mono text-[11px] text-muted tabular-nums">
+      <span className="text-[11px] text-muted tabular-nums">
         Showing {startIdx}–{endIdx} of {totalItems} (max {safeSize}/page)
       </span>
 
@@ -96,7 +96,7 @@ export function MotionPagination({
               onClick={() => go(item)}
               aria-current={item === safePage ? "page" : undefined}
               className={cn(
-                "relative inline-flex h-7 min-w-7 items-center justify-center rounded-[7px] px-2 font-mono text-xs font-medium tabular-nums transition-colors",
+                "relative inline-flex h-7 min-w-7 items-center justify-center rounded-[7px] px-2 text-xs font-medium tabular-nums transition-colors",
                 item === safePage
                   ? "text-accent-ink"
                   : "text-muted hover:text-fg"

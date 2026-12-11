@@ -1,13 +1,30 @@
 import type { Config } from "tailwindcss";
 
+const INTER_STACK = [
+  "Inter Variable",
+  "Inter",
+  "ui-sans-serif",
+  "system-ui",
+  "-apple-system",
+  "sans-serif",
+];
+
 const config: Config = {
   darkMode: ["selector", '[data-theme="dark"]'],
   content: ["./src/**/*.{js,ts,jsx,tsx,mdx}"],
   theme: {
     extend: {
       fontFamily: {
-        sans: ["Inter", "ui-sans-serif", "system-ui", "-apple-system", "sans-serif"],
-        mono: ["ui-monospace", "SFMono-Regular", "Menlo", "Monaco", "Consolas", "monospace"],
+        sans: INTER_STACK,
+        mono: INTER_STACK,
+      },
+      fontWeight: {
+        caption: "350",
+        normal: "450",
+        medium: "550",
+        semibold: "600",
+        bold: "700",
+        extrabold: "800",
       },
       colors: {
         bg: "var(--bg)",

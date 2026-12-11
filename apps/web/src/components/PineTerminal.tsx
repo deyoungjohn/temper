@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BasisSnapshot, GateEvaluationResult, OhlcvBar, OhlcvTimeframe, PoolSearchResult, XStockPoolConfig } from "@temper/core";
-import { Activity, Globe, Layers, ShieldCheck, Sparkles } from "lucide-react";
+import { Activity, Briefcase, Globe, Layers, ShieldCheck, Sparkles } from "lucide-react";
 import { GlassSearch, type GlassSearchLayer } from "./ui/glass-search";
 import { lintPineScript, type LintReport } from "@temper/core/linter";
 import {
@@ -208,7 +208,8 @@ export function PineTerminal({
   };
 
   const terminalSearchLayers: GlassSearchLayer[] = useMemo(() => {
-    const xStocksPools = availablePools.filter((p) => p.issuer !== "PreStocks");
+    const xStocksPools = availablePools.filter((p) => (p.issuer ?? "xStocks") === "xStocks");
+    const backpackPools = availablePools.filter((p) => p.issuer === "Backpack");
     const preStocksPools = availablePools.filter((p) => p.issuer === "PreStocks");
     return [
       {
@@ -218,9 +219,21 @@ export function PineTerminal({
         items: xStocksPools.map((pool) => ({
           value: pool.poolAddress,
           label: `${pool.ticker} · ${pool.pairLabel}`,
-          description: `${pool.dex} · ${pool.poolAddress.slice(0, 8)}…`,
+          description: `${pool.dex} · ${pool.poolAddress.slice(0, 3)}...${pool.poolAddress.slice(-3)}`,
           badge: "xStocks",
           keywords: [pool.ticker, pool.globalRefSymbol, pool.poolAddress, "xstocks"],
+        })),
+      },
+      {
+        value: "backpack",
+        label: "Backpack",
+        icon: <Briefcase className="size-3.5 text-preview" />,
+        items: backpackPools.map((pool) => ({
+          value: pool.poolAddress,
+          label: `${pool.ticker} · ${pool.pairLabel}`,
+          description: `${pool.dex} · ${pool.poolAddress.slice(0, 3)}...${pool.poolAddress.slice(-3)}`,
+          badge: "Backpack",
+          keywords: [pool.ticker, pool.globalRefSymbol, pool.poolAddress, "backpack"],
         })),
       },
       {
@@ -297,7 +310,8 @@ export function PineTerminal({
     gateEval?.passed && lastEvaluatedSource !== null && source !== lastEvaluatedSource
   );
 
-  const xStocksCount = availablePools.filter((p) => p.issuer !== "PreStocks").length;
+  const xStocksCount = availablePools.filter((p) => (p.issuer ?? "xStocks") === "xStocks").length;
+  const backpackCount = availablePools.filter((p) => p.issuer === "Backpack").length;
   const preStocksCount = availablePools.filter((p) => p.issuer === "PreStocks").length;
 
   return (
@@ -328,7 +342,7 @@ export function PineTerminal({
                 compact
                 layers={terminalSearchLayers}
                 label="Search tokenized equity pool or paste address"
-                placeholder="NVDAx, SPYx, OPENAI, or pool…"
+                placeholder="NVDAx, SPCX, MU, OPENAI…"
                 onAction={async (item, layer) => {
                   if (layer.value === "onchain") {
                     const cached = searchCacheRef.current.get(item.value);
@@ -405,11 +419,11 @@ export function PineTerminal({
                     <Layers className="size-3" aria-hidden="true" />
                   </span>
                 </div>
-                <div className="mt-1.5 font-mono text-2xl font-semibold tracking-tight text-fg tabular-nums">
+                <div className="mt-1.5 text-2xl font-semibold tracking-tight text-fg tabular-nums">
                   {headerKpis.verifiedPoolCount}
                 </div>
                 <div className="mt-0.5 truncate text-[11px] text-muted">
-                  {xStocksCount} xStocks · {preStocksCount} PreStocks
+                  {xStocksCount} xStocks · {backpackCount} Backpack · {preStocksCount} PreStocks
                 </div>
               </div>
 
@@ -422,7 +436,7 @@ export function PineTerminal({
                     <Activity className="size-3" aria-hidden="true" />
                   </span>
                 </div>
-                <div className="mt-1.5 font-mono text-2xl font-semibold tracking-tight text-fg tabular-nums">
+                <div className="mt-1.5 text-2xl font-semibold tracking-tight text-fg tabular-nums">
                   {basis && basis.basisBps !== null
                     ? `${basis.basisBps >= 0 ? "+" : ""}${basis.basisBps.toFixed(1)} bps`
                     : "N/A"}
@@ -437,7 +451,7 @@ export function PineTerminal({
                     <ShieldCheck className="size-3" aria-hidden="true" />
                   </span>
                 </div>
-                <div className="mt-1.5 font-mono text-2xl font-semibold tracking-tight text-fg tabular-nums">
+                <div className="mt-1.5 text-2xl font-semibold tracking-tight text-fg tabular-nums">
                   $250K
                 </div>
                 <div className="mt-0.5 truncate text-[11px] text-muted">Min active CLMM depth</div>
@@ -447,7 +461,7 @@ export function PineTerminal({
             {workerDurationMs !== null && (
               <div className="mt-2 flex items-center justify-between border-t border-line pt-1.5 text-[11px] text-muted">
                 <span>Issuer: {selectedPool.issuer ?? "xStocks"} · {selectedPool.dex}</span>
-                <span className="font-mono tabular-nums">Worker replay: {workerDurationMs}ms</span>
+                <span className="tabular-nums">Worker replay: {workerDurationMs}ms</span>
               </div>
             )}
           </div>
@@ -537,7 +551,7 @@ export function PineTerminal({
             </TabsTrigger>
             <TabsTrigger value="fills" className="gap-1.5 px-3 py-1.5 text-xs">
               Simulated Fills
-              <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-muted">
+              <span className="rounded-full bg-surface-2 px-1.5 py-0.5 text-[10px] text-muted">
                 {execResult?.trades.length ?? 0}
               </span>
             </TabsTrigger>
@@ -603,23 +617,23 @@ export function PineTerminal({
                         <tbody className="divide-y divide-line">
                           {pageRows.map((t, idx) => (
                             <tr key={`${t.id}-${idx}`} className="hover:bg-surface-2/60">
-                              <td className="px-4 py-2.5 font-mono font-semibold uppercase text-success">
+                              <td className="px-4 py-2.5 font-semibold uppercase text-success">
                                 {t.direction}
                               </td>
-                              <td className="px-4 py-2.5 font-mono text-muted">
+                              <td className="px-4 py-2.5 text-muted">
                                 {new Date(t.entryTime * 1000)
                                   .toISOString()
                                   .slice(0, 16)
                                   .replace("T", " ")}
                               </td>
-                              <td className="px-4 py-2.5 text-right font-mono text-fg tabular-nums">
+                              <td className="px-4 py-2.5 text-right text-fg tabular-nums">
                                 {formatTradePrice(t.entryPrice)}
                               </td>
-                              <td className="px-4 py-2.5 text-right font-mono text-fg tabular-nums">
+                              <td className="px-4 py-2.5 text-right text-fg tabular-nums">
                                 {formatTradePrice(t.exitPrice)}
                               </td>
                               <td
-                                className={`px-4 py-2.5 text-right font-mono font-medium tabular-nums ${
+                                className={`px-4 py-2.5 text-right font-medium tabular-nums ${
                                   t.pnl >= 0 ? "text-success" : "text-danger"
                                 }`}
                               >

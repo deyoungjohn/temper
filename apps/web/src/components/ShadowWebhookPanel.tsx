@@ -1,4 +1,5 @@
 "use client";
+import { formatFirewallReason } from "@/lib/ui-labels";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -205,12 +206,12 @@ export function ShadowWebhookPanel({
             <Webhook className="size-3.5 text-accent" />
             <span>TradingView Webhook &amp; Parallel Shadow Mode</span>
             {webhookMode === "LIVE_TRADINGVIEW" ? (
-              <span className="inline-flex items-center gap-1 rounded-pill border border-success/40 bg-success-bg px-2 py-0.5 font-mono text-[10px] font-semibold text-success">
+              <span className="inline-flex items-center gap-1 rounded-pill border border-success/40 bg-success-bg px-2 py-0.5 text-[10px] font-semibold text-success">
                 <Radio className="size-2.5" />
                 FULL LIVE FEED ({liveEventCount} TV ALERTS)
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 rounded-pill border border-line bg-surface px-2 py-0.5 font-mono text-[10px] font-semibold text-muted">
+              <span className="inline-flex items-center gap-1 rounded-pill border border-line bg-surface px-2 py-0.5 text-[10px] font-semibold text-muted">
                 LOCAL NO-SUB MODE
               </span>
             )}
@@ -218,7 +219,7 @@ export function ShadowWebhookPanel({
           <p className="mt-0.5 text-[11px] text-muted">
             {webhookMode === "LIVE_TRADINGVIEW"
               ? "Live server feed receives real TradingView Premium alerts for all visitors — zero personal subscription required to watch or simulate."
-              : "Runs locally with zero TradingView subscription. Use Simulate buttons below to test POST /api/webhook/tv, or view the live TradingView feed on the hosted app."}
+              : "Runs locally with zero TradingView subscription. Runs locally with zero TradingView subscription. Use the simulate buttons below to test webhook intake, or view the live TradingView feed on the hosted app."}
           </p>
         </div>
 
@@ -262,7 +263,7 @@ export function ShadowWebhookPanel({
               ? `Minted Passport: ${mintedPassport.id}`
               : "Live Public Passport & Solana Blink Ready:"}
           </span>
-          <span className="font-mono text-[11px] text-muted">
+          <span className="text-[11px] text-muted">
             /passport/{mintedPassport?.id ?? "nvda-us-session-v1"}
           </span>
         </div>
@@ -276,7 +277,7 @@ export function ShadowWebhookPanel({
           <Link
             href={`/api/actions/mirror/${mintedPassport?.id ?? "nvda-us-session-v1"}`}
             target="_blank"
-            className="inline-flex items-center gap-1 font-mono text-[11px] text-muted hover:text-fg"
+            className="inline-flex items-center gap-1 text-[11px] text-muted hover:text-fg"
           >
             Blink JSON
           </Link>
@@ -291,7 +292,7 @@ export function ShadowWebhookPanel({
               <Activity className="size-3.5 text-success" />
               3-Way Shadow Reality Check
             </span>
-            <span className="font-mono text-[11px] text-muted">
+            <span className="text-[11px] text-muted">
               Pine Bar-Close vs. CLMM Sim vs. Jupiter Fill
             </span>
           </div>
@@ -303,10 +304,10 @@ export function ShadowWebhookPanel({
                   <div className="text-[10px] uppercase tracking-wider text-muted">
                     Pine Bar-Close
                   </div>
-                  <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-fg">
+                  <div className="mt-1 text-sm font-semibold tabular-nums text-fg">
                     ${latestEvent.shadow.pineBarClosePx.toFixed(2)}
                   </div>
-                  <div className="mt-0.5 font-mono text-[10px] text-muted">
+                  <div className="mt-0.5 text-[10px] text-muted">
                     0.0 bps reference
                   </div>
                 </div>
@@ -314,10 +315,10 @@ export function ShadowWebhookPanel({
                   <div className="text-[10px] uppercase tracking-wider text-muted">
                     CLMM Sim Fill
                   </div>
-                  <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-fg">
+                  <div className="mt-1 text-sm font-semibold tabular-nums text-fg">
                     ${latestEvent.shadow.simulatedClmmFillPx.toFixed(2)}
                   </div>
-                  <div className="mt-0.5 font-mono text-[10px] text-warning">
+                  <div className="mt-0.5 text-[10px] text-warning">
                     +{latestEvent.shadow.simVsSignalBps.toFixed(1)} bps drag
                   </div>
                 </div>
@@ -325,10 +326,10 @@ export function ShadowWebhookPanel({
                   <div className="text-[10px] uppercase tracking-wider text-muted">
                     Jupiter Quote Fill
                   </div>
-                  <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-fg">
+                  <div className="mt-1 text-sm font-semibold tabular-nums text-fg">
                     ${latestEvent.shadow.actualJupiterFillPx.toFixed(2)}
                   </div>
-                  <div className="mt-0.5 font-mono text-[10px] text-link">
+                  <div className="mt-0.5 text-[10px] text-link">
                     +{latestEvent.shadow.jupVsSignalBps.toFixed(1)} bps total
                   </div>
                 </div>
@@ -337,21 +338,21 @@ export function ShadowWebhookPanel({
               <div className="grid grid-cols-3 gap-2.5 text-xs">
                 <div className="rounded-control border border-line bg-surface px-3 py-2">
                   <span className="text-[10px] text-muted">Sim vs. Jup Drift</span>
-                  <div className="font-mono font-semibold tabular-nums text-fg">
+                  <div className="font-semibold tabular-nums text-fg">
                     {latestEvent.shadow.avgPriceDiffBps >= 0 ? "+" : ""}
                     {latestEvent.shadow.avgPriceDiffBps.toFixed(1)} bps
                   </div>
                 </div>
                 <div className="rounded-control border border-line bg-surface px-3 py-2">
                   <span className="text-[10px] text-muted">Qty Fill Parity</span>
-                  <div className="font-mono font-semibold tabular-nums text-fg">
+                  <div className="font-semibold tabular-nums text-fg">
                     {latestEvent.shadow.executedQtyDiffPct.toFixed(2)}% diff
                   </div>
                 </div>
                 <div className="rounded-control border border-line bg-surface px-3 py-2">
                   <span className="text-[10px] text-muted">Status Match</span>
                   <div
-                    className={`font-mono font-semibold ${
+                    className={`font-semibold ${
                       latestEvent.shadow.statusMatch ? "text-success" : "text-danger"
                     }`}
                   >
@@ -372,15 +373,15 @@ export function ShadowWebhookPanel({
                         : "border-warning/35 bg-warning-bg text-warning"
                   }`}
                 >
-                  <div className="font-mono text-[10px] font-semibold uppercase tracking-wider">
-                    Calibration Hint · {hint.code}
+                  <div className="text-[10px] font-semibold uppercase tracking-wider">
+                    Calibration Hint · {formatFirewallReason(hint.code)}
                   </div>
                   <p className="mt-1 leading-relaxed text-fg">{hint.message}</p>
                 </div>
               ))}
 
               {latestEvent.memoJson && (
-                <div className="rounded-control border border-line bg-surface p-2.5 font-mono text-[10px] text-muted">
+                <div className="rounded-control border border-line bg-surface p-2.5 text-[10px] text-muted">
                   <div className="mb-1 flex items-center justify-between text-fg">
                     <span>SPL Memo v2 Payload</span>
                     <span className="text-success">{latestEvent.memoBytes} / 566 bytes</span>
@@ -424,10 +425,10 @@ export function ShadowWebhookPanel({
             </button>
           </div>
           <p className="mt-1 text-[11px] text-muted">
-            Webhook URL: <code className="font-mono text-fg">/api/webhook/tv</code> · Optional
-            server secret via <code className="font-mono text-fg">TEMPER_WEBHOOK_SECRET</code>.
+            Webhook URL: <code className="text-fg">/api/webhook/tv</code> · Optional
+            server secret via <code className="text-fg">TEMPER_WEBHOOK_SECRET</code>.
           </p>
-          <pre className="mt-2.5 flex-1 overflow-x-auto rounded-control border border-line bg-surface p-3 font-mono text-[11px] leading-relaxed text-fg">
+          <pre className="mt-2.5 flex-1 overflow-x-auto rounded-control border border-line bg-surface p-3 text-[11px] leading-relaxed text-fg">
             {alertTemplate}
           </pre>
         </div>
@@ -439,8 +440,8 @@ export function ShadowWebhookPanel({
           <span className="text-xs font-semibold text-fg">
             Webhook &amp; Shadow Event Log ({events.length})
           </span>
-          <span className="font-mono text-[11px] text-muted">
-            POST /api/webhook/tv · Solana Onchain Telemetry
+          <span className="text-[11px] text-muted">
+            Webhook Intake · Solana Onchain Telemetry
           </span>
         </div>
 
@@ -451,7 +452,7 @@ export function ShadowWebhookPanel({
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full text-left font-mono text-[11px]">
+              <table className="w-full text-left text-[11px]">
                 <thead className="border-b border-line bg-bg-soft text-[10px] uppercase tracking-wider text-muted">
                   <tr>
                     <th className="px-4 py-2">Time (UTC)</th>
@@ -496,7 +497,7 @@ export function ShadowWebhookPanel({
                               : "bg-danger-bg text-danger"
                           }`}
                         >
-                          {ev.accepted ? "ALLOW" : ev.reason}
+                          {ev.accepted ? "Allowed" : formatFirewallReason(ev.reason)}
                         </span>
                       </td>
                     </tr>

@@ -211,7 +211,7 @@ export function DocsTabs() {
                 key={card.title}
                 className="rounded-lg border border-line bg-bg p-4"
               >
-                <div className="font-mono text-xs font-semibold text-fg">
+                <div className="text-xs font-semibold text-fg">
                   {card.title}
                 </div>
                 <p className="mt-1.5 text-xs leading-relaxed text-muted">{card.body}</p>
@@ -237,14 +237,14 @@ export function DocsTabs() {
               >
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-semibold text-fg">
+                    <span className="text-xs font-semibold text-fg">
                       {rule.code}
                     </span>
                     <span className="text-sm font-medium text-fg">{rule.name}</span>
                   </div>
                   <p className="text-xs text-muted">{rule.detail}</p>
                 </div>
-                <span className="rounded-full border border-line bg-bg px-2.5 py-0.5 font-mono text-[10px] font-semibold text-muted">
+                <span className="rounded-full border border-line bg-bg px-2.5 py-0.5 text-[10px] font-semibold text-muted">
                   {rule.severity}
                 </span>
               </div>
@@ -266,7 +266,7 @@ export function DocsTabs() {
             {GATE_CHECKS.map((item) => (
               <li
                 key={item}
-                className="rounded-lg border border-line bg-bg px-4 py-2.5 font-mono text-xs text-fg"
+                className="rounded-lg border border-line bg-bg px-4 py-2.5 text-xs text-fg"
               >
                 {item}
               </li>
@@ -294,10 +294,10 @@ export function DocsTabs() {
                   <p className="mt-0.5 text-xs text-muted">{inv.detail}</p>
                 </div>
                 <div className="text-right">
-                  <div className="font-mono text-xs font-semibold text-fg">
+                  <div className="text-xs font-semibold text-fg">
                     {inv.value}
                   </div>
-                  <div className="mt-0.5 font-mono text-[10px] uppercase text-muted">
+                  <div className="mt-0.5 text-[10px] uppercase text-muted">
                     {inv.enforcement}
                   </div>
                 </div>
@@ -327,7 +327,7 @@ export function DocsTabs() {
                   <tr key={row.claim} className="align-top">
                     <td className="py-3 pr-4 font-medium text-fg">{row.claim}</td>
                     <td className="px-4 py-3">
-                      <span className="inline-flex whitespace-nowrap rounded-full border border-line bg-surface-2 px-2.5 py-0.5 font-mono text-[11px] font-medium text-fg">
+                      <span className="inline-flex whitespace-nowrap rounded-full border border-line bg-surface-2 px-2.5 py-0.5 text-[11px] font-medium text-fg">
                         {row.category}
                       </span>
                     </td>
@@ -352,7 +352,7 @@ export function DocsTabs() {
           </p>
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <div className="rounded-lg border border-line bg-bg p-4">
-              <div className="font-mono text-xs font-semibold text-fg">
+              <div className="text-xs font-semibold text-fg">
                 1. Local No-Sub Mode (Default)
               </div>
               <p className="mt-1.5 text-xs leading-relaxed text-muted">
@@ -363,7 +363,7 @@ export function DocsTabs() {
               </p>
             </div>
             <div className="rounded-lg border border-success/35 bg-success-bg/30 p-4">
-              <div className="font-mono text-xs font-semibold text-success">
+              <div className="text-xs font-semibold text-success">
                 2. Full Live TradingView Feed (Lightsail)
               </div>
               <p className="mt-1.5 text-xs leading-relaxed text-muted">
@@ -387,7 +387,7 @@ export function DocsTabs() {
             <code>MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr</code>) so every fill can be
             independently traced on Solscan to its exact Pine Script digest and basis snapshot.
           </p>
-          <pre className="mt-4 overflow-x-auto rounded-lg border border-line bg-bg p-4 font-mono text-xs text-fg">
+          <pre className="mt-4 overflow-x-auto rounded-lg border border-line bg-bg p-4 text-xs text-fg">
 {`{
   "app": "temper",
   "v": 1,
@@ -422,10 +422,10 @@ export function DocsTabs() {
                 className="flex flex-wrap items-center justify-between gap-2 px-6 py-3.5"
               >
                 <div className="flex items-center gap-2.5">
-                  <span className="rounded border border-line bg-bg px-2 py-0.5 font-mono text-[10px] font-semibold text-fg">
+                  <span className="rounded border border-line bg-bg px-2 py-0.5 text-[10px] font-semibold text-fg">
                     {ep.method}
                   </span>
-                  <code className="font-mono text-xs text-fg">{ep.path}</code>
+                  <code className="text-xs text-fg">{ep.path}</code>
                 </div>
                 <span className="text-xs text-muted">{ep.desc}</span>
               </div>

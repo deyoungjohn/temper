@@ -18,7 +18,7 @@ const FAQS = [
   },
   {
     q: "How does the 70/30 Dual-Window Pre-Flight Gate prevent curve-fitting?",
-    a: "Every strategy is evaluated across a deterministic 70% Development window and a 30% Unseen Holdout window under an immutable SHA-256 thresholds fingerprint. Passing mints a 24-hour GATE_PASS bound to your exact Pine script SHA-256 — editing even one character invalidates it.",
+    a: "Every strategy is evaluated across a deterministic 70% Development window and a 30% Unseen Holdout window under an immutable SHA-256 thresholds fingerprint. Passing mints a 24-hour Gate Pass bound to your exact Pine script fingerprint — editing even one character invalidates it.",
   },
   {
     q: "Can I test Temper without connecting a wallet or API key?",

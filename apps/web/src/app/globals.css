@@ -1,7 +1,4 @@
-@import "@fontsource/inter/400.css";
-@import "@fontsource/inter/500.css";
-@import "@fontsource/inter/600.css";
-@import "@fontsource/inter/700.css";
+@import "@fontsource-variable/inter/index.css";
 
 @tailwind base;
 @tailwind components;
@@ -106,9 +103,38 @@ html,
 body {
   background-color: var(--bg);
   color: var(--text);
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-weight: 450;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Enforce Inter everywhere — zero monospace fallback in UI */
+code,
+pre,
+kbd,
+samp,
+tt {
+  font-family: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Typography weight invariants: body = 450, captions = 350, headings/controls > 500 */
+figcaption,
+small,
+.caption {
+  font-weight: 350;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+th,
+button,
+label {
+  font-weight: 550;
 }
 
 /* BeUI Rectangle View Transitions API reveal */

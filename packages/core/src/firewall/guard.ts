@@ -51,9 +51,29 @@ export const ALLOWLISTED_EXTENDED_EQUITY_MINTS: Record<string, string> = {
   XAI: "PreC1KtJ1sBPPqaeeqL6Qb15GTLCYVvyYEwxhdfTwfx",
 };
 
+// Top 15 Backpack Securities tokenized equity mints
+export const ALLOWLISTED_BACKPACK_MINTS: Record<string, string> = {
+  MU: "MUxEsUKSMACyw5fZf68wxf5FLnZVhtU9CwH8uNNGay1",
+  SPCX: "SPCXxcqXj6e5dJDVNovHN8744zkbhM2bYudU45BimGb",
+  RBLX: "RBLXDGRD64AtRamHMFVcjqne3Ar7NLWtFtYNtsrf1cE",
+  AMC: "AMC1qwR9KhiyrQBRPrxnfo4JfMeMZqEBvt5tgTytNNoc",
+  META: "METAaH6MMZZgy2CTEJq3QdNi7AFVTV3NxHFBfFgLEDd",
+  SQQQ: "SQQQAa3gUxgnqcEsdjPA4RQNQBgB97TnG2hJhk2WaGE",
+  TSLA: "TSLAqBbv4CNCnzWFeB7LmydAyEiNMJtve7DYKLpdK4S",
+  NVDA: "NVDAVuiB7hwd3m5Wa1JuHNovPaPG6BH1QNztbKFxNjv",
+  ICE: "CEQnejxG1FPzMS6UiLbcxNiMKrZM3x6GTZucpJoSeByy",
+  DRAM: "DRAMjSWR7HRfJKjRkvQWYL2bcaejaVhuxEcjf4pAY4Cw",
+  QQQ: "QQQvDYxG7g11Rr4rnaJqDddmP9ocH74YhE3mDaG37R9",
+  QUBT: "QUBTAD8C9bMU9LvmMNgKPhrmBGbHvxpu6vfWQtThxxw",
+  GOOGL: "GooGLMvZtJZXHdNZy95RUrAMCCKxV6ghK3qE5ddBgVm5",
+  SNDK: "SNDKbwMUQvZhnLnxLduradgLHG5KrPuKwpnrkkGRhfH",
+  AMD: "AMD8XwJXgQ9WV45Wyj9yFLejxzf2J6VM1PJY8bJEjeES",
+};
+
 export const ALLOWLISTED_ALL_MINTS: Record<string, string> = {
   ...ALLOWLISTED_XSTOCKS_MINTS,
   ...ALLOWLISTED_EXTENDED_EQUITY_MINTS,
+  ...ALLOWLISTED_BACKPACK_MINTS,
 };
 
 export const DEFAULT_RISK_POLICY: RiskPolicy = {

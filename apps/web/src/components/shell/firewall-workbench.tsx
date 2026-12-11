@@ -1,4 +1,5 @@
 "use client";
+import { formatFirewallReason } from "@/lib/ui-labels";
 
 import { useState } from "react";
 import { Play, ShieldAlert, ShieldCheck, SlidersHorizontal, Trash2 } from "lucide-react";
@@ -163,7 +164,7 @@ export function FirewallWorkbench({
         allowed: json.decision.allowed,
         reason: json.decision.allowed
           ? "ALLOWED"
-          : json.decision.reason ?? "FIREWALL_BLOCK",
+          : formatFirewallReason(json.decision.reason),
         memoBytes: json.memoBytes,
       };
       setAuditLog((prev) => [entry, ...prev]);
@@ -226,7 +227,7 @@ export function FirewallWorkbench({
 
           <div className="space-y-1.5">
             <span className="block text-[11px] font-medium uppercase tracking-wider text-muted">
-              GATE_PASS Binding State
+              Gate Pass Binding State
             </span>
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
               {(
@@ -266,7 +267,7 @@ export function FirewallWorkbench({
 
           <div className="space-y-2.5 text-xs">
             <div>
-              <div className="mb-1 flex justify-between font-mono">
+              <div className="mb-1 flex justify-between">
                 <span className="text-muted">Order Notional (cap $500)</span>
                 <span className={notionalUsd > 500 ? "text-danger font-semibold" : "text-fg"}>
                   ${notionalUsd.toLocaleString()}
@@ -285,7 +286,7 @@ export function FirewallWorkbench({
             </div>
 
             <div>
-              <div className="mb-1 flex justify-between font-mono">
+              <div className="mb-1 flex justify-between">
                 <span className="text-muted">Live Basis Spread (cap ±75 bps)</span>
                 <span className={Math.abs(basisBps) > 75 ? "text-danger font-semibold" : "text-fg"}>
                   {basisBps >= 0 ? "+" : ""}
@@ -305,7 +306,7 @@ export function FirewallWorkbench({
             </div>
 
             <div>
-              <div className="mb-1 flex justify-between font-mono">
+              <div className="mb-1 flex justify-between">
                 <span className="text-muted">Pool CLMM TVL (floor $250K)</span>
                 <span className={tvlUsd < 250_000 ? "text-danger font-semibold" : "text-fg"}>
                   ${(tvlUsd / 1000).toFixed(0)}K
@@ -324,7 +325,7 @@ export function FirewallWorkbench({
             </div>
 
             <div>
-              <div className="mb-1 flex justify-between font-mono">
+              <div className="mb-1 flex justify-between">
                 <span className="text-muted">Daily Realized Loss (kill-switch $250)</span>
                 <span className={dailyLossUsd >= 250 ? "text-danger font-semibold" : "text-fg"}>
                   ${dailyLossUsd}
@@ -397,13 +398,13 @@ export function FirewallWorkbench({
                 <>
                   <ShieldAlert className="size-4 text-danger" />
                   <span className="text-danger">
-                    FIREWALL BLOCK — {latestDecision.reason}
+                    Firewall Block — {formatFirewallReason(latestDecision.reason)}
                   </span>
                 </>
               )}
             </div>
             {latestMemo && (
-              <span className="rounded-full border border-line bg-surface px-2.5 py-0.5 font-mono text-[11px] text-fg">
+              <span className="rounded-full border border-line bg-surface px-2.5 py-0.5 text-[11px] text-fg">
                 SPL Memo v2 · {latestMemo.bytes} / 566 bytes
               </span>
             )}
@@ -414,7 +415,7 @@ export function FirewallWorkbench({
           )}
 
           {latestMemo && (
-            <pre className="overflow-x-auto rounded-control border border-line bg-bg p-3 font-mono text-[11px] text-fg">
+            <pre className="overflow-x-auto rounded-control border border-line bg-bg p-3 text-[11px] text-fg">
               {latestMemo.json}
             </pre>
           )}
@@ -427,7 +428,7 @@ export function FirewallWorkbench({
           <div className="text-xs font-semibold text-fg">
             Live Evaluation &amp; Blocked-Trade Audit Log
           </div>
-          <span className="font-mono text-[11px] text-muted">
+          <span className="text-[11px] text-muted">
             {auditLog.length} check{auditLog.length === 1 ? "" : "s"}
           </span>
         </div>
@@ -439,7 +440,7 @@ export function FirewallWorkbench({
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full text-left font-mono text-xs">
+              <table className="w-full text-left text-xs">
                 <thead className="border-b border-line text-[10px] uppercase tracking-wider text-muted">
                   <tr>
                     <th className="py-2 pr-3">UTC</th>
@@ -473,7 +474,7 @@ export function FirewallWorkbench({
                               : "bg-danger-bg text-danger"
                           }`}
                         >
-                          {row.reason}
+                          {formatFirewallReason(row.reason)}
                         </span>
                       </td>
                     </tr>

@@ -1,3 +1,4 @@
+import { formatFirewallReason } from "@/lib/ui-labels";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -20,7 +21,7 @@ const HONESTY_ROWS = [
   {
     property: "Zero Lookahead / Repainting Static Check",
     type: "Enforced by Code",
-    detail: "Static AST linter blocks GATE_PASS on any ERROR diagnostic.",
+    detail: "Static linter blocks Gate Pass approval on any error diagnostic.",
   },
   {
     property: "70% Dev / 30% Unseen Holdout Partition",
@@ -98,12 +99,12 @@ export default async function PublicPassportPage({
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-preview-bg px-2.5 py-0.5 font-mono text-[11px] font-semibold text-preview">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-preview-bg px-2.5 py-0.5 text-[11px] font-semibold text-preview">
                   <BadgeCheck className="size-3.5" />
                   STRATEGY PASSPORT
                 </span>
                 <span
-                  className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                     passport.gateStatus === "PASS"
                       ? "bg-success-bg text-success"
                       : "bg-danger-bg text-danger"
@@ -111,14 +112,14 @@ export default async function PublicPassportPage({
                 >
                   GATE_{passport.gateStatus}
                 </span>
-                <span className="font-mono text-xs text-muted">
+                <span className="text-xs text-muted">
                   {passport.ticker} · {passport.timeframe}
                 </span>
               </div>
               <h1 className="mt-3 text-2xl font-semibold tracking-tight text-fg sm:text-3xl">
                 {passport.name}
               </h1>
-              <p className="mt-1 font-mono text-xs text-muted">
+              <p className="mt-1 text-xs text-muted">
                 Pool: {passport.poolAddress}
               </p>
             </div>
@@ -147,7 +148,7 @@ export default async function PublicPassportPage({
               <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
                 .pine Source SHA-256
               </div>
-              <div className="mt-1 truncate font-mono text-xs text-fg">
+              <div className="mt-1 truncate text-xs text-fg">
                 {passport.scriptSha256}
               </div>
             </div>
@@ -155,7 +156,7 @@ export default async function PublicPassportPage({
               <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
                 Candle Window Hash
               </div>
-              <div className="mt-1 truncate font-mono text-xs text-fg">
+              <div className="mt-1 truncate text-xs text-fg">
                 {passport.candleWindowHash}
               </div>
             </div>
@@ -163,7 +164,7 @@ export default async function PublicPassportPage({
               <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
                 Thresholds Fingerprint
               </div>
-              <div className="mt-1 truncate font-mono text-xs text-fg">
+              <div className="mt-1 truncate text-xs text-fg">
                 {passport.thresholdsFingerprint}
               </div>
             </div>
@@ -183,7 +184,7 @@ export default async function PublicPassportPage({
                 <ShieldCheck className="size-4 text-success" />
                 7-Point Unseen Holdout Scorecard
               </h2>
-              <span className="font-mono text-[11px] text-muted">
+              <span className="text-[11px] text-muted">
                 {passport.holdoutSummary.barCount} unseen bars
               </span>
             </div>
@@ -201,7 +202,7 @@ export default async function PublicPassportPage({
                     )}
                     <span className="text-fg">{c.label}</span>
                   </div>
-                  <div className="font-mono tabular-nums">
+                  <div className="tabular-nums">
                     <span className={c.passed ? "text-success" : "text-danger"}>
                       {c.actual} {c.unit}
                     </span>
@@ -228,27 +229,27 @@ export default async function PublicPassportPage({
               <div className="mt-4 space-y-2.5 text-xs">
                 <div className="flex justify-between rounded-control border border-line bg-bg-soft px-3 py-2">
                   <span className="text-muted">Pine Bar-Close</span>
-                  <span className="font-mono font-semibold text-fg">
+                  <span className="font-semibold text-fg">
                     ${passport.latestShadow.pineBarClosePx.toFixed(2)}
                   </span>
                 </div>
                 <div className="flex justify-between rounded-control border border-line bg-bg-soft px-3 py-2">
                   <span className="text-muted">Simulated CLMM Fill</span>
-                  <span className="font-mono font-semibold text-info">
+                  <span className="font-semibold text-info">
                     ${passport.latestShadow.simulatedClmmFillPx.toFixed(2)} (
                     {passport.latestShadow.simVsSignalBps} bps)
                   </span>
                 </div>
                 <div className="flex justify-between rounded-control border border-line bg-bg-soft px-3 py-2">
                   <span className="text-muted">Actual Jupiter Fill</span>
-                  <span className="font-mono font-semibold text-success">
+                  <span className="font-semibold text-success">
                     ${passport.latestShadow.actualJupiterFillPx.toFixed(2)} (
                     {passport.latestShadow.jupVsSignalBps} bps)
                   </span>
                 </div>
                 <div className="flex justify-between rounded-control border border-line bg-bg-soft px-3 py-2">
                   <span className="text-muted">Avg Price Diff (Live − Sim)</span>
-                  <span className="font-mono font-semibold text-fg">
+                  <span className="font-semibold text-fg">
                     {passport.latestShadow.avgPriceDiffBps >= 0 ? "+" : ""}
                     {passport.latestShadow.avgPriceDiffBps} bps
                   </span>
@@ -258,8 +259,8 @@ export default async function PublicPassportPage({
 
             {passport.latestShadow.hints[0] && (
               <div className="rounded-control border border-success/30 bg-success-bg/50 p-3 text-xs">
-                <div className="font-mono text-[11px] font-semibold text-success">
-                  {passport.latestShadow.hints[0].code}
+                <div className="text-[11px] font-semibold text-success">
+                  {formatFirewallReason(passport.latestShadow.hints[0].code)}
                 </div>
                 <p className="mt-0.5 text-fg">
                   {passport.latestShadow.hints[0].message}
@@ -288,7 +289,7 @@ export default async function PublicPassportPage({
                   <tr key={row.property}>
                     <td className="py-2.5 pr-4 font-medium text-fg">{row.property}</td>
                     <td className="px-4 py-2.5">
-                      <span className="rounded-full border border-line bg-surface-2 px-2 py-0.5 font-mono text-[10px] font-medium text-fg">
+                      <span className="rounded-full border border-line bg-surface-2 px-2 py-0.5 text-[10px] font-medium text-fg">
                         {row.type}
                       </span>
                     </td>

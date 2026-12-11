@@ -372,7 +372,7 @@ export function TemperChart({
             {ticker} <span className="font-normal text-muted">({pairLabel})</span>
           </span>
           {basis && (
-            <span className="rounded-full bg-warn-bg px-2 py-0.5 font-mono text-[10px] font-medium text-warn tabular-nums">
+            <span className="rounded-full bg-warn-bg px-2 py-0.5 text-[10px] font-medium text-warn tabular-nums">
               Basis: {basis.basisBps >= 0 ? "+" : ""}
               {basis.basisBps.toFixed(2)} bps
             </span>

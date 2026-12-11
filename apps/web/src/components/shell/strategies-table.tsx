@@ -97,7 +97,7 @@ export function StrategiesTable({ rows }: { rows: StrategyRegistryRow[] }) {
               <div className="shrink-0">
                 <span
                   className={cn(
-                    "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium",
+                    "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
                     isError
                       ? "border-danger/30 bg-danger-bg text-danger"
                       : isWarn
@@ -146,7 +146,7 @@ export function StrategiesTable({ rows }: { rows: StrategyRegistryRow[] }) {
                         <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
                           SHA-256 Digest
                         </div>
-                        <div className="mt-0.5 truncate font-mono text-xs text-fg">
+                        <div className="mt-0.5 truncate text-xs text-fg">
                           {row.hash}
                         </div>
                       </div>
@@ -183,7 +183,7 @@ export function StrategiesTable({ rows }: { rows: StrategyRegistryRow[] }) {
                           >
                             <ShieldAlert className="mt-0.5 size-3.5 shrink-0" />
                             <div className="min-w-0">
-                              <span className="font-mono font-semibold">
+                              <span className="font-semibold">
                                 [{d.severity}] {d.ruleId} (Ln {d.line})
                               </span>
                               <span className="ml-1.5 text-fg">{d.message}</span>

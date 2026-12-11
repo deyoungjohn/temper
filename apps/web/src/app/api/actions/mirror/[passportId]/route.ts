@@ -92,7 +92,7 @@ export async function POST(
       return NextResponse.json(
         {
           message:
-            "Risk Firewall BLOCKED Blink mirror: Strategy Passport does not hold an active, non-expired GATE_PASS.",
+            "Risk Firewall blocked mirror: Strategy Passport does not hold an active, non-expired Gate Pass.",
         },
         { status: 422, headers: ACTIONS_CORS_HEADERS }
       );

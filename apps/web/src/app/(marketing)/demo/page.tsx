@@ -64,14 +64,14 @@ export default async function DemoPage() {
               {
                 step: "3",
                 title: "Evaluate 7-Point Gate",
-                desc: "See how session guards unlock GATE_PASS and enable the pre-trade Risk Firewall.",
+                desc: "See how session guards unlock a Gate Pass and enable the pre-trade Risk Firewall.",
               },
             ].map((item) => (
               <div
                 key={item.step}
                 className="flex items-start gap-3 rounded-xl border border-line bg-surface p-4 shadow-card"
               >
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent font-mono text-xs font-semibold text-accent-ink">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-ink">
                   {item.step}
                 </span>
                 <div>

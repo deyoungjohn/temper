@@ -51,7 +51,7 @@ export default function PassportsPage() {
           icon={ShieldCheck}
           label="Gate Invariants"
           value="7 / 7"
-          sublabel="All required for GATE_PASS"
+          sublabel="All required for Gate Pass"
         />
         <KpiCard
           icon={CheckCircle2}
