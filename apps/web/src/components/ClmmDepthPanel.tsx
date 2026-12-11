@@ -25,7 +25,7 @@ export function ClmmDepthPanel({ poolAddress, ticker, pools }: ClmmDepthPanelPro
   const [twap, setTwap] = useState<AutoTwapPlan | null>(null);
   const [loading, setLoading] = useState(false);
 
-  // Sync if parent poolAddress prop changes (e.g. inside PineTerminal)
+  // Sync if parent poolAddress prop changes
   useEffect(() => {
     setActiveAddress(poolAddress);
   }, [poolAddress]);
@@ -77,9 +77,9 @@ export function ClmmDepthPanel({ poolAddress, ticker, pools }: ClmmDepthPanelPro
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold text-fg">
-            Raydium CLMM Depth Curve &amp; Auto-TWAP Sizer ({activeTicker})
+            CLMM Depth Curve &amp; Auto-TWAP Sizer ({activeTicker})
           </h3>
-          <p className="text-xs text-muted">
+          <p className="text-xs font-caption text-muted">
             Click any ladder tier or drag the levers below to simulate Jupiter Swap V1 impact &amp; TWAP slicing.
           </p>
         </div>
@@ -92,9 +92,9 @@ export function ClmmDepthPanel({ poolAddress, ticker, pools }: ClmmDepthPanelPro
               options={pools.map((p) => ({
                 value: p.poolAddress,
                 label: `${p.ticker} · ${p.pairLabel}`,
-                badge: p.tier === "primary" ? "Primary" : "Secondary",
+                badge: p.issuer ?? "xStocks",
               }))}
-              className="w-48"
+              className="w-52"
               align="right"
             />
           ) : null}
@@ -112,6 +112,43 @@ export function ClmmDepthPanel({ poolAddress, ticker, pools }: ClmmDepthPanelPro
             <span>{ladder?.source === "jupiter-live" ? "Jupiter Live" : "Refresh"}</span>
           </button>
         </div>
+      </div>
+
+      {/* Fixed-Height, Full-Width Real-Time Auto-TWAP Verdict Bar (zero vertical layout shift) */}
+      <div
+        className={`flex h-10 w-full items-center justify-between gap-3 overflow-hidden rounded-control border px-3.5 text-xs transition-colors ${
+          !twap
+            ? "border-line bg-surface text-muted"
+            : twap.twapRecommended
+            ? "border-warn/35 bg-warn-bg/60 text-fg"
+            : "border-success/35 bg-success-bg/50 text-fg"
+        }`}
+      >
+        <div className={`min-w-0 truncate transition-opacity ${loading && twap ? "opacity-65" : "opacity-100"}`}>
+          {!twap ? (
+            <span>Loading Jupiter Swap V1 depth &amp; TWAP plan…</span>
+          ) : twap.twapRecommended ? (
+            <>
+              <span className="font-semibold text-warn">Auto-TWAP Triggered:</span>{" "}
+              Split into <strong className="font-semibold">{twap.sliceCount}× ${twap.sliceUsd.toLocaleString()}</strong> every{" "}
+              <strong className="font-semibold">{twap.intervalSec}s</strong> · Impact{" "}
+              <span className="tabular-nums">{twap.singleShotImpactBps.toFixed(1)} bps</span> →{" "}
+              <strong className="font-semibold text-success tabular-nums">{twap.slicedImpactBps.toFixed(1)} bps</strong>{" "}
+              (saves <span className="tabular-nums">{twap.bpsSaved.toFixed(1)} bps</span> · est. drag{" "}
+              <span className="tabular-nums">${estimatedSlippageCostUsd.toFixed(2)}</span>)
+            </>
+          ) : (
+            <>
+              <span className="font-semibold text-success">Single-Shot OK:</span>{" "}
+              <strong className="font-semibold tabular-nums">{twap.singleShotImpactBps.toFixed(2)} bps</strong>{" "}
+              (≤ {twap.maxSlippageBps} bps cap · est. slippage cost{" "}
+              <strong className="font-semibold tabular-nums">${estimatedSlippageCostUsd.toFixed(2)}</strong>)
+            </>
+          )}
+        </div>
+        {loading && twap ? (
+          <span className="shrink-0 text-[11px] font-caption text-muted">Updating…</span>
+        ) : null}
       </div>
 
       {/* Clickable 5-Tier Depth Ladder */}
@@ -147,7 +184,7 @@ export function ClmmDepthPanel({ poolAddress, ticker, pools }: ClmmDepthPanelPro
                   />
                 </div>
                 <div
-                  className={`col-span-3 text-right tabular-nums ${
+                  className={`col-span-3 text-right font-semibold tabular-nums ${
                     overCap ? "text-danger" : "text-success"
                   }`}
                 >
@@ -258,30 +295,6 @@ export function ClmmDepthPanel({ poolAddress, ticker, pools }: ClmmDepthPanelPro
             ))}
           </div>
         </div>
-      </div>
-
-      {/* Real-Time Auto-TWAP Verdict Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-        {loading || !twap ? (
-          <span className="text-muted">Recalculating Jupiter Swap V1 depth &amp; TWAP plan...</span>
-        ) : twap.twapRecommended ? (
-          <div className="flex-1 rounded-control border border-warn/35 bg-warn-bg/60 px-3.5 py-2.5 text-fg">
-            <span className="font-semibold text-warn">Auto-TWAP Triggered:</span>{" "}
-            Split into <strong>{twap.sliceCount}× ${twap.sliceUsd.toLocaleString()}</strong> every{" "}
-            <strong>{twap.intervalSec}s</strong> · Impact drops{" "}
-            <span className="">{twap.singleShotImpactBps.toFixed(1)} bps</span> →{" "}
-            <strong className="text-success">{twap.slicedImpactBps.toFixed(1)} bps</strong>{" "}
-            (saves <span className="">{twap.bpsSaved.toFixed(1)} bps</span> · est. drag{" "}
-            <span className="">${estimatedSlippageCostUsd.toFixed(2)}</span>)
-          </div>
-        ) : (
-          <div className="flex-1 rounded-control border border-success/35 bg-success-bg/50 px-3.5 py-2.5 text-fg">
-            <span className="font-semibold text-success">Single-Shot OK:</span>{" "}
-            <strong className="">{twap.singleShotImpactBps.toFixed(2)} bps</strong>{" "}
-            (≤ {twap.maxSlippageBps} bps cap · est. slippage cost{" "}
-            <strong className="">${estimatedSlippageCostUsd.toFixed(2)}</strong>)
-          </div>
-        )}
       </div>
     </div>
   );

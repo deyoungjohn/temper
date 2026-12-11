@@ -13,9 +13,7 @@ import {
 import type { PineWorkerRequest, PineWorkerResponse } from "../workers/pine.worker";
 import { TemperChart } from "./TemperChart";
 import { PineCodeEditor } from "./PineCodeEditor";
-import { ClmmDepthPanel } from "./ClmmDepthPanel";
 import { PreFlightGatePanel } from "./PreFlightGatePanel";
-import { RiskFirewallPanel } from "./RiskFirewallPanel";
 import { ShadowWebhookPanel } from "./ShadowWebhookPanel";
 import { MorphSelect } from "./motion/morph-select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./motion/tabs";
@@ -436,12 +434,28 @@ export function PineTerminal({
                     <Activity className="size-3" aria-hidden="true" />
                   </span>
                 </div>
-                <div className="mt-1.5 text-2xl font-semibold tracking-tight text-fg tabular-nums">
+                <div
+                  className={`mt-1.5 text-2xl font-semibold tracking-tight tabular-nums ${
+                    basis && basis.basisBps !== null && Math.abs(basis.basisBps) > 75
+                      ? "text-danger"
+                      : "text-fg"
+                  }`}
+                >
                   {basis && basis.basisBps !== null
                     ? `${basis.basisBps >= 0 ? "+" : ""}${basis.basisBps.toFixed(1)} bps`
                     : "N/A"}
                 </div>
-                <div className="mt-0.5 truncate text-[11px] text-muted">Cap: ±75 bps</div>
+                <div
+                  className={`mt-0.5 truncate text-[11px] font-caption ${
+                    basis && basis.basisBps !== null && Math.abs(basis.basisBps) > 75
+                      ? "font-medium text-danger"
+                      : "text-muted"
+                  }`}
+                >
+                  {basis && basis.basisBps !== null && Math.abs(basis.basisBps) > 75
+                    ? "Exceeds ±75 bps cap · Blocked"
+                    : "Within ±75 bps cap"}
+                </div>
               </div>
 
               <div className="flex flex-col justify-center sm:pl-3.5">
@@ -555,19 +569,6 @@ export function PineTerminal({
                 {execResult?.trades.length ?? 0}
               </span>
             </TabsTrigger>
-            <TabsTrigger value="depth" className="px-3 py-1.5 text-xs">
-              CLMM Depth &amp; TWAP
-            </TabsTrigger>
-            <TabsTrigger value="firewall" className="gap-1.5 px-3 py-1.5 text-xs">
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  gateEval?.passed && !scriptEditedSincePass
-                    ? "bg-success"
-                    : "bg-warn"
-                }`}
-              />
-              Risk Firewall
-            </TabsTrigger>
             <TabsTrigger value="shadow" className="gap-1.5 px-3 py-1.5 text-xs">
               <span className="h-2 w-2 rounded-full bg-preview" />
               Shadow &amp; Webhook
@@ -654,22 +655,6 @@ export function PineTerminal({
                 );
               })()
             )}
-          </TabsContent>
-
-          <TabsContent value="depth">
-            <ClmmDepthPanel
-              poolAddress={selectedPoolAddress}
-              ticker={selectedPool.ticker}
-            />
-          </TabsContent>
-
-          <TabsContent value="firewall">
-            <RiskFirewallPanel
-              source={source}
-              poolAddress={selectedPoolAddress}
-              gateEval={gateEval}
-              scriptEditedSincePass={scriptEditedSincePass}
-            />
           </TabsContent>
 
           <TabsContent value="shadow">
