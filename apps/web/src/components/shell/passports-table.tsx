@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, ExternalLink } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import type { StrategyPassportRecord } from "@temper/core";
 import { MotionPagination } from "@/components/motion/pagination";
 
@@ -59,7 +59,6 @@ export function PassportsTable({
                       className="inline-flex items-center gap-1 font-medium text-link hover:underline"
                     >
                       Public Page
-                      <ArrowUpRight className="size-3.5" />
                     </Link>
                     <Link
                       href={`/api/actions/mirror/${p.id}`}

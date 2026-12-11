@@ -1,6 +1,5 @@
 import Link from "next/link";
 import {
-  ArrowRight,
   ShieldCheck,
   FileCode2,
   Activity,
@@ -150,7 +149,6 @@ export default function LandingPage() {
               className="inline-flex h-10 items-center gap-2 rounded-control bg-accent px-5 text-sm font-medium text-accent-ink shadow-card transition-colors hover:bg-accent-hover"
             >
               Try Interactive Demo
-              <ArrowRight className="h-4 w-4" />
             </Link>
             <Link
               href="/app"
@@ -369,7 +367,6 @@ export default function LandingPage() {
                 className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-link underline-offset-4 hover:underline"
               >
                 Read the trader breakdown
-                <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
 
@@ -439,7 +436,6 @@ export default function LandingPage() {
               className="inline-flex items-center gap-1.5 text-xs font-medium text-link underline-offset-4 hover:underline"
             >
               Inspect live CLMM depth
-              <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
 
@@ -503,7 +499,6 @@ export default function LandingPage() {
                 className="inline-flex h-10 items-center gap-2 rounded-control bg-white px-5 text-sm font-medium text-[#171717] transition-opacity hover:opacity-90"
               >
                 Launch Interactive Demo
-                <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
                 href="/docs"

@@ -2,8 +2,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   Activity,
-  ArrowLeft,
-  ArrowUpRight,
   BadgeCheck,
   CheckCircle2,
   ExternalLink,
@@ -71,7 +69,6 @@ export default async function PublicPassportPage({
             href="/app/passports"
             className="inline-flex items-center gap-1.5 text-xs font-medium text-muted hover:text-fg"
           >
-            <ArrowLeft className="size-3.5" />
             Back to Strategy Passports
           </Link>
           <span className="rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-medium text-muted">
@@ -123,7 +120,6 @@ export default async function PublicPassportPage({
                 className="inline-flex h-9 items-center gap-1.5 rounded-control border border-line bg-surface-2 px-4 text-xs font-medium text-fg hover:bg-bg-soft"
               >
                 Open in Terminal
-                <ArrowUpRight className="size-3.5" />
               </Link>
             </div>
           </div>

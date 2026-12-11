@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
-  ArrowUpRight,
   BadgeCheck,
   Check,
   Copy,
@@ -273,7 +272,6 @@ export function ShadowWebhookPanel({
             className="inline-flex items-center gap-1 font-medium text-link hover:underline"
           >
             Open Public Passport
-            <ArrowUpRight className="size-3.5" />
           </Link>
           <Link
             href={`/api/actions/mirror/${mintedPassport?.id ?? "nvda-us-session-v1"}`}
@@ -281,7 +279,6 @@ export function ShadowWebhookPanel({
             className="inline-flex items-center gap-1 font-mono text-[11px] text-muted hover:text-fg"
           >
             Blink JSON
-            <ArrowUpRight className="size-3" />
           </Link>
         </div>
       </div>

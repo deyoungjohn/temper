@@ -197,9 +197,17 @@ export function PineCodeEditor({
     }
   };
 
-  const fileSlug = presetName
-    ? `${presetName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24)}.pine`
-    : "strategy.pine";
+  const parsedScriptTitle = useMemo(() => {
+    const match = /\b(?:strategy|indicator)\s*\(\s*(?:title\s*=\s*)?["']([^"']+)["']/.exec(source);
+    return match?.[1]?.trim() || "";
+  }, [source]);
+
+  const effectiveTitle = parsedScriptTitle || presetName || "custom-strategy";
+  const fileSlug = `${effectiveTitle
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 32) || "custom-strategy"}.pine`;
 
   return (
     <div className="flex h-full min-h-[480px] flex-col overflow-hidden rounded-card border border-line bg-surface shadow-card">

@@ -1,6 +1,5 @@
 import Link from "next/link";
 import {
-  ArrowRight,
   AlertTriangle,
   ShieldCheck,
   Clock,
@@ -60,7 +59,6 @@ export default function ForTradersPage() {
               className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-accent-ink transition-opacity hover:opacity-90"
             >
               Compare Naive vs. Guarded Live
-              <ArrowRight className="h-4 w-4" />
             </Link>
             <Link
               href="/app"
@@ -207,7 +205,6 @@ can_trade = is_us_session and vol_ok`}
             className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-accent-ink transition-opacity hover:opacity-90"
           >
             Open Temper Terminal
-            <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
       </section>

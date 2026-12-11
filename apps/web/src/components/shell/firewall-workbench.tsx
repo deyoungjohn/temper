@@ -6,6 +6,7 @@ import type { FirewallDecision, GatePass, XStockPoolConfig } from "@temper/core"
 import { PINE_PRESETS } from "@temper/core/pine";
 import { MorphSelect } from "@/components/motion/morph-select";
 import { MotionPagination } from "@/components/motion/pagination";
+import { SteppedRangeSlider } from "@/components/motion/stepped-range-slider";
 import { playTabTick } from "@/lib/sound";
 
 type GatePassMode = "valid" | "missing" | "expired" | "tampered";
@@ -271,14 +272,16 @@ export function FirewallWorkbench({
                   ${notionalUsd.toLocaleString()}
                 </span>
               </div>
-              <input
-                type="range"
+              <SteppedRangeSlider
+                label="Order Notional (USD)"
                 min={50}
                 max={1500}
                 step={25}
+                tickCount={7}
+                tone={notionalUsd > 500 ? "danger" : "accent"}
                 value={notionalUsd}
-                onChange={(e) => setNotionalUsd(Number(e.target.value))}
-                className="h-1.5 w-full cursor-pointer accent-accent"
+                onChange={setNotionalUsd}
+                formatValue={(v) => `$${v.toLocaleString()}`}
               />
             </div>
 
@@ -290,14 +293,16 @@ export function FirewallWorkbench({
                   {basisBps} bps
                 </span>
               </div>
-              <input
-                type="range"
+              <SteppedRangeSlider
+                label="Live Basis Spread (bps)"
                 min={-180}
                 max={180}
                 step={2}
+                tickCount={9}
+                tone={Math.abs(basisBps) > 75 ? "danger" : "accent"}
                 value={basisBps}
-                onChange={(e) => setBasisBps(Number(e.target.value))}
-                className="h-1.5 w-full cursor-pointer accent-accent"
+                onChange={setBasisBps}
+                formatValue={(v) => `${v >= 0 ? "+" : ""}${v} bps`}
               />
             </div>
 
@@ -308,14 +313,16 @@ export function FirewallWorkbench({
                   ${(tvlUsd / 1000).toFixed(0)}K
                 </span>
               </div>
-              <input
-                type="range"
+              <SteppedRangeSlider
+                label="Pool CLMM TVL (USD)"
                 min={50_000}
                 max={3_000_000}
                 step={25_000}
+                tickCount={7}
+                tone={tvlUsd < 250_000 ? "danger" : "accent"}
                 value={tvlUsd}
-                onChange={(e) => setTvlUsd(Number(e.target.value))}
-                className="h-1.5 w-full cursor-pointer accent-accent"
+                onChange={setTvlUsd}
+                formatValue={(v) => `$${(v / 1000).toFixed(0)}K`}
               />
             </div>
 
@@ -326,14 +333,16 @@ export function FirewallWorkbench({
                   ${dailyLossUsd}
                 </span>
               </div>
-              <input
-                type="range"
+              <SteppedRangeSlider
+                label="Daily Realized Loss (USD)"
                 min={0}
                 max={400}
                 step={10}
+                tickCount={9}
+                tone={dailyLossUsd >= 250 ? "danger" : "accent"}
                 value={dailyLossUsd}
-                onChange={(e) => setDailyLossUsd(Number(e.target.value))}
-                className="h-1.5 w-full cursor-pointer accent-accent"
+                onChange={setDailyLossUsd}
+                formatValue={(v) => `$${v}`}
               />
             </div>
           </div>

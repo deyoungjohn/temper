@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Code2, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Code2, ShieldAlert, ShieldCheck } from "lucide-react";
 import { PINE_PRESETS, lintPineScript, sha256Hex } from "@temper/core";
 import { PageHeader } from "@/components/shell/page-header";
 import { KpiCard } from "@/components/shell/kpi-card";
@@ -43,7 +43,6 @@ export default async function StrategiesPage() {
             className="inline-flex items-center gap-1.5 rounded-control bg-accent px-3.5 py-2 text-xs font-medium text-accent-ink transition-colors hover:bg-accent-hover"
           >
             Open in Terminal
-            <ArrowRight className="size-3.5" />
           </Link>
         }
       />
