@@ -34,7 +34,14 @@ export function PassportsTable({
             {visible.map((p) => (
               <tr key={p.id} className="hover:bg-surface-2/60">
                 <td className="py-3.5 pr-4">
-                  <div className="font-medium text-fg">{p.name}</div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium text-fg">{p.name}</span>
+                    {p.seeded ? (
+                      <span className="rounded border border-warn/40 bg-warn-bg px-1.5 py-[2px] text-[9px] font-semibold uppercase tracking-wide text-warn">
+                        Sample
+                      </span>
+                    ) : null}
+                  </div>
                   <div className="text-[11px] font-caption text-muted">{p.id}</div>
                 </td>
                 <td className="px-4 py-3.5 text-xs text-fg">

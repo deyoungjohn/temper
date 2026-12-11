@@ -19,6 +19,7 @@ import type {
   WebhookEvaluationResult,
 } from "@temper/core";
 import { MotionPagination } from "./motion/pagination";
+import { AgentProgress } from "./motion/agent-progress";
 import { playTabTick } from "@/lib/sound";
 
 function formatTradingViewAlertJson(params: {
@@ -32,6 +33,7 @@ function formatTradingViewAlertJson(params: {
 }): string {
   return JSON.stringify(
     {
+      secret: "<YOUR_TEMPER_WEBHOOK_SECRET>",
       ticker: params.ticker,
       poolAddress: params.poolAddress,
       action: "{{strategy.order.action}}",
@@ -121,7 +123,7 @@ export function ShadowWebhookPanel({
         timeframe,
         strategyName,
         scriptSha256: gateEval?.scriptSha256 ?? "run-pre-flight-gate-to-bind-sha256",
-        passportId: mintedPassport?.id ?? "nvda-us-session-v1",
+        passportId: mintedPassport?.id ?? "<mint-passport-after-gate-pass>",
         notionalUsd: 250,
       }),
     [ticker, poolAddress, timeframe, strategyName, gateEval?.scriptSha256, mintedPassport?.id]
@@ -208,7 +210,7 @@ export function ShadowWebhookPanel({
             {webhookMode === "LIVE_TRADINGVIEW" ? (
               <span className="inline-flex items-center gap-1 rounded-pill border border-success/40 bg-success-bg px-2 py-0.5 text-[10px] font-semibold text-success">
                 <Radio className="size-2.5" />
-                FULL LIVE FEED ({liveEventCount} TV ALERTS)
+                FULL LIVE FEED ({liveEventCount} TV {liveEventCount === 1 ? "ALERT" : "ALERTS"})
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 rounded-pill border border-line bg-surface px-2 py-0.5 text-[10px] font-semibold text-muted">
@@ -242,47 +244,71 @@ export function ShadowWebhookPanel({
             <ShieldAlert className="size-3" />
             Simulate +140 bps Breach
           </button>
-          <button
-            type="button"
-            disabled={minting || !gateEval?.passed || scriptEditedSincePass}
-            onClick={handleMintPassport}
-            className="inline-flex h-8 items-center gap-1.5 rounded-control border border-line bg-surface px-3 text-xs font-medium text-fg transition-colors hover:bg-surface-2 disabled:opacity-45"
-          >
-            <BadgeCheck className="size-3.5 text-preview" />
-            {minting ? "Minting..." : "Mint Shareable Passport"}
-          </button>
+          {minting ? (
+            <div className="inline-flex h-8 items-center rounded-control border border-line bg-surface px-3">
+              <AgentProgress label="Minting" compact />
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={!gateEval?.passed || scriptEditedSincePass}
+              title={
+                !gateEval?.passed
+                  ? "Pass the 7-Point Pre-Flight Gate tab first to unlock minting"
+                  : scriptEditedSincePass
+                  ? "Re-run the Pre-Flight Gate after editing your script"
+                  : "Mint a fresh Strategy Passport for this strategy"
+              }
+              onClick={handleMintPassport}
+              className="inline-flex h-8 items-center gap-1.5 rounded-control border border-line bg-surface px-3 text-xs font-medium text-fg transition-colors hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              <BadgeCheck className="size-3.5 text-preview" />
+              Mint Shareable Passport
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Newly Minted or Default Shareable Passport Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-preview/30 bg-preview-bg/40 px-4 py-2.5 text-xs">
-        <div className="flex items-center gap-2">
-          <BadgeCheck className="size-4 text-preview" />
-          <span className="font-medium text-fg">
-            {mintedPassport
-              ? `Minted Passport: ${mintedPassport.id}`
-              : "Live Public Passport & Solana Blink Ready:"}
-          </span>
-          <span className="text-[11px] text-muted">
-            /passport/{mintedPassport?.id ?? "nvda-us-session-v1"}
-          </span>
+      {/* Minted Passport Status Banner (no hidden sample fallback) */}
+      {mintedPassport ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-success/30 bg-success-bg/40 px-4 py-2.5 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <BadgeCheck className="size-4 text-success" />
+            <span className="font-semibold text-fg">Minted Strategy Passport:</span>
+            <span className="text-[11px] font-caption text-muted">
+              /passport/{mintedPassport.id}
+            </span>
+          </div>
+          <div className="flex items-center gap-3">
+            <Link
+              href={`/passport/${mintedPassport.id}`}
+              className="inline-flex items-center gap-1 font-medium text-link hover:underline"
+            >
+              Open Public Passport
+            </Link>
+            <Link
+              href={`/api/actions/mirror/${mintedPassport.id}`}
+              target="_blank"
+              className="inline-flex items-center gap-1 text-[11px] text-muted hover:text-fg"
+            >
+              Blink JSON
+            </Link>
+          </div>
         </div>
-        <div className="flex items-center gap-3">
-          <Link
-            href={`/passport/${mintedPassport?.id ?? "nvda-us-session-v1"}`}
-            className="inline-flex items-center gap-1 font-medium text-link hover:underline"
-          >
-            Open Public Passport
-          </Link>
-          <Link
-            href={`/api/actions/mirror/${mintedPassport?.id ?? "nvda-us-session-v1"}`}
-            target="_blank"
-            className="inline-flex items-center gap-1 text-[11px] text-muted hover:text-fg"
-          >
-            Blink JSON
-          </Link>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-line bg-bg-soft px-4 py-2.5 text-xs">
+          <div className="flex items-center gap-2 text-muted">
+            <BadgeCheck className="size-4 shrink-0 text-muted" />
+            <span>
+              {gateEval?.passed && !scriptEditedSincePass
+                ? "Pre-Flight Gate passed. Click Mint Shareable Passport above to create your live public passport."
+                : scriptEditedSincePass
+                ? "Script edited since last Gate Pass. Re-run the Pre-Flight Gate tab to unlock passport minting."
+                : "No Strategy Passport minted for this session yet. Run and pass the Pre-Flight Gate tab first to unlock Mint Shareable Passport."}
+            </span>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* 2-Column Split: 3-Way Shadow Reality Check (Left) + TradingView Alert Template (Right) */}
       <div className="grid gap-4 lg:grid-cols-12">
