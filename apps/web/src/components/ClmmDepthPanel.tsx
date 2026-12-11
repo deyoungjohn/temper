@@ -183,8 +183,7 @@ export function ClmmDepthPanel({ poolAddress, ticker, pools }: ClmmDepthPanelPro
             label="Order Size (USD)"
             min={100}
             max={100_000}
-            step={500}
-            tickCount={9}
+            step={2500}
             value={Math.min(100_000, orderUsd)}
             onChange={setOrderUsd}
             formatValue={(v) => `$${v.toLocaleString()}`}
