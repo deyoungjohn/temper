@@ -1,9 +1,15 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { PlayCircle } from "lucide-react";
 import { VERIFIED_XSTOCKS_POOLS, MarketDataClient } from "@temper/core";
 import { PineTerminal } from "@/components/PineTerminal";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Live Demo",
+  description: "Interactive Pine Script v5 replay comparing naive 24/7 execution vs. US-session guarded Solana xStocks strategies.",
+};
 
 export default async function DemoPage() {
   const md = new MarketDataClient();

@@ -72,7 +72,7 @@ function IndicatorSwitch({
       className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors ${
         checked
           ? "border-line bg-surface-2 text-fg"
-          : "border-line/60 bg-transparent text-muted opacity-65 hover:opacity-100"
+          : "border-line bg-bg-soft/70 text-muted hover:text-fg"
       }`}
     >
       <span

@@ -222,7 +222,7 @@ export function PineCodeEditor({
           <div className="flex min-w-0 items-center gap-1.5 rounded-[7px] border border-line bg-surface px-2.5 py-1 text-xs font-medium text-fg">
             <FileCode2 className="size-3.5 shrink-0 text-accent" />
             <span className="truncate font-mono text-[11px]">{fileSlug}</span>
-            <span className="rounded bg-info-bg px-1.5 py-0.2 font-mono text-[9px] font-semibold text-info">
+            <span className="rounded bg-info-bg px-1.5 py-0.5 font-mono text-[11px] font-semibold text-info">
               v5
             </span>
           </div>

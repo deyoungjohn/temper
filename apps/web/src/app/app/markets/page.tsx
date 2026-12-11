@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Activity, BarChart3, Layers, ShieldCheck } from "lucide-react";
 import { MarketDataClient, VERIFIED_XSTOCKS_POOLS, type XStockPoolConfig } from "@temper/core";
 import { ClmmDepthPanel } from "@/components/ClmmDepthPanel";
@@ -14,6 +15,11 @@ function formatUsd(n: number): string {
   if (n >= 1_000) return `$${(n / 1_000).toFixed(0)}K`;
   return `$${n.toFixed(2)}`;
 }
+
+export const metadata: Metadata = {
+  title: "xStocks Markets",
+  description: "Verified Raydium CLMM tokenized equity pools with live liquidity, 24h volume, and interactive Jupiter depth & Auto-TWAP modeling.",
+};
 
 export default async function MarketsPage() {
   const md = new MarketDataClient();
@@ -77,7 +83,7 @@ export default async function MarketsPage() {
       <SectionCard
         icon={Layers}
         title="Verified Solana xStocks Raydium CLMM Universe"
-        description="Solana Onchain Telemetry — paginated strictly at ≤10 rows per page."
+        description="Solana Onchain Telemetry — 5 rows per page (≤10 rows/page invariant)."
       >
         <MarketsTable pools={hydratedPools} />
       </SectionCard>

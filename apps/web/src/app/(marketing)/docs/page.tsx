@@ -1,5 +1,11 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { DocsTabs } from "@/components/marketing/docs-tabs";
+
+export const metadata: Metadata = {
+  title: "Docs & Specs",
+  description: "7-Point Pre-Flight Gate rules, Risk Firewall policy specification, SPL Memo v2 receipt schema, and honesty boundary.",
+};
 
 export default function DocsPage() {
   return (

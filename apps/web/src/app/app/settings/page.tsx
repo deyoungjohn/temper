@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Activity, Settings2, ShieldCheck } from "lucide-react";
 import { MarketDataClient } from "@temper/core";
 import { PageHeader } from "@/components/shell/page-header";
@@ -6,6 +7,11 @@ import { SectionCard } from "@/components/shell/section-card";
 import { SettingsPanel } from "@/components/shell/settings-panel";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Settings",
+  description: "Configure execution confirmation defaults, slippage bounds, theme, and inspect Solana market telemetry health.",
+};
 
 export default async function SettingsPage() {
   const md = new MarketDataClient();

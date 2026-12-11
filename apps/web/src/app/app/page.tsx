@@ -1,8 +1,14 @@
+import type { Metadata } from "next";
 import { VERIFIED_XSTOCKS_POOLS, MarketDataClient } from "@temper/core";
 import { PineTerminal } from "@/components/PineTerminal";
 import { PageHeader } from "@/components/shell/page-header";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Pine Terminal",
+  description: "Write, lint, and replay Pine Script v5 strategies against live Solana xStocks CLMM candles with 70/30 holdout verification.",
+};
 
 export default async function AppTerminalPage({
   searchParams,
