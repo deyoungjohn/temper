@@ -32,7 +32,7 @@ export default async function DemoPage() {
                 Zero-Setup Interactive Sandbox · No Wallet Required
               </div>
               <h1 className="mt-3 text-3xl font-semibold tracking-tight text-fg sm:text-4xl">
-                Run a Real Pine Script Against Solana xStocks
+                Run a Real Pine Script Against Solana &amp; xStocks Pools
               </h1>
               <p className="mt-2 text-sm leading-relaxed text-muted">
                 Switch between the Naive 24/7 preset and the US-Session Guarded preset below,

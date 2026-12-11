@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { FileCheck2, Lock, ShieldAlert, ShieldCheck } from "lucide-react";
 import {
-  ALLOWLISTED_XSTOCKS_MINTS,
+  ALLOWLISTED_ALL_MINTS,
+  CURATED_MARKETS_UNIVERSE,
   DEFAULT_GATE_THRESHOLDS,
   PINE_PRESETS,
   VERIFIED_XSTOCKS_POOLS,
@@ -24,7 +25,7 @@ export const metadata: Metadata = {
 };
 
 export default async function FirewallPage() {
-  const allowlistedCount = Object.keys(ALLOWLISTED_XSTOCKS_MINTS).length;
+  const allowlistedCount = Object.keys(ALLOWLISTED_ALL_MINTS).length;
   const xStocksCount = VERIFIED_XSTOCKS_POOLS.length;
   const guardedSource = PINE_PRESETS[1]?.source ?? PINE_PRESETS[0]!.source;
   const validScriptSha256 = sha256Hex(guardedSource);
@@ -32,7 +33,7 @@ export default async function FirewallPage() {
 
   const now = Date.now();
   const signedGatePasses: Record<string, GatePass> = {};
-  for (const pool of VERIFIED_XSTOCKS_POOLS) {
+  for (const pool of CURATED_MARKETS_UNIVERSE) {
     const unsignedPass: Omit<GatePass, "signature"> = {
       id: `gp_workbench_${pool.poolAddress.slice(0, 6)}`,
       scriptSha256: validScriptSha256,
@@ -80,7 +81,7 @@ export default async function FirewallPage() {
           icon={ShieldAlert}
           label="Allowlisted Mints"
           value={allowlistedCount}
-          sublabel={`${xStocksCount} xStocks + USDC & SOL`}
+          sublabel={`${xStocksCount} xStocks + SOL, JUP, BONK, WIF & USDC`}
         />
         <KpiCard
           icon={FileCheck2}
@@ -96,7 +97,7 @@ export default async function FirewallPage() {
         description="Adjust any market or policy lever below to execute a real server-side POST /api/firewall/check and inspect the resulting block reason or SPL Memo v2 receipt."
       >
         <FirewallWorkbench
-          pools={[...VERIFIED_XSTOCKS_POOLS]}
+          pools={[...CURATED_MARKETS_UNIVERSE]}
           validScriptSha256={validScriptSha256}
           thresholdsFingerprint={thresholdsFingerprint}
           signedGatePasses={signedGatePasses}

@@ -15,13 +15,14 @@ export interface OhlcvBar {
 export interface XStockPoolConfig {
   ticker: string;
   pairLabel: string;
-  dex: "Raydium CLMM";
+  dex: string;
   poolAddress: string;
   tier: "primary" | "secondary";
   quoteSymbol: "USDC" | "SOL";
   snapshotLiquidityUsd: number;
   snapshotVolume24hUsd: number;
   globalRefSymbol: string;
+  category?: "xstocks" | "solana";
 }
 
 export interface PoolMetadata {

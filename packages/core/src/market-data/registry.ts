@@ -117,9 +117,70 @@ export const VERIFIED_XSTOCKS_POOLS: readonly XStockPoolConfig[] = [
   },
 ] as const;
 
+/**
+ * Curated mainnet Solana blue-chip DEX pools (verified via GeckoTerminal Solana).
+ * Paired with VERIFIED_XSTOCKS_POOLS to form CURATED_MARKETS_UNIVERSE without
+ * altering VERIFIED_XSTOCKS_POOLS length or invariants.
+ */
+export const CURATED_SOLANA_POOLS: readonly XStockPoolConfig[] = [
+  {
+    ticker: "SOL",
+    pairLabel: "SOL / USDC",
+    dex: "Raydium CLMM",
+    poolAddress: "3ucNos4NbumPLZNWztqGHNFFgkHeRMBQAVemeeomsUxv",
+    tier: "primary",
+    quoteSymbol: "USDC",
+    snapshotLiquidityUsd: 4_888_000,
+    snapshotVolume24hUsd: 12_930_000,
+    globalRefSymbol: "SOL",
+    category: "solana",
+  },
+  {
+    ticker: "JUP",
+    pairLabel: "JUP / SOL",
+    dex: "Meteora DLMM",
+    poolAddress: "C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg",
+    tier: "primary",
+    quoteSymbol: "SOL",
+    snapshotLiquidityUsd: 1_327_000,
+    snapshotVolume24hUsd: 596_000,
+    globalRefSymbol: "JUP",
+    category: "solana",
+  },
+  {
+    ticker: "BONK",
+    pairLabel: "BONK / USDC",
+    dex: "Meteora DLMM",
+    poolAddress: "31p1hptjhFo6ZD8oBqkfutNXQKGGPyi7YcEAfsyKW777",
+    tier: "primary",
+    quoteSymbol: "USDC",
+    snapshotLiquidityUsd: 188_000,
+    snapshotVolume24hUsd: 143_000,
+    globalRefSymbol: "BONK",
+    category: "solana",
+  },
+  {
+    ticker: "WIF",
+    pairLabel: "WIF / SOL",
+    dex: "Raydium AMM",
+    poolAddress: "EP2ib6dYdEeqD8MfE2ezHCxX3kP3K2eLKkirfPm5eyMx",
+    tier: "primary",
+    quoteSymbol: "SOL",
+    snapshotLiquidityUsd: 3_270_000,
+    snapshotVolume24hUsd: 312_000,
+    globalRefSymbol: "WIF",
+    category: "solana",
+  },
+] as const;
+
+export const CURATED_MARKETS_UNIVERSE: readonly XStockPoolConfig[] = [
+  ...VERIFIED_XSTOCKS_POOLS.map((p) => ({ ...p, category: "xstocks" as const })),
+  ...CURATED_SOLANA_POOLS,
+] as const;
+
 export function findVerifiedPool(addressOrTicker: string): XStockPoolConfig | undefined {
   const normalized = addressOrTicker.trim().toLowerCase();
-  return VERIFIED_XSTOCKS_POOLS.find(
+  return CURATED_MARKETS_UNIVERSE.find(
     (p) => p.poolAddress.toLowerCase() === normalized || p.ticker.toLowerCase() === normalized
   );
 }

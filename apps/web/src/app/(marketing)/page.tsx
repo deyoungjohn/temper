@@ -128,7 +128,7 @@ export default function LandingPage() {
         <div className="relative mx-auto max-w-5xl px-4 text-center sm:px-6">
           <div className="inline-flex items-center gap-2 rounded-full border border-line bg-surface/90 px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-fg shadow-card backdrop-blur-sm">
             <span className="h-1.5 w-1.5 rounded-full bg-success" />
-            Solana xStocks · Pine Script Forensics &amp; Risk Terminal
+            Solana DEX &amp; xStocks · Pine Script Forensics &amp; Risk Terminal
           </div>
 
           <h1 className="mx-auto mt-6 max-w-4xl text-4xl font-semibold tracking-[-0.03em] text-fg sm:text-[60px] sm:leading-[1.05]">
@@ -428,7 +428,7 @@ export default function LandingPage() {
                 Verified Registry
               </p>
               <h2 className="mt-1 text-lg font-semibold text-fg">
-                Raydium CLMM xStocks Universe
+                Curated Solana &amp; xStocks CLMM Universe
               </h2>
             </div>
             <Link

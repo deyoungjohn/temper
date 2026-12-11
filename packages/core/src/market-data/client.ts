@@ -1,4 +1,4 @@
-import { ALLOWLISTED_XSTOCKS_MINTS } from "../firewall/index.js";
+import { ALLOWLISTED_ALL_MINTS } from "../firewall/index.js";
 
 /**
  * Official Pyth Network Hermes US Equity Price Feed IDs (Equity.US.<SYMBOL>/USD).
@@ -23,7 +23,7 @@ import {
   loadFixturePoolMetadata,
   loadFixtureTrades,
 } from "./fixtures.js";
-import { filterEligibleSolanaPools, findVerifiedPool, VERIFIED_XSTOCKS_POOLS } from "./registry.js";
+import { CURATED_MARKETS_UNIVERSE, filterEligibleSolanaPools, findVerifiedPool } from "./registry.js";
 import type {
   BasisSnapshot,
   CreditBudgetStatus,
@@ -295,7 +295,7 @@ export class MarketDataClient {
 
     // 2. Fallback: CoinGecko cross-venue aggregated Solana token price by verified mint
     if (!resolvedRef && verified) {
-      const mint = ALLOWLISTED_XSTOCKS_MINTS[verified.ticker];
+      const mint = ALLOWLISTED_ALL_MINTS[verified.ticker];
       if (mint) {
         try {
           const spot = await this.requestJson<Record<string, { usd?: number }>>(
@@ -336,7 +336,7 @@ export class MarketDataClient {
 
     if (!this.apiKey) {
       const q = query.trim().toLowerCase();
-      const matched = VERIFIED_XSTOCKS_POOLS.filter(
+      const matched = CURATED_MARKETS_UNIVERSE.filter(
         (p) => p.ticker.toLowerCase().includes(q) || p.pairLabel.toLowerCase().includes(q)
       ).map((p) => ({
         poolAddress: p.poolAddress,

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import {
-  ALLOWLISTED_XSTOCKS_MINTS,
+  ALLOWLISTED_ALL_MINTS,
   MarketDataClient,
   USDC_MINT,
   createCompactMemoReceipt,
@@ -84,8 +84,8 @@ export async function POST(request: Request) {
     typeof body.dailyLossOverride === "number" ? body.dailyLossOverride : 0;
 
   const outputMint =
-    (pool ? ALLOWLISTED_XSTOCKS_MINTS[pool.ticker] : undefined) ??
-    ALLOWLISTED_XSTOCKS_MINTS.NVDAx!;
+    (pool ? ALLOWLISTED_ALL_MINTS[pool.ticker] : undefined) ??
+    ALLOWLISTED_ALL_MINTS.NVDAx!;
 
   const thresholdsFingerprint = body.thresholdsFingerprint ?? "";
   const gatePass = body.gatePass ?? null;
