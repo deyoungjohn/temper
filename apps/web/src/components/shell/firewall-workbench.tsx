@@ -276,8 +276,7 @@ export function FirewallWorkbench({
                 label="Order Notional (USD)"
                 min={50}
                 max={1500}
-                step={25}
-                tickCount={7}
+                step={50}
                 tone={notionalUsd > 500 ? "danger" : "accent"}
                 value={notionalUsd}
                 onChange={setNotionalUsd}
@@ -297,8 +296,7 @@ export function FirewallWorkbench({
                 label="Live Basis Spread (bps)"
                 min={-180}
                 max={180}
-                step={2}
-                tickCount={9}
+                step={10}
                 tone={Math.abs(basisBps) > 75 ? "danger" : "accent"}
                 value={basisBps}
                 onChange={setBasisBps}
@@ -317,8 +315,7 @@ export function FirewallWorkbench({
                 label="Pool CLMM TVL (USD)"
                 min={50_000}
                 max={3_000_000}
-                step={25_000}
-                tickCount={7}
+                step={100_000}
                 tone={tvlUsd < 250_000 ? "danger" : "accent"}
                 value={tvlUsd}
                 onChange={setTvlUsd}
