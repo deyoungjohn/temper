@@ -109,6 +109,11 @@ export default async function PublicPassportPage({
                   <BadgeCheck className="size-3.5" />
                   STRATEGY PASSPORT
                 </span>
+                {passport.seeded ? (
+                  <span className="rounded-full border border-warn/40 bg-warn-bg px-2.5 py-0.5 text-[11px] font-semibold text-warn">
+                    Sample Reference
+                  </span>
+                ) : null}
                 <span
                   className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                     passport.gateStatus === "PASS"
@@ -154,6 +159,13 @@ export default async function PublicPassportPage({
               </Link>
             </div>
           </div>
+
+          {passport.seeded ? (
+            <div className="mt-4 rounded-control border border-warn/35 bg-warn-bg/50 px-3.5 py-2.5 text-xs text-fg">
+              <span className="font-semibold text-warn">Sample Reference Passport:</span>{" "}
+              Pre-seeded from deterministic fixture data so visitors can inspect a complete passport. Mint your own live Strategy Passport from the Pine Terminal after passing the 7-Point Pre-Flight Gate.
+            </div>
+          ) : null}
 
           {/* Shortened, 1-Click Copyable Cryptographic Hashes */}
           <div className="mt-5 grid gap-3 sm:grid-cols-3">
