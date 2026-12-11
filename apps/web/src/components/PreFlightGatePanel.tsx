@@ -1,7 +1,7 @@
 "use client";
 
 import type { GateEvaluationResult } from "@temper/core";
-import { formatCriterionLimit, formatCriterionValue } from "@/lib/ui-labels";
+import { formatCriterionLimit, formatCriterionValue, formatHumanDateTime } from "@/lib/ui-labels";
 import { AgentProgress } from "@/components/motion/agent-progress";
 import { CopyableHash } from "@/components/ui/copyable-hash";
 
@@ -30,21 +30,21 @@ export function PreFlightGatePanel({
             <h3 className="text-sm font-semibold text-fg">
               Dual-Window Pre-Flight Gate (70% Dev / 30% Unseen Holdout)
             </h3>
-            <span
-              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                isUnlocked
-                  ? "border border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-                  : "border border-rose-500/40 bg-rose-500/15 text-rose-300"
-              }`}
-            >
-              {isUnlocked
-                ? "Gate Pass Unlocked (24h TTL)"
-                : scriptEditedSincePass
-                ? "Locked · Script Edited"
-                : evaluation
-                ? "Execution Locked (Fail)"
-                : "Execution Locked"}
-            </span>
+            {evaluation || scriptEditedSincePass ? (
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                  isUnlocked
+                    ? "border border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                    : "border border-rose-500/40 bg-rose-500/15 text-rose-300"
+                }`}
+              >
+                {isUnlocked
+                  ? "Allowed · Gate Pass (24h)"
+                  : scriptEditedSincePass
+                  ? "Locked · Script Edited"
+                  : "Execution Locked"}
+              </span>
+            ) : null}
           </div>
           <p className="mt-1 text-xs font-caption text-muted">
             Cryptographically binds a 24h Gate Pass to the exact strategy fingerprint and immutable gate thresholds.
@@ -214,7 +214,7 @@ export function PreFlightGatePanel({
                   />
                 </span>
                 <span className="text-muted">
-                  Expires: {evaluation.gatePass.expiresAt}
+                  Expires {formatHumanDateTime(evaluation.gatePass.expiresAt)}
                 </span>
               </div>
             </div>

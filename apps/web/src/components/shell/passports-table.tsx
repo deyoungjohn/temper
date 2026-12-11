@@ -2,9 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ExternalLink } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { ChevronRight, ExternalLink, ShieldCheck } from "lucide-react";
 import type { StrategyPassportRecord } from "@temper/core";
-import { formatGateStatus } from "@/lib/ui-labels";
+import { formatGateStatus, formatHumanDateTime } from "@/lib/ui-labels";
+import { playTabTick } from "@/lib/sound";
+import { cn } from "@/lib/utils";
+import { EASE_OUT } from "@/lib/ease";
 import { MotionPagination } from "@/components/motion/pagination";
 import { CopyableHash } from "@/components/ui/copyable-hash";
 
@@ -13,49 +17,91 @@ export function PassportsTable({
 }: {
   passports: StrategyPassportRecord[];
 }) {
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const pageSize = 5;
   const visible = passports.slice((page - 1) * pageSize, page * pageSize);
 
+  const toggleRow = (id: string) => {
+    playTabTick();
+    setExpandedId((prev) => (prev === id ? null : id));
+  };
+
   return (
     <div className="space-y-3">
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-line text-xs uppercase text-muted">
-            <tr>
-              <th className="py-3 pr-4 font-medium">Passport</th>
-              <th className="px-4 py-3 font-medium">Pool / TF</th>
-              <th className="px-4 py-3 font-medium">SHA-256</th>
-              <th className="px-4 py-3 font-medium">Gate</th>
-              <th className="py-3 pl-4 text-right font-medium">Links</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {visible.map((p) => (
-              <tr key={p.id} className="hover:bg-surface-2/60">
-                <td className="py-3.5 pr-4">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium text-fg">{p.name}</span>
-                    {p.seeded ? (
-                      <span className="rounded border border-warn/40 bg-warn-bg px-1.5 py-[2px] text-[9px] font-semibold uppercase tracking-wide text-warn">
-                        Sample
+      <div className="divide-y divide-line">
+        {/* Table Header */}
+        <div className="grid grid-cols-[minmax(0,1.5fr)_minmax(90px,0.7fr)_minmax(120px,0.8fr)_auto] items-center gap-4 pb-3 text-[11px] font-medium uppercase tracking-wider text-muted">
+          <div className="pl-7">Passport</div>
+          <div>Pool / TF</div>
+          <div>SHA-256</div>
+          <div className="text-right">Gate</div>
+        </div>
+
+        {/* Expandable Rows */}
+        {visible.map((p) => {
+          const isOpen = expandedId === p.id;
+          return (
+            <div key={p.id} className="group">
+              <div
+                role="button"
+                tabIndex={0}
+                aria-expanded={isOpen}
+                onClick={() => toggleRow(p.id)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    toggleRow(p.id);
+                  }
+                }}
+                className={cn(
+                  "grid cursor-pointer grid-cols-[minmax(0,1.5fr)_minmax(90px,0.7fr)_minmax(120px,0.8fr)_auto] items-center gap-4 rounded-control px-1 py-3.5 transition-colors",
+                  isOpen ? "bg-surface-2/40" : "hover:bg-surface-2/50"
+                )}
+              >
+                {/* Chevron + Name + compact Sample tag */}
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <ChevronRight
+                    className={cn(
+                      "size-4 shrink-0 text-muted transition-transform duration-200 ease-out group-hover:text-fg",
+                      isOpen && "rotate-90 text-fg"
+                    )}
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="truncate text-sm font-medium text-fg">
+                        {p.name}
                       </span>
-                    ) : null}
+                      {p.seeded ? (
+                        <span className="rounded border border-warn/30 bg-warn-bg/50 px-1 py-[1px] text-[8px] font-caption leading-none tracking-normal text-warn/90">
+                          Sample
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="truncate text-[11px] font-caption text-muted">
+                      {p.id}
+                    </div>
                   </div>
-                  <div className="text-[11px] font-caption text-muted">{p.id}</div>
-                </td>
-                <td className="px-4 py-3.5 text-xs text-fg">
+                </div>
+
+                {/* Pool / TF */}
+                <div className="text-xs text-fg">
                   {p.ticker} · {p.timeframe}
-                </td>
-                <td className="px-4 py-3.5 text-xs text-muted">
+                </div>
+
+                {/* Shortened Copyable SHA-256 (stops row toggle propagation) */}
+                <div className="text-xs text-muted" onClick={(e) => e.stopPropagation()}>
                   <CopyableHash
                     value={p.scriptSha256}
                     head={4}
                     tail={4}
                     label="Copy full strategy SHA-256"
                   />
-                </td>
-                <td className="px-4 py-3.5">
+                </div>
+
+                {/* Gate Status Pill */}
+                <div className="text-right">
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                       p.gateStatus === "PASS"
@@ -65,29 +111,75 @@ export function PassportsTable({
                   >
                     {formatGateStatus(p.gateStatus)}
                   </span>
-                </td>
-                <td className="py-3.5 pl-4 text-right">
-                  <div className="inline-flex items-center gap-3 text-xs">
-                    <Link
-                      href={`/passport/${p.id}`}
-                      className="inline-flex items-center gap-1 font-medium text-link hover:underline"
-                    >
-                      Public Page
-                    </Link>
-                    <Link
-                      href={`/api/actions/mirror/${p.id}`}
-                      target="_blank"
-                      className="inline-flex items-center gap-1 text-[11px] text-muted hover:text-fg"
-                    >
-                      Blink
-                      <ExternalLink className="size-3" />
-                    </Link>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                </div>
+              </div>
+
+              {/* Smooth Expandable Details & Action Links */}
+              <AnimatePresence initial={false}>
+                {isOpen ? (
+                  <motion.div
+                    key={`${p.id}-details`}
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: "auto", opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.22, ease: EASE_OUT }}
+                    className="overflow-hidden"
+                  >
+                    <div className="mb-3 ml-7 mr-1 flex flex-wrap items-center justify-between gap-4 rounded-control border border-line bg-bg-soft p-3.5 text-xs">
+                      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-muted">
+                        <span className="inline-flex items-center gap-1.5">
+                          <span>Pool:</span>
+                          <CopyableHash
+                            value={p.poolAddress}
+                            head={3}
+                            tail={3}
+                            href={`https://solscan.io/account/${p.poolAddress}`}
+                            label="Copy full pool address"
+                          />
+                        </span>
+
+                        {p.solscanMemoTxSignature ? (
+                          <span className="inline-flex items-center gap-1.5">
+                            <ShieldCheck className="size-3.5 text-success" />
+                            <span>Memo Tx:</span>
+                            <CopyableHash
+                              value={p.solscanMemoTxSignature}
+                              head={4}
+                              tail={4}
+                              href={`https://solscan.io/tx/${p.solscanMemoTxSignature}`}
+                              label="Copy Solana Memo transaction signature"
+                            />
+                          </span>
+                        ) : (
+                          <span>Not yet anchored on Solana</span>
+                        )}
+
+                        <span>Created {formatHumanDateTime(p.createdAtIso)}</span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                          href={`/passport/${p.id}`}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-control bg-accent px-3 text-xs font-medium text-accent-ink transition-colors hover:bg-accent-hover"
+                        >
+                          Open Public Page
+                        </Link>
+                        <Link
+                          href={`/api/actions/mirror/${p.id}`}
+                          target="_blank"
+                          className="inline-flex h-8 items-center gap-1.5 rounded-control border border-line bg-surface px-3 text-xs font-medium text-fg transition-colors hover:bg-surface-2"
+                        >
+                          Solana Blink JSON
+                          <ExternalLink className="size-3" />
+                        </Link>
+                      </div>
+                    </div>
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
+            </div>
+          );
+        })}
       </div>
 
       {passports.length > pageSize && (
