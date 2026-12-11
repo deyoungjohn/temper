@@ -7,18 +7,40 @@ import {
   VERIFIED_XSTOCKS_POOLS,
   computeThresholdsFingerprint,
   sha256Hex,
+  signGatePass,
+  type GatePass,
 } from "@temper/core";
 import { PageHeader } from "@/components/shell/page-header";
 import { KpiCard } from "@/components/shell/kpi-card";
 import { SectionCard } from "@/components/shell/section-card";
 import { FirewallWorkbench } from "@/components/shell/firewall-workbench";
 
+export const dynamic = "force-dynamic";
+
 export default async function FirewallPage() {
   const allowlistedCount = Object.keys(ALLOWLISTED_XSTOCKS_MINTS).length;
   const xStocksCount = VERIFIED_XSTOCKS_POOLS.length;
   const guardedSource = PINE_PRESETS[1]?.source ?? PINE_PRESETS[0]!.source;
-  const validScriptSha256 = await sha256Hex(guardedSource);
-  const thresholdsFingerprint = await computeThresholdsFingerprint(DEFAULT_GATE_THRESHOLDS);
+  const validScriptSha256 = sha256Hex(guardedSource);
+  const thresholdsFingerprint = computeThresholdsFingerprint(DEFAULT_GATE_THRESHOLDS);
+
+  const now = Date.now();
+  const signedGatePasses: Record<string, GatePass> = {};
+  for (const pool of VERIFIED_XSTOCKS_POOLS) {
+    const unsignedPass: Omit<GatePass, "signature"> = {
+      id: `gp_workbench_${pool.poolAddress.slice(0, 6)}`,
+      scriptSha256: validScriptSha256,
+      poolAddress: pool.poolAddress,
+      thresholdsFingerprint,
+      issuedAt: new Date(now - 60_000).toISOString(),
+      expiresAt: new Date(now + 24 * 3600_000).toISOString(),
+      status: "ACTIVE",
+    };
+    signedGatePasses[pool.poolAddress] = {
+      ...unsignedPass,
+      signature: signGatePass(unsignedPass),
+    };
+  }
 
   return (
     <div className="space-y-5">
@@ -72,6 +94,7 @@ export default async function FirewallPage() {
           pools={[...VERIFIED_XSTOCKS_POOLS]}
           validScriptSha256={validScriptSha256}
           thresholdsFingerprint={thresholdsFingerprint}
+          signedGatePasses={signedGatePasses}
         />
       </SectionCard>
     </div>

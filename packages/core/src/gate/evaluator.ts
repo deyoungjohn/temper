@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import type { OhlcvBar } from "../market-data/types.js";
 import { findVerifiedPool } from "../market-data/registry.js";
 import { computeMedianWeekdayVolume, estimateBarSlippageBps } from "../clmm/depth.js";
@@ -17,9 +17,44 @@ import {
 } from "./types.js";
 
 const GATE_PASS_TTL_MS = 24 * 60 * 60 * 1000;
+const HEX_64_RE = /^[a-f0-9]{64}$/i;
+
+// Per-process unpredictable fallback key if GATE_PASS_SIGNING_SECRET is not set in local dev.
+const globalSigning = globalThis as typeof globalThis & {
+  __temperGateSigningFallback?: string;
+};
+
+function getGatePassSigningSecret(override?: string): string {
+  const explicit = override?.trim();
+  if (explicit) return explicit;
+  const envSecret = process.env.GATE_PASS_SIGNING_SECRET?.trim();
+  if (envSecret) return envSecret;
+  if (!globalSigning.__temperGateSigningFallback) {
+    globalSigning.__temperGateSigningFallback = randomBytes(32).toString("hex");
+  }
+  return globalSigning.__temperGateSigningFallback;
+}
 
 export function sha256Hex(input: string): string {
   return createHash("sha256").update(input, "utf8").digest("hex");
+}
+
+export function signGatePass(
+  pass: Omit<GatePass, "signature">,
+  secretOverride?: string
+): string {
+  const payload = [
+    pass.id,
+    pass.scriptSha256,
+    pass.poolAddress,
+    pass.thresholdsFingerprint,
+    pass.issuedAt,
+    pass.expiresAt,
+    pass.status,
+  ].join("|");
+  return createHmac("sha256", getGatePassSigningSecret(secretOverride))
+    .update(payload, "utf8")
+    .digest("hex");
 }
 
 export function computeThresholdsFingerprint(thresholds: GateThresholds): string {
@@ -339,17 +374,22 @@ export function evaluatePreFlightGate(input: EvaluateGateInput): GateEvaluationR
       ? applySessionVolumeFilterDiff(input.source)
       : null;
 
-  const gatePass: GatePass | null = passed
-    ? {
-        id: `gp_${randomUUID()}`,
-        scriptSha256,
-        poolAddress: input.poolAddress,
-        thresholdsFingerprint,
-        issuedAt: new Date(nowMs).toISOString(),
-        expiresAt: new Date(nowMs + GATE_PASS_TTL_MS).toISOString(),
-        status: "ACTIVE",
-      }
-    : null;
+  let gatePass: GatePass | null = null;
+  if (passed) {
+    const unsignedPass: Omit<GatePass, "signature"> = {
+      id: `gp_${randomUUID()}`,
+      scriptSha256,
+      poolAddress: input.poolAddress,
+      thresholdsFingerprint,
+      issuedAt: new Date(nowMs).toISOString(),
+      expiresAt: new Date(nowMs + GATE_PASS_TTL_MS).toISOString(),
+      status: "ACTIVE",
+    };
+    gatePass = {
+      ...unsignedPass,
+      signature: signGatePass(unsignedPass),
+    };
+  }
 
   return {
     passed,
@@ -380,6 +420,15 @@ export function verifyGatePass(
   }
   if (pass.status !== "ACTIVE") {
     return { valid: false, reason: "GATE_PASS is not active" };
+  }
+  if (typeof pass.signature !== "string" || !HEX_64_RE.test(pass.signature)) {
+    return { valid: false, reason: "Missing or malformed GATE_PASS HMAC signature" };
+  }
+  const expectedSig = signGatePass(pass);
+  const sigBuf = Buffer.from(pass.signature, "hex");
+  const expectedBuf = Buffer.from(expectedSig, "hex");
+  if (sigBuf.length !== expectedBuf.length || !timingSafeEqual(sigBuf, expectedBuf)) {
+    return { valid: false, reason: "Invalid or tampered GATE_PASS HMAC signature" };
   }
   if (Date.parse(pass.expiresAt) <= nowMs) {
     return { valid: false, reason: "GATE_PASS expired (24h TTL)" };

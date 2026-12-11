@@ -11,6 +11,8 @@ import { buildMemoInstruction, serializeMemoReceipt, type TemperMemoReceipt } fr
 
 const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 const FALLBACK_BLOCKHASH = "11111111111111111111111111111111";
+const SOLANA_BASE58_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const OUTBOUND_FETCH_TIMEOUT_MS = 8_000;
 
 export interface JupiterQuoteResponse {
   inputMint: string;
@@ -85,15 +87,25 @@ export async function fetchJupiterQuote(params: {
   jupiterBaseUrl?: string;
   fetchFn?: typeof fetch;
 }): Promise<JupiterQuoteResponse> {
+  if (!SOLANA_BASE58_RE.test(params.inputMint) || !SOLANA_BASE58_RE.test(params.outputMint)) {
+    throw new Error("Invalid Solana mint address for Jupiter quote.");
+  }
   const baseUrl = getJupiterBaseUrl(params.jupiterBaseUrl);
   const fetchFn = params.fetchFn ?? fetch;
-  const slippage = params.slippageBps ?? 50;
+  const slippage = Math.max(1, Math.min(500, Math.round(params.slippageBps ?? 50)));
   const endpoint = resolveJupiterEndpoint(baseUrl, "quote");
-  const url = `${endpoint}?inputMint=${params.inputMint}&outputMint=${params.outputMint}&amount=${Math.round(
-    params.amountBaseUnits
-  )}&slippageBps=${slippage}`;
+  const qs = new URLSearchParams({
+    inputMint: params.inputMint,
+    outputMint: params.outputMint,
+    amount: String(Math.max(1, Math.round(params.amountBaseUnits))),
+    slippageBps: String(slippage),
+  });
+  const url = `${endpoint}?${qs.toString()}`;
 
-  const res = await fetchFn(url, { headers: getJupiterHeaders() });
+  const res = await fetchFn(url, {
+    headers: getJupiterHeaders(),
+    signal: AbortSignal.timeout(OUTBOUND_FETCH_TIMEOUT_MS),
+  });
   if (!res.ok) {
     throw new Error(`Jupiter quote HTTP ${res.status}`);
   }
@@ -112,6 +124,7 @@ export async function fetchJupiterSwapInstructions(params: {
   const res = await fetchFn(endpoint, {
     method: "POST",
     headers: getJupiterHeaders({ "content-type": "application/json" }),
+    signal: AbortSignal.timeout(OUTBOUND_FETCH_TIMEOUT_MS),
     body: JSON.stringify({
       quoteResponse: params.quoteResponse,
       userPublicKey: params.userPublicKey,

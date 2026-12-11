@@ -1,9 +1,17 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import type {
   CalibrationHint,
   ShadowComparisonInput,
   ShadowComparisonResult,
   TradingViewAlertPayload,
 } from "./types.js";
+
+function constantTimeSecretEqual(provided: string, expected: string): boolean {
+  // Compare SHA-256 digests so buffer lengths are always equal and secret length is never leaked via timing.
+  const providedDigest = createHash("sha256").update(provided, "utf8").digest();
+  const expectedDigest = createHash("sha256").update(expected, "utf8").digest();
+  return timingSafeEqual(providedDigest, expectedDigest);
+}
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
@@ -143,23 +151,27 @@ export function buildTradingViewAlertTemplate(params: {
 export function validateTradingViewPayload(
   raw: unknown,
   expectedSecret?: string
-): { ok: true; payload: TradingViewAlertPayload } | { ok: false; error: string } {
+): { ok: true; payload: TradingViewAlertPayload } | { ok: false; error: string; unauthorized?: boolean } {
   if (!raw || typeof raw !== "object") {
     return { ok: false, error: "Webhook body must be a JSON object." };
   }
   const obj = raw as Record<string, unknown>;
   const simulated = Boolean(obj.simulated);
 
-  // Enforce shared secret only on non-simulated external webhook requests when configured
-  if (expectedSecret && expectedSecret.trim().length > 0 && !simulated) {
-    if (typeof obj.secret !== "string" || obj.secret !== expectedSecret.trim()) {
-      return { ok: false, error: "Invalid or missing webhook secret." };
+  // Enforce shared secret with constant-time comparison on all non-simulated webhook requests when configured.
+  const trimmedExpected = expectedSecret?.trim() ?? "";
+  if (trimmedExpected.length > 0 && !simulated) {
+    if (
+      typeof obj.secret !== "string" ||
+      !constantTimeSecretEqual(obj.secret, trimmedExpected)
+    ) {
+      return { ok: false, error: "Invalid or missing webhook secret.", unauthorized: true };
     }
   }
 
   const ticker = typeof obj.ticker === "string" ? obj.ticker.trim() : "";
-  if (!ticker) {
-    return { ok: false, error: "Missing required field: ticker." };
+  if (!ticker || ticker.length > 32) {
+    return { ok: false, error: "Missing or invalid required field: ticker." };
   }
 
   const rawAction =
@@ -175,7 +187,7 @@ export function validateTradingViewPayload(
 
   const notionalUsd =
     obj.notionalUsd !== undefined ? Number(obj.notionalUsd) : 250;
-  if (!Number.isFinite(notionalUsd) || notionalUsd <= 0) {
+  if (!Number.isFinite(notionalUsd) || notionalUsd <= 0 || notionalUsd > 1_000_000) {
     return { ok: false, error: 'Field "notionalUsd" must be a positive number.' };
   }
 
@@ -183,6 +195,14 @@ export function validateTradingViewPayload(
     obj.timeframe === "15m" || obj.timeframe === "1h" || obj.timeframe === "1d"
       ? obj.timeframe
       : "1h";
+
+  // basisBpsOverride is strictly restricted to isolated simulated test alerts.
+  const basisBpsOverride =
+    simulated &&
+    obj.basisBpsOverride !== undefined &&
+    Number.isFinite(Number(obj.basisBpsOverride))
+      ? Number(obj.basisBpsOverride)
+      : undefined;
 
   return {
     ok: true,
@@ -199,18 +219,15 @@ export function validateTradingViewPayload(
       timeframe: tf,
       strategyName:
         typeof obj.strategyName === "string"
-          ? obj.strategyName.trim()
+          ? obj.strategyName.trim().slice(0, 120)
           : undefined,
       scriptSha256:
         typeof obj.scriptSha256 === "string"
-          ? obj.scriptSha256.trim()
+          ? obj.scriptSha256.trim().slice(0, 64)
           : undefined,
       passportId:
-        typeof obj.passportId === "string" ? obj.passportId.trim() : undefined,
-      basisBpsOverride:
-        obj.basisBpsOverride !== undefined && Number.isFinite(Number(obj.basisBpsOverride))
-          ? Number(obj.basisBpsOverride)
-          : undefined,
+        typeof obj.passportId === "string" ? obj.passportId.trim().slice(0, 80) : undefined,
+      basisBpsOverride,
       simulated,
       timestampIso:
         typeof obj.timestampIso === "string"

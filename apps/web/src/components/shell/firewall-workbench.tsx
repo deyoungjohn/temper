@@ -76,10 +76,12 @@ export function FirewallWorkbench({
   pools,
   validScriptSha256,
   thresholdsFingerprint,
+  signedGatePasses,
 }: {
   pools: XStockPoolConfig[];
   validScriptSha256: string;
   thresholdsFingerprint: string;
+  signedGatePasses: Record<string, GatePass>;
 }) {
   const [poolAddress, setPoolAddress] = useState(pools[0]!.poolAddress);
   const [notionalUsd, setNotionalUsd] = useState(250);
@@ -99,16 +101,21 @@ export function FirewallWorkbench({
 
   const buildGatePass = (mode: GatePassMode, addr: string): GatePass | null => {
     if (mode === "missing") return null;
+    const base = signedGatePasses[addr];
+    if (mode === "valid" && base) {
+      return base;
+    }
     const now = Date.now();
     const expired = mode === "expired";
     return {
-      id: `gp_workbench_${addr.slice(0, 6)}`,
+      id: base?.id ?? `gp_workbench_${addr.slice(0, 6)}`,
       scriptSha256: mode === "tampered" ? "0".repeat(64) : validScriptSha256,
       poolAddress: addr,
       thresholdsFingerprint,
       issuedAt: new Date(expired ? now - 48 * 3600_000 : now - 60_000).toISOString(),
       expiresAt: new Date(expired ? now - 24 * 3600_000 : now + 24 * 3600_000).toISOString(),
       status: "ACTIVE",
+      signature: base?.signature ?? "0".repeat(64),
     };
   };
 

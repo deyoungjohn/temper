@@ -9,6 +9,8 @@ import {
 } from "./types.js";
 
 const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+const SOLANA_BASE58_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const OUTBOUND_FETCH_TIMEOUT_MS = 8_000;
 
 function computeModelImpactBps(orderSizeUsd: number, poolLiquidityUsd: number): number {
   const safeLiq = Math.max(poolLiquidityUsd, 50_000);
@@ -44,7 +46,7 @@ export async function fetchClmmDepthLadder(
   const jupApiKey = process.env.JUPITER_API_KEY?.trim();
   const fetchFn = options.fetchFn ?? fetch;
 
-  if (jupBase && options.outputMint && options.fetchFn) {
+  if (jupBase && options.outputMint && SOLANA_BASE58_RE.test(options.outputMint) && options.fetchFn) {
     try {
       const headers: Record<string, string> = { accept: "application/json" };
       if (jupApiKey) headers["x-api-key"] = jupApiKey;
@@ -52,8 +54,17 @@ export async function fetchClmmDepthLadder(
       const points = await Promise.all(
         CLMM_LADDER_TIERS_USD.map(async (orderSizeUsd): Promise<ClmmDepthPoint> => {
           const amountBaseUnits = Math.round(orderSizeUsd * 1_000_000);
-          const url = `${jupBase}${quotePath}?inputMint=${USDC_MINT}&outputMint=${options.outputMint}&amount=${amountBaseUnits}&slippageBps=50`;
-          const res = await fetchFn(url, { headers });
+          const qs = new URLSearchParams({
+            inputMint: USDC_MINT,
+            outputMint: options.outputMint!,
+            amount: String(amountBaseUnits),
+            slippageBps: "50",
+          });
+          const url = `${jupBase}${quotePath}?${qs.toString()}`;
+          const res = await fetchFn(url, {
+            headers,
+            signal: AbortSignal.timeout(OUTBOUND_FETCH_TIMEOUT_MS),
+          });
           if (!res.ok) {
             throw new Error(`Jupiter HTTP ${res.status}`);
           }

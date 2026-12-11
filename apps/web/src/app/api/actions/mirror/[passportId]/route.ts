@@ -7,6 +7,7 @@ import {
   createCompactMemoReceipt,
   getPassportById,
 } from "@temper/core";
+import { getCanonicalAppOrigin, isValidSolanaAddress } from "@/lib/validation";
 
 const ACTIONS_CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -24,7 +25,7 @@ export async function OPTIONS() {
 }
 
 export async function GET(
-  request: Request,
+  _request: Request,
   context: { params: Promise<{ passportId: string }> }
 ) {
   const { passportId } = await context.params;
@@ -36,7 +37,7 @@ export async function GET(
     );
   }
 
-  const origin = new URL(request.url).origin;
+  const origin = getCanonicalAppOrigin();
   const metadata = buildSolanaActionMetadata(passport, origin);
   return NextResponse.json(metadata, { headers: ACTIONS_CORS_HEADERS });
 }
@@ -65,7 +66,7 @@ export async function POST(
   }
 
   const account = typeof body.account === "string" ? body.account.trim() : "";
-  if (!account || account.length < 32 || account.length > 48) {
+  if (!account || !isValidSolanaAddress(account)) {
     return NextResponse.json(
       { message: "Invalid Solana account public key." },
       { status: 400, headers: ACTIONS_CORS_HEADERS }
@@ -78,6 +79,25 @@ export async function POST(
     500,
     Math.max(1, Number(url.searchParams.get("amountUsd") ?? 25) || 25)
   );
+
+  // Enforce active, non-expired PASS GATE_PASS before preparing any mirror swap transaction
+  if (mode === "mirror") {
+    const pass = passport.gatePass;
+    const isPassActive =
+      passport.gateStatus === "PASS" &&
+      pass !== null &&
+      pass.status === "ACTIVE" &&
+      Date.parse(pass.expiresAt) > Date.now();
+    if (!isPassActive) {
+      return NextResponse.json(
+        {
+          message:
+            "Risk Firewall BLOCKED Blink mirror: Strategy Passport does not hold an active, non-expired GATE_PASS.",
+        },
+        { status: 422, headers: ACTIONS_CORS_HEADERS }
+      );
+    }
+  }
 
   const md = new MarketDataClient();
   const basis = await md.getBasisSnapshot(passport.poolAddress);

@@ -1,4 +1,4 @@
-import { PublicKey, TransactionInstruction } from "@solana/web3.js";
+import { Connection, PublicKey, TransactionInstruction } from "@solana/web3.js";
 import { z } from "zod";
 
 export const SPL_MEMO_PROGRAM_ID = new PublicKey(
@@ -80,4 +80,63 @@ export function buildMemoInstruction(
     keys: signer ? [{ pubkey: signer, isSigner: true, isWritable: false }] : [],
     data: Buffer.from(payload, "utf8"),
   });
+}
+
+const MEMO_LOG_RE = /Program log: Memo \(len \d+\): "(.+)"$/;
+
+export async function verifyPassportAnchorOnChain(params: {
+  signature: string;
+  expectedScriptSha256: string;
+  expectedPoolAddress: string;
+  rpcUrl?: string;
+}): Promise<{ verified: boolean; reason?: string; receipt?: TemperMemoReceipt }> {
+  const rpcUrl =
+    params.rpcUrl?.trim() ||
+    process.env.SOLANA_RPC_URL?.trim() ||
+    "https://api.mainnet-beta.solana.com";
+  try {
+    const connection = new Connection(rpcUrl, "confirmed");
+    const tx = await connection.getTransaction(params.signature, {
+      commitment: "confirmed",
+      maxSupportedTransactionVersion: 0,
+    });
+    if (!tx || tx.meta?.err) {
+      return {
+        verified: false,
+        reason: "Transaction not found on Solana or failed execution.",
+      };
+    }
+
+    const expectedShaPrefix = params.expectedScriptSha256.slice(0, 12);
+    const expectedPoolPrefix = params.expectedPoolAddress.slice(0, 12);
+    const logs = tx.meta?.logMessages ?? [];
+
+    for (const line of logs) {
+      const match = MEMO_LOG_RE.exec(line);
+      if (!match?.[1]) continue;
+      const rawMemo = match[1].replace(/\\"/g, '"').replace(/\\\\/g, "\\");
+      try {
+        const receipt = parseMemoReceipt(rawMemo);
+        if (
+          receipt.script_sha256 === expectedShaPrefix &&
+          receipt.pool === expectedPoolPrefix
+        ) {
+          return { verified: true, receipt };
+        }
+      } catch {
+        // Ignore non-Temper memo logs
+      }
+    }
+
+    return {
+      verified: false,
+      reason:
+        "On-chain transaction does not contain a matching Temper SPL Memo v2 receipt for this Strategy Passport.",
+    };
+  } catch {
+    return {
+      verified: false,
+      reason: "Unable to verify transaction on Solana RPC. Please retry once confirmed.",
+    };
+  }
 }

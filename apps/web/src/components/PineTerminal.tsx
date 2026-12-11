@@ -620,6 +620,7 @@ export function PineTerminal({
 
           <TabsContent value="shadow">
             <ShadowWebhookPanel
+              source={source}
               ticker={selectedPool.ticker}
               poolAddress={selectedPoolAddress}
               timeframe={timeframe}

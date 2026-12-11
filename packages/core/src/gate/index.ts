@@ -1,6 +1,7 @@
 export * from "./types.js";
 export {
   sha256Hex,
+  signGatePass,
   computeThresholdsFingerprint,
   splitDevHoldout,
   hasSessionVolumeFilter,
