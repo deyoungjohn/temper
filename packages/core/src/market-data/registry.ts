@@ -118,76 +118,228 @@ export const VERIFIED_XSTOCKS_POOLS: readonly XStockPoolConfig[] = [
 ] as const;
 
 /**
- * Curated mainnet Solana blue-chip DEX pools (verified via GeckoTerminal Solana).
- * Paired with VERIFIED_XSTOCKS_POOLS to form CURATED_MARKETS_UNIVERSE without
- * altering VERIFIED_XSTOCKS_POOLS length or invariants.
+ * Additional top-volume Backed/Kraken xStocks mainnet pools (completing Top 15 xStocks).
  */
-export const CURATED_SOLANA_POOLS: readonly XStockPoolConfig[] = [
+export const EXTENDED_XSTOCKS_POOLS: readonly XStockPoolConfig[] = [
   {
-    ticker: "SOL",
-    pairLabel: "SOL / USDC",
+    ticker: "SPCXx",
+    pairLabel: "SPCXx / USDC",
+    dex: "Orca Whirlpool",
+    poolAddress: "ASAxmEaTT1HFe3mVC3zbKDE4tuB28W7732XQrEMBM5W2",
+    tier: "primary",
+    quoteSymbol: "USDC",
+    snapshotLiquidityUsd: 141_703,
+    snapshotVolume24hUsd: 957_431,
+    globalRefSymbol: "SPCX",
+    issuer: "xStocks",
+  },
+  {
+    ticker: "GOOGLx",
+    pairLabel: "GOOGLx / USDC",
+    dex: "Orca Whirlpool",
+    poolAddress: "GxgCVoHKS4yWz2DqYML2vgXDLVHCwGSy76MMjbKejnZk",
+    tier: "primary",
+    quoteSymbol: "USDC",
+    snapshotLiquidityUsd: 193_889,
+    snapshotVolume24hUsd: 466_912,
+    globalRefSymbol: "GOOGL",
+    issuer: "xStocks",
+  },
+  {
+    ticker: "GLDx",
+    pairLabel: "GLDx / USDC",
+    dex: "Orca Whirlpool",
+    poolAddress: "5tGLudhm9pHtqbtfymvdarbD59AyMyYimXXwbFfzETV9",
+    tier: "primary",
+    quoteSymbol: "USDC",
+    snapshotLiquidityUsd: 119_748,
+    snapshotVolume24hUsd: 294_209,
+    globalRefSymbol: "GLD",
+    issuer: "xStocks",
+  },
+  {
+    ticker: "MSFTx",
+    pairLabel: "MSFTx / USDC",
     dex: "Raydium CLMM",
-    poolAddress: "3ucNos4NbumPLZNWztqGHNFFgkHeRMBQAVemeeomsUxv",
+    poolAddress: "D6bRhQUcR9B7bPbbqgxpE17MjyUjBtr8hHQCcJoHrrv1",
     tier: "primary",
     quoteSymbol: "USDC",
-    snapshotLiquidityUsd: 4_888_000,
-    snapshotVolume24hUsd: 12_930_000,
-    globalRefSymbol: "SOL",
-    category: "solana",
+    snapshotLiquidityUsd: 326_419,
+    snapshotVolume24hUsd: 244_023,
+    globalRefSymbol: "MSFT",
+    issuer: "xStocks",
   },
   {
-    ticker: "JUP",
-    pairLabel: "JUP / SOL",
-    dex: "Meteora DLMM",
-    poolAddress: "C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg",
-    tier: "primary",
-    quoteSymbol: "SOL",
-    snapshotLiquidityUsd: 1_327_000,
-    snapshotVolume24hUsd: 596_000,
-    globalRefSymbol: "JUP",
-    category: "solana",
-  },
-  {
-    ticker: "BONK",
-    pairLabel: "BONK / USDC",
-    dex: "Meteora DLMM",
-    poolAddress: "31p1hptjhFo6ZD8oBqkfutNXQKGGPyi7YcEAfsyKW777",
+    ticker: "AVGOx",
+    pairLabel: "AVGOx / USDC",
+    dex: "Raydium CLMM",
+    poolAddress: "EkpbWmPzrzFsv2xkJRdvWs61aRuDBVdrJK7WQmctBFnB",
     tier: "primary",
     quoteSymbol: "USDC",
-    snapshotLiquidityUsd: 188_000,
-    snapshotVolume24hUsd: 143_000,
-    globalRefSymbol: "BONK",
-    category: "solana",
-  },
-  {
-    ticker: "WIF",
-    pairLabel: "WIF / SOL",
-    dex: "Raydium AMM",
-    poolAddress: "EP2ib6dYdEeqD8MfE2ezHCxX3kP3K2eLKkirfPm5eyMx",
-    tier: "primary",
-    quoteSymbol: "SOL",
-    snapshotLiquidityUsd: 3_270_000,
-    snapshotVolume24hUsd: 312_000,
-    globalRefSymbol: "WIF",
-    category: "solana",
+    snapshotLiquidityUsd: 311_768,
+    snapshotVolume24hUsd: 87_768,
+    globalRefSymbol: "AVGO",
+    issuer: "xStocks",
   },
 ] as const;
 
-export const CURATED_MARKETS_UNIVERSE: readonly XStockPoolConfig[] = [
-  ...VERIFIED_XSTOCKS_POOLS.map((p) => ({ ...p, category: "xstocks" as const })),
-  ...CURATED_SOLANA_POOLS,
+/**
+ * Live mainnet PreStocks pre-IPO tokenized equity pools on Solana (verified via DexScreener).
+ */
+export const CURATED_PRESTOCKS_POOLS: readonly XStockPoolConfig[] = [
+  {
+    ticker: "OPENAI",
+    pairLabel: "OPENAI / USDC",
+    dex: "Raydium CLMM",
+    poolAddress: "7Hvt1uyg9c6N7oUMujfpmenswfM25zmZPLPe2XGFpAct",
+    tier: "primary",
+    quoteSymbol: "USDC",
+    snapshotLiquidityUsd: 344_916,
+    snapshotVolume24hUsd: 688_077,
+    globalRefSymbol: "OPENAI",
+    issuer: "PreStocks",
+  },
+  {
+    ticker: "ANTHROPIC",
+    pairLabel: "ANTHROPIC / SOL",
+    dex: "Meteora DLMM",
+    poolAddress: "EZyszDEx1LZDt7TsSFV8xdPi49sDKC3mdfv2MVMEQLtU",
+    tier: "primary",
+    quoteSymbol: "SOL",
+    snapshotLiquidityUsd: 32_664,
+    snapshotVolume24hUsd: 94_106,
+    globalRefSymbol: "ANTHROPIC",
+    issuer: "PreStocks",
+  },
+  {
+    ticker: "NEURALINK",
+    pairLabel: "NEURALINK / USDC",
+    dex: "Raydium CLMM",
+    poolAddress: "FrXXHbGiDG2v4bVZqtXGGiiJmg1BQUw4CVXpLSXN58WF",
+    tier: "primary",
+    quoteSymbol: "USDC",
+    snapshotLiquidityUsd: 319_128,
+    snapshotVolume24hUsd: 11_119,
+    globalRefSymbol: "NEURALINK",
+    issuer: "PreStocks",
+  },
+  {
+    ticker: "FIGUREAI",
+    pairLabel: "FIGUREAI / USDC",
+    dex: "Raydium CLMM",
+    poolAddress: "7SzMpbFLyJvreNi2b8LB59DiTSTi7pebr4i5o7NoYN1s",
+    tier: "primary",
+    quoteSymbol: "USDC",
+    snapshotLiquidityUsd: 143_584,
+    snapshotVolume24hUsd: 7_594,
+    globalRefSymbol: "FIGUREAI",
+    issuer: "PreStocks",
+  },
+  {
+    ticker: "ANDURIL",
+    pairLabel: "ANDURIL / USDC",
+    dex: "Raydium CLMM",
+    poolAddress: "AAB2XATNJVDspbmFYA82TVWLrjrjBMdgQnJYmbpoUU78",
+    tier: "primary",
+    quoteSymbol: "USDC",
+    snapshotLiquidityUsd: 339_085,
+    snapshotVolume24hUsd: 719,
+    globalRefSymbol: "ANDURIL",
+    issuer: "PreStocks",
+  },
+  {
+    ticker: "KALSHI",
+    pairLabel: "KALSHI / USDC",
+    dex: "Raydium CLMM",
+    poolAddress: "7uQPBmymY1FpDCSGLxS45tuEbkojEpfcjhxAA6jU5ZDc",
+    tier: "secondary",
+    quoteSymbol: "USDC",
+    snapshotLiquidityUsd: 93_305,
+    snapshotVolume24hUsd: 57,
+    globalRefSymbol: "KALSHI",
+    issuer: "PreStocks",
+  },
+  {
+    ticker: "DATABRICKS",
+    pairLabel: "DATABRICKS / USDC",
+    dex: "Raydium CLMM",
+    poolAddress: "4EznQ5xiPQT1UxZf1VGW3YAAypMKRfYJEujkDtRNhi8N",
+    tier: "primary",
+    quoteSymbol: "USDC",
+    snapshotLiquidityUsd: 259_219,
+    snapshotVolume24hUsd: 1,
+    globalRefSymbol: "DATABRICKS",
+    issuer: "PreStocks",
+  },
+  {
+    ticker: "POLYMARKET",
+    pairLabel: "POLYMARKET / USDC",
+    dex: "Raydium CLMM",
+    poolAddress: "5fdWxxkv63NdU7t2CspjyCQrvmMvfe3mQwSgYpHam1Gs",
+    tier: "secondary",
+    quoteSymbol: "USDC",
+    snapshotLiquidityUsd: 111_037,
+    snapshotVolume24hUsd: 0,
+    globalRefSymbol: "POLYMARKET",
+    issuer: "PreStocks",
+  },
+  {
+    ticker: "OURA",
+    pairLabel: "OURA / USDC",
+    dex: "Raydium CLMM",
+    poolAddress: "EXTuNvgUPRc1vcjoTwUWdbtU3U6GiF49zsDuHa8HNL5H",
+    tier: "secondary",
+    quoteSymbol: "USDC",
+    snapshotLiquidityUsd: 56_064,
+    snapshotVolume24hUsd: 6,
+    globalRefSymbol: "OURA",
+    issuer: "PreStocks",
+  },
+  {
+    ticker: "SPACEX",
+    pairLabel: "SPACEX / USDC",
+    dex: "Meteora DLMM",
+    poolAddress: "22PthLk8TYnurtbWKRyECFd99cHHbfsbPNHfeMetzfZg",
+    tier: "secondary",
+    quoteSymbol: "USDC",
+    snapshotLiquidityUsd: 559,
+    snapshotVolume24hUsd: 11,
+    globalRefSymbol: "SPACEX",
+    issuer: "PreStocks",
+  },
+  {
+    ticker: "XAI",
+    pairLabel: "XAI / USDC",
+    dex: "Meteora DLMM",
+    poolAddress: "A5q13xW5nZLLVFm3UScFg6RHJTQKJzSDnW1aRQp47ffB",
+    tier: "secondary",
+    quoteSymbol: "USDC",
+    snapshotLiquidityUsd: 148,
+    snapshotVolume24hUsd: 12,
+    globalRefSymbol: "XAI",
+    issuer: "PreStocks",
+  },
 ] as const;
+
+export const CURATED_EQUITY_POOLS: readonly XStockPoolConfig[] = [
+  ...VERIFIED_XSTOCKS_POOLS.map((p) => ({ ...p, issuer: "xStocks" as const })),
+  ...EXTENDED_XSTOCKS_POOLS,
+  ...CURATED_PRESTOCKS_POOLS,
+] as const;
+
+/** Backwards-compatible alias pointing strictly to CURATED_EQUITY_POOLS. */
+export const CURATED_MARKETS_UNIVERSE = CURATED_EQUITY_POOLS;
 
 export function findVerifiedPool(addressOrTicker: string): XStockPoolConfig | undefined {
   const normalized = addressOrTicker.trim().toLowerCase();
-  return CURATED_MARKETS_UNIVERSE.find(
+  return CURATED_EQUITY_POOLS.find(
     (p) => p.poolAddress.toLowerCase() === normalized || p.ticker.toLowerCase() === normalized
   );
 }
 
 /**
  * Returns true for Ondo tokenized stock symbols/names (e.g. NVDAon, SPYon, AAPLon)
- * which must be excluded from AMM OHLCV and pool discovery.
+ * which trade primarily via RFQ rather than AMM OHLCV pools.
  */
 export function isOndoToken(symbolOrName: string): boolean {
   const cleaned = symbolOrName.trim();
@@ -198,7 +350,7 @@ export function isOndoToken(symbolOrName: string): boolean {
 
 /**
  * Filters Solana pool search results to exclude Ondo (*on) tokens and dead pools,
- * then sorts by reserveInUsd descending.
+ * then sorts by volume24hUsd descending.
  */
 export function filterEligibleSolanaPools(
   pools: PoolSearchResult[],

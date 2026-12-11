@@ -14,7 +14,7 @@ export function MarketingFooter() {
               </span>
             </Link>
             <p className="mt-3 max-w-xs text-xs leading-relaxed text-muted">
-              Solana xStocks Pine Script Engine &amp; Risk Terminal. Stress-test strategies on real
+              Solana Tokenized Equities Pine Script Engine &amp; Risk Terminal. Stress-test strategies on real
               CLMM liquidity before risking a single USDC.
             </p>
             <p className="mt-4 text-[11px] text-muted">
@@ -27,7 +27,7 @@ export function MarketingFooter() {
             <ul className="mt-3 space-y-2 text-xs text-muted">
               <li><Link href="/app" className="hover:text-fg">Terminal</Link></li>
               <li><Link href="/demo" className="hover:text-fg">Interactive Demo</Link></li>
-              <li><Link href="/app/markets" className="hover:text-fg">xStocks Markets</Link></li>
+              <li><Link href="/app/markets" className="hover:text-fg">Equity Markets</Link></li>
               <li><Link href="/app/firewall" className="hover:text-fg">Risk Firewall</Link></li>
             </ul>
           </div>
@@ -53,7 +53,7 @@ export function MarketingFooter() {
         </div>
 
         <div className="mt-10 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-6 text-[11px] text-muted">
-          <span>© {new Date().getFullYear()} Temper. Non-custodial Solana xStocks risk infrastructure.</span>
+          <span>© {new Date().getFullYear()} Temper. Non-custodial Solana tokenized equities risk infrastructure.</span>
           <span>Zero custom Anchor programs · Verifiable onchain receipts</span>
         </div>
       </div>

@@ -12,7 +12,7 @@ function formatUsd(n: number): string {
 
 export function MarketsTable({ pools }: { pools: XStockPoolConfig[] }) {
   const [page, setPage] = useState(1);
-  const pageSize = 5; // Strictly <= 10 rows per page
+  const pageSize = 10; // Strictly <= 10 rows per page
   const visible = pools.slice((page - 1) * pageSize, page * pageSize);
 
   return (
@@ -36,7 +36,7 @@ export function MarketsTable({ pools }: { pools: XStockPoolConfig[] }) {
                     <span className="h-2 w-2 rounded-full bg-success" />
                     {pool.ticker}
                     <span className="rounded-full border border-line bg-surface-2 px-1.5 py-0.5 font-sans text-[10px] font-medium text-muted">
-                      {pool.category === "solana" ? "Solana" : "xStocks"}
+                      {pool.issuer ?? "xStocks"}
                     </span>
                   </span>
                 </td>

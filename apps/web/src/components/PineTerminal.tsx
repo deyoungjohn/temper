@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BasisSnapshot, GateEvaluationResult, OhlcvBar, OhlcvTimeframe, PoolSearchResult, XStockPoolConfig } from "@temper/core";
-import { Activity, Cpu, Globe, Layers, ShieldCheck } from "lucide-react";
-import { KpiCard } from "./shell/kpi-card";
+import { Activity, Globe, Layers, ShieldCheck, Sparkles } from "lucide-react";
 import { GlassSearch, type GlassSearchLayer } from "./ui/glass-search";
 import { lintPineScript, type LintReport } from "@temper/core/linter";
 import {
@@ -172,12 +171,13 @@ export function PineTerminal({
     if (!existing) {
       const customPool: XStockPoolConfig = {
         ticker: q.slice(0, 6),
-        pairLabel: `${q.slice(0, 6)}…/Solana`,
+        pairLabel: `${q.slice(0, 6)}… / USDC`,
         dex: "Raydium CLMM",
         poolAddress: q,
         quoteSymbol: "USDC",
         globalRefSymbol: q.slice(0, 6),
         tier: "secondary",
+        issuer: "xStocks",
         snapshotLiquidityUsd: 0,
         snapshotVolume24hUsd: 0,
       };
@@ -192,12 +192,13 @@ export function PineTerminal({
       const ticker = result.baseSymbol || result.name.split("/")[0]?.trim() || result.poolAddress.slice(0, 6);
       const customPool: XStockPoolConfig = {
         ticker,
-        pairLabel: result.name || `${ticker}/${result.quoteSymbol || "USDC"}`,
+        pairLabel: result.name || `${ticker} / ${result.quoteSymbol || "USDC"}`,
         dex: "Raydium CLMM",
         poolAddress: result.poolAddress,
         quoteSymbol: result.quoteSymbol?.toUpperCase() === "SOL" ? "SOL" : "USDC",
         globalRefSymbol: ticker,
         tier: "secondary",
+        issuer: "xStocks",
         snapshotLiquidityUsd: result.reserveInUsd,
         snapshotVolume24hUsd: result.volume24hUsd,
       };
@@ -206,23 +207,37 @@ export function PineTerminal({
     await handleMarketChange(result.poolAddress, timeframe);
   };
 
-  const terminalSearchLayers: GlassSearchLayer[] = useMemo(
-    () => [
+  const terminalSearchLayers: GlassSearchLayer[] = useMemo(() => {
+    const xStocksPools = availablePools.filter((p) => p.issuer !== "PreStocks");
+    const preStocksPools = availablePools.filter((p) => p.issuer === "PreStocks");
+    return [
       {
         value: "xstocks",
         label: "xStocks",
         icon: <Layers className="size-3.5 text-accent" />,
-        items: availablePools.map((pool) => ({
+        items: xStocksPools.map((pool) => ({
           value: pool.poolAddress,
           label: `${pool.ticker} · ${pool.pairLabel}`,
           description: `${pool.dex} · ${pool.poolAddress.slice(0, 8)}…`,
-          badge: pool.tier === "primary" ? "xStock" : "Onchain",
-          keywords: [pool.ticker, pool.globalRefSymbol, pool.poolAddress],
+          badge: "xStocks",
+          keywords: [pool.ticker, pool.globalRefSymbol, pool.poolAddress, "xstocks"],
         })),
       },
       {
-        value: "solana",
-        label: "Solana",
+        value: "prestocks",
+        label: "PreStocks",
+        icon: <Sparkles className="size-3.5 text-warn" />,
+        items: preStocksPools.map((pool) => ({
+          value: pool.poolAddress,
+          label: `${pool.ticker} · ${pool.pairLabel}`,
+          description: `${pool.dex} · ${pool.poolAddress.slice(0, 8)}…`,
+          badge: "PreStocks",
+          keywords: [pool.ticker, pool.globalRefSymbol, pool.poolAddress, "prestocks"],
+        })),
+      },
+      {
+        value: "onchain",
+        label: "Onchain",
         icon: <Globe className="size-3.5 text-success" />,
         search: async (q, signal) => {
           const res = await fetch(`/api/pools?query=${encodeURIComponent(q)}`, { signal });
@@ -239,9 +254,8 @@ export function PineTerminal({
           }));
         },
       },
-    ],
-    [availablePools]
-  );
+    ];
+  }, [availablePools]);
 
   const handlePresetChange = (presetId: string) => {
     const preset = PINE_PRESETS.find((p) => p.id === presetId);
@@ -252,7 +266,6 @@ export function PineTerminal({
     setLastEvaluatedSource(null);
     runInWorker(preset.source, bars, selectedPool, timeframe);
   };
-
 
   const evaluateGate = async (scriptToEvaluate: string, poolAddr = selectedPoolAddress, tf = timeframe) => {
     setEvaluatingGate(true);
@@ -284,129 +297,165 @@ export function PineTerminal({
     gateEval?.passed && lastEvaluatedSource !== null && source !== lastEvaluatedSource
   );
 
+  const xStocksCount = availablePools.filter((p) => p.issuer !== "PreStocks").length;
+  const preStocksCount = availablePools.filter((p) => p.issuer === "PreStocks").length;
 
   return (
-    <div className="min-w-0 space-y-6">
-      {headerKpis && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <KpiCard
-            icon={Layers}
-            label="Curated Pools"
-            value={headerKpis.verifiedPoolCount}
-            sublabel="xStocks + any Solana pool"
-          />
-          <KpiCard
-            icon={Activity}
-            label={`${selectedPool.ticker} Basis`}
-            value={
-              basis && basis.basisBps !== null
-                ? `${basis.basisBps >= 0 ? "+" : ""}${basis.basisBps.toFixed(1)} bps`
-                : "N/A"
-            }
-            sublabel="Cap: ±75 bps"
-          />
-          <KpiCard
-            icon={ShieldCheck}
-            label="Risk Floor"
-            value="$250K"
-            sublabel="Min active CLMM liquidity"
-          />
-        </div>
-      )}
-
-      {/* Control Bar */}
-      <div className="flex flex-wrap items-end justify-between gap-4 rounded-card border border-line bg-surface p-4 shadow-card">
-        <div className="flex w-full flex-wrap items-end gap-3 lg:w-auto">
-          <MorphSelect
-            label="Solana Pool"
-            value={selectedPoolAddress}
-            onValueChange={(next) => handleMarketChange(next, timeframe)}
-            options={availablePools.map((p) => ({
-              value: p.poolAddress,
-              label: `${p.ticker} · ${p.pairLabel}`,
-              badge: p.tier === "primary" ? "xStock" : "Onchain",
-            }))}
-            className="w-full sm:w-56"
-          />
-
-          <div className="w-full sm:w-72">
-            <span className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-muted">
-              Search Any Solana Pool
-            </span>
-            <GlassSearch
-              compact
-              layers={terminalSearchLayers}
-              label="Search any Solana pool or paste address"
-              placeholder="SOL, BONK, JUP, xStocks or pool address…"
-              onAction={async (item, layer) => {
-                if (layer.value === "solana") {
-                  const cached = searchCacheRef.current.get(item.value);
-                  if (cached) {
-                    await handleSelectSearchedPool(cached);
-                    return;
-                  }
-                }
-                await handleMarketChange(item.value, timeframe);
-              }}
-              onSubmitRaw={handleLoadRawPoolAddress}
-              empty="No matching Solana pools. Paste a 32–44 char pool address and press Enter."
+    <div className="min-w-0 space-y-3">
+      {/* Compact 50/50 Split Row: Controls (Left 50%) + Unified 3-Metric Card (Right 50%) */}
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:items-stretch">
+        {/* Left 50% Card: Equity Pool & Search (50/50 top) + Timeframe, Preset & Run (bottom) */}
+        <div className="flex flex-col justify-between gap-2.5 rounded-card border border-line bg-surface p-3 shadow-card">
+          {/* Top Row: 50/50 Equity Pool Select & Search Bar */}
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <MorphSelect
+              label="Equity Pool"
+              value={selectedPoolAddress}
+              onValueChange={(next) => handleMarketChange(next, timeframe)}
+              options={availablePools.map((p) => ({
+                value: p.poolAddress,
+                label: `${p.ticker} · ${p.pairLabel}`,
+                badge: p.issuer ?? "xStocks",
+              }))}
+              className="w-full"
             />
+
+            <div className="min-w-0">
+              <span className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-muted">
+                Search Equity Pool
+              </span>
+              <GlassSearch
+                compact
+                layers={terminalSearchLayers}
+                label="Search tokenized equity pool or paste address"
+                placeholder="NVDAx, SPYx, OPENAI, or pool…"
+                onAction={async (item, layer) => {
+                  if (layer.value === "onchain") {
+                    const cached = searchCacheRef.current.get(item.value);
+                    if (cached) {
+                      await handleSelectSearchedPool(cached);
+                      return;
+                    }
+                  }
+                  await handleMarketChange(item.value, timeframe);
+                }}
+                onSubmitRaw={handleLoadRawPoolAddress}
+                empty="No matching equity pools. Paste a 32–44 char pool address and press Enter."
+              />
+            </div>
           </div>
 
-          <div>
-            <span className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-muted">
-              Timeframe
-            </span>
-            <Tabs
-              sound
-              variant="segment"
-              value={timeframe}
-              onValueChange={(tf) => handleMarketChange(selectedPoolAddress, tf as OhlcvTimeframe)}
-            >
-              <TabsList>
-                <TabsTrigger value="15m" className="px-3 py-1 text-xs">15m</TabsTrigger>
-                <TabsTrigger value="1h" className="px-3 py-1 text-xs">1h</TabsTrigger>
-                <TabsTrigger value="1d" className="px-3 py-1 text-xs">1d</TabsTrigger>
-              </TabsList>
-            </Tabs>
+          {/* Bottom Row: Timeframe + Strategy Preset + Run Button */}
+          <div className="flex flex-wrap items-end gap-2.5">
+            <div className="shrink-0">
+              <span className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-muted">
+                Timeframe
+              </span>
+              <Tabs
+                sound
+                variant="segment"
+                value={timeframe}
+                onValueChange={(tf) => handleMarketChange(selectedPoolAddress, tf as OhlcvTimeframe)}
+              >
+                <TabsList>
+                  <TabsTrigger value="15m" className="px-2.5 py-1 text-xs">15m</TabsTrigger>
+                  <TabsTrigger value="1h" className="px-2.5 py-1 text-xs">1h</TabsTrigger>
+                  <TabsTrigger value="1d" className="px-2.5 py-1 text-xs">1d</TabsTrigger>
+                </TabsList>
+              </Tabs>
+            </div>
+
+            <MorphSelect
+              label="Strategy Preset"
+              value={selectedPresetId}
+              onValueChange={handlePresetChange}
+              options={PINE_PRESETS.map((preset) => ({
+                value: preset.id,
+                label: preset.name,
+                badge: preset.expectedLintStatus,
+              }))}
+              className="min-w-[160px] flex-1"
+            />
+
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                disabled={runningWorker || loadingMarket}
+                onClick={() => runInWorker(source, bars, selectedPool, timeframe)}
+                className="h-9 whitespace-nowrap rounded-control bg-accent px-3.5 text-xs font-semibold text-accent-ink transition hover:bg-accent-hover disabled:opacity-50"
+              >
+                {runningWorker
+                  ? "Running…"
+                  : loadingMarket
+                  ? "Loading…"
+                  : "Run Pine"}
+              </button>
+            </div>
           </div>
-
-          <MorphSelect
-            label="Strategy Preset"
-            value={selectedPresetId}
-            onValueChange={handlePresetChange}
-            options={PINE_PRESETS.map((preset) => ({
-              value: preset.id,
-              label: preset.name,
-              badge: preset.expectedLintStatus,
-            }))}
-            className="w-full sm:w-64"
-          />
         </div>
 
-        <div className="flex items-center gap-3">
-          {workerDurationMs !== null && (
-            <span className="font-mono text-xs text-muted tabular-nums">
-              Worker replay: {workerDurationMs}ms
-            </span>
-          )}
-          <button
-            type="button"
-            disabled={runningWorker || loadingMarket}
-            onClick={() => runInWorker(source, bars, selectedPool, timeframe)}
-            className="h-9 rounded-control bg-accent px-4 text-xs font-semibold text-accent-ink transition hover:bg-accent-hover disabled:opacity-50"
-          >
-            {runningWorker
-              ? "Running in Worker..."
-              : loadingMarket
-              ? "Loading Bars..."
-              : "Run Pine in Web Worker"}
-          </button>
-        </div>
+        {/* Right 50% Card: Unified 3-Metric Strip (Curated Equities · Basis · Risk Floor) */}
+        {headerKpis && (
+          <div className="flex flex-col justify-between rounded-card border border-line bg-surface p-3 shadow-card">
+            <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-line">
+              <div className="flex flex-col justify-center sm:pr-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium text-muted">Curated Equities</span>
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-control border border-line bg-surface-2 text-muted">
+                    <Layers className="size-3" aria-hidden="true" />
+                  </span>
+                </div>
+                <div className="mt-1.5 font-mono text-2xl font-semibold tracking-tight text-fg tabular-nums">
+                  {headerKpis.verifiedPoolCount}
+                </div>
+                <div className="mt-0.5 truncate text-[11px] text-muted">
+                  {xStocksCount} xStocks · {preStocksCount} PreStocks
+                </div>
+              </div>
+
+              <div className="flex flex-col justify-center sm:px-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-[11px] font-medium text-muted">
+                    {selectedPool.ticker} Basis
+                  </span>
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-control border border-line bg-surface-2 text-muted">
+                    <Activity className="size-3" aria-hidden="true" />
+                  </span>
+                </div>
+                <div className="mt-1.5 font-mono text-2xl font-semibold tracking-tight text-fg tabular-nums">
+                  {basis && basis.basisBps !== null
+                    ? `${basis.basisBps >= 0 ? "+" : ""}${basis.basisBps.toFixed(1)} bps`
+                    : "N/A"}
+                </div>
+                <div className="mt-0.5 truncate text-[11px] text-muted">Cap: ±75 bps</div>
+              </div>
+
+              <div className="flex flex-col justify-center sm:pl-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium text-muted">Risk Floor</span>
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-control border border-line bg-surface-2 text-muted">
+                    <ShieldCheck className="size-3" aria-hidden="true" />
+                  </span>
+                </div>
+                <div className="mt-1.5 font-mono text-2xl font-semibold tracking-tight text-fg tabular-nums">
+                  $250K
+                </div>
+                <div className="mt-0.5 truncate text-[11px] text-muted">Min active CLMM depth</div>
+              </div>
+            </div>
+
+            {workerDurationMs !== null && (
+              <div className="mt-2 flex items-center justify-between border-t border-line pt-1.5 text-[11px] text-muted">
+                <span>Issuer: {selectedPool.issuer ?? "xStocks"} · {selectedPool.dex}</span>
+                <span className="font-mono tabular-nums">Worker replay: {workerDurationMs}ms</span>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Main Workspace Grid: Equal-Height IDE Editor (left) & Chart + Stats (right) */}
-      <div className="grid min-w-0 gap-5 lg:grid-cols-12 lg:items-stretch">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-12 lg:items-stretch">
         <div className="flex min-w-0 flex-col lg:col-span-5">
           <PineCodeEditor
             source={source}
@@ -418,7 +467,7 @@ export function PineTerminal({
         </div>
 
         {/* Chart & Backtest Metrics */}
-        <div className="flex min-w-0 flex-col justify-between gap-4 lg:col-span-7">
+        <div className="flex min-w-0 flex-col justify-between gap-3 lg:col-span-7">
           <TemperChart
             ticker={selectedPool.ticker}
             pairLabel={selectedPool.pairLabel}
@@ -467,7 +516,6 @@ export function PineTerminal({
               </div>
             </div>
           </div>
-
         </div>
       </div>
 
@@ -525,7 +573,7 @@ export function PineTerminal({
           <TabsContent value="fills">
             {!execResult || execResult.trades.length === 0 ? (
               <div className="rounded-control border border-line bg-bg-soft p-6 text-center text-xs text-muted">
-                No closed simulated fills on the current window yet. Run Pine in Web Worker or switch timeframe.
+                No closed simulated fills on the current window yet. Run Pine or switch timeframe.
               </div>
             ) : (
               (() => {
