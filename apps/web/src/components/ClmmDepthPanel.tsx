@@ -46,8 +46,9 @@ export function ClmmDepthPanel({ poolAddress, ticker, pools }: ClmmDepthPanelPro
         const res = await fetch(
           `/api/pools/${activeAddress}/depth?orderUsd=${orderUsd}&maxSlippageBps=${maxSlippageBps}`
         );
-        const json = (await res.json()) as { ladder: ClmmDepthLadder; twap: AutoTwapPlan };
-        if (!cancelled) {
+        if (!res.ok) return;
+        const json = (await res.json()) as { ladder?: ClmmDepthLadder; twap?: AutoTwapPlan };
+        if (!cancelled && json.ladder && json.twap) {
           setLadder(json.ladder);
           setTwap(json.twap);
         }

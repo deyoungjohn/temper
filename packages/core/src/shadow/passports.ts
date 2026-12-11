@@ -5,7 +5,7 @@ import { evaluatePreFlightGate, sha256Hex, signGatePass } from "../gate/evaluato
 import { PINE_PRESETS } from "../pine/presets.js";
 import type { GateEvaluationResult, GatePass } from "../gate/types.js";
 import { loadFixtureOhlcv } from "../market-data/fixtures.js";
-import { VERIFIED_XSTOCKS_POOLS } from "../market-data/registry.js";
+import { VERIFIED_XSTOCKS_POOLS, findVerifiedPool } from "../market-data/registry.js";
 import type { XStockPoolConfig } from "../market-data/types.js";
 import { computeShadowRealityCheck } from "./calibration.js";
 import type { SolanaActionGetResponse, StrategyPassportRecord } from "./types.js";
@@ -252,9 +252,7 @@ export async function mintPassportFromGate(params: {
   candleWindowSeed?: string;
 }): Promise<StrategyPassportRecord> {
   const pool =
-    VERIFIED_XSTOCKS_POOLS.find(
-      (p) => p.poolAddress === params.evaluation.poolAddress
-    ) ?? nvdaxPool;
+    findVerifiedPool(params.evaluation.poolAddress) ?? nvdaxPool;
   const candleWindowHash = sha256Hex(
     params.candleWindowSeed ??
       `${pool.poolAddress}:${params.timeframe}:${params.evaluation.holdoutMetrics.barCount}:${params.evaluation.scriptSha256}`
@@ -336,7 +334,7 @@ export function buildSolanaActionMetadata(
   const baseHref = `${origin}/api/actions/mirror/${encodeURIComponent(passport.id)}`;
   return {
     type: "action",
-    icon: `${origin}/favicon.ico`,
+    icon: `${origin}/icon.svg`,
     title: `Mirror ${passport.ticker} · ${passport.name}`,
     description: `Non-custodial Temper Strategy Passport (${passport.gateStatus}). SHA-256 ${passport.scriptSha256.slice(0, 12)}… · Holdout DD ${passport.holdoutSummary.maxDrawdownPct.toFixed(2)}% · ±75 bps Risk Firewall + SPL Memo v2 receipt.`,
     label: `Mirror ${passport.ticker}`,

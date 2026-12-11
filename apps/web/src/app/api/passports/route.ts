@@ -97,7 +97,7 @@ export async function POST(request: Request) {
   if (!evaluation.passed || !evaluation.gatePass) {
     return NextResponse.json(
       {
-        error: "Pre-Flight Gate did not PASS server-side evaluation; passport minting rejected.",
+        error: "Preflight Gate did not pass server-side evaluation; passport minting rejected.",
         evaluation,
       },
       { status: 422 }

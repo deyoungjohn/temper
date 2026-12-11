@@ -13,7 +13,11 @@ import {
   USDC_MINT,
   VERIFIED_XSTOCKS_POOLS,
   computeThresholdsFingerprint,
+  buildSolanaActionMetadata,
+  evaluatePreFlightGate,
   evaluateRiskFirewall,
+  loadFixtureOhlcv,
+  mintPassportFromGate,
   fetchClmmDepthLadder,
   findVerifiedPool,
   sha256Hex,
@@ -106,4 +110,33 @@ test("Risk Firewall allows multi-issuer tokenized equities (Backpack & PreStocks
   );
   assert.equal(blocked.allowed, false);
   assert.equal(blocked.reason, "MINT_NOT_ALLOWLISTED");
+});
+
+test("mintPassportFromGate preserves Backpack/PreStocks pools and Blink metadata uses /icon.svg", async () => {
+  const spcxPool = findVerifiedPool("SPCX")!;
+  const bars = loadFixtureOhlcv("49iMatQtoyabsYAQc8GafVq6aeBFVDxSRH44oiatyyw6");
+  const guarded = PINE_PRESETS[1]!;
+
+  const evaluation = evaluatePreFlightGate({
+    source: guarded.source,
+    bars,
+    poolAddress: spcxPool.poolAddress,
+    timeframe: "1h",
+    poolLiquidityUsd: spcxPool.snapshotLiquidityUsd,
+    basisBps: 12,
+  });
+  assert.equal(evaluation.passed, true);
+
+  const passport = await mintPassportFromGate({
+    name: "SPCX Guarded Test",
+    timeframe: "1h",
+    evaluation,
+    signalPriceUsd: 420,
+    basisBps: 12,
+  });
+  assert.equal(passport.ticker, "SPCX");
+  assert.equal(passport.poolAddress, spcxPool.poolAddress);
+
+  const meta = buildSolanaActionMetadata(passport, "https://temper.incepture.dev");
+  assert.equal(meta.icon, "https://temper.incepture.dev/icon.svg");
 });

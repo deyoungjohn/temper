@@ -42,6 +42,7 @@ export async function POST(
     return NextResponse.json(
       {
         error: "Passport is already anchored on-chain and cannot be overwritten.",
+        existingSignature: passport.solscanMemoTxSignature,
         solscanUrl: `https://solscan.io/tx/${passport.solscanMemoTxSignature}`,
       },
       { status: 409 }

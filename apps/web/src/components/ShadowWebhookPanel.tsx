@@ -83,7 +83,13 @@ export function ShadowWebhookPanel({
 }: ShadowWebhookPanelProps) {
   const [simulating, setSimulating] = useState(false);
   const [minting, setMinting] = useState(false);
+  const [mintError, setMintError] = useState<string | null>(null);
   const [mintedPassport, setMintedPassport] = useState<StrategyPassportRecord | null>(null);
+
+  useEffect(() => {
+    setMintedPassport(null);
+    setMintError(null);
+  }, [poolAddress, timeframe, gateEval?.scriptSha256]);
   const [events, setEvents] = useState<WebhookEvaluationResult[]>([]);
   const [webhookMode, setWebhookMode] = useState<"LIVE_TRADINGVIEW" | "LOCAL_NO_SUB">(
     "LOCAL_NO_SUB"
@@ -122,7 +128,7 @@ export function ShadowWebhookPanel({
         poolAddress,
         timeframe,
         strategyName,
-        scriptSha256: gateEval?.scriptSha256 ?? "run-pre-flight-gate-to-bind-sha256",
+        scriptSha256: gateEval?.scriptSha256 ?? "run-preflight-gate-to-bind-sha256",
         passportId: mintedPassport?.id ?? "<mint-passport-after-gate-pass>",
         notionalUsd: 250,
       }),
@@ -146,7 +152,7 @@ export function ShadowWebhookPanel({
           notionalUsd: 250,
           timeframe,
           strategyName,
-          passportId: mintedPassport?.id ?? "nvda-us-session-v1",
+          passportId: mintedPassport?.id,
           basisBpsOverride: overrides?.basisBpsOverride,
           simulated: true,
         }),
@@ -164,6 +170,7 @@ export function ShadowWebhookPanel({
   const handleMintPassport = async () => {
     if (!gateEval || !gateEval.passed || scriptEditedSincePass) return;
     setMinting(true);
+    setMintError(null);
     playTabTick();
     try {
       const res = await fetch("/api/passports", {
@@ -179,7 +186,15 @@ export function ShadowWebhookPanel({
       if (res.ok) {
         const json = (await res.json()) as { passport: StrategyPassportRecord };
         setMintedPassport(json.passport);
+      } else {
+        setMintError(
+          res.status === 429
+            ? "Rate limit reached while minting. Wait a few seconds and retry."
+            : "Could not mint Strategy Passport — ensure your strategy passes the Preflight Gate."
+        );
       }
+    } catch {
+      setMintError("Network error while minting Strategy Passport. Please retry.");
     } finally {
       setMinting(false);
     }
@@ -270,6 +285,12 @@ export function ShadowWebhookPanel({
       </div>
 
       {/* Minted Passport Status Banner (no hidden sample fallback) */}
+      {mintError ? (
+        <div className="rounded-control border border-danger/35 bg-danger-bg/60 px-3.5 py-2 text-xs text-danger">
+          {mintError}
+        </div>
+      ) : null}
+
       {mintedPassport ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-success/30 bg-success-bg/40 px-4 py-2.5 text-xs">
           <div className="flex flex-wrap items-center gap-2">
