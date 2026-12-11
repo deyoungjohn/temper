@@ -1,4 +1,5 @@
 "use client";
+import { formatFirewallReason } from "@/lib/ui-labels";
 
 import { useState } from "react";
 import { MotionPagination } from "./motion/pagination";
@@ -83,11 +84,11 @@ export function RiskFirewallPanel({
                   : "border border-amber-500/40 bg-amber-500/15 text-amber-300"
               }`}
             >
-              {gateReady ? "FIREWALL ARMED (GATE_PASS VALID)" : "FIREWALL LOCKED (NO GATE_PASS)"}
+              {gateReady ? "Firewall Armed (Gate Pass Valid)" : "Firewall Locked (No Gate Pass)"}
             </span>
           </div>
           <p className="mt-1 text-xs text-muted">
-            Enforces GATE_PASS SHA-256, ±75 bps basis cap, $250K liquidity floor, notional cap, daily kill-switch &amp; allowlisted xStocks mints.
+            Enforces Gate Pass verification, ±75 bps basis cap, $250K liquidity floor, notional cap, daily kill-switch &amp; allowlisted equity mints.
           </p>
         </div>
 
@@ -98,7 +99,7 @@ export function RiskFirewallPanel({
             max={2000}
             value={notionalUsd}
             onChange={(e) => setNotionalUsd(Math.max(2, Number(e.target.value) || 250))}
-            className="w-24 rounded border border-line bg-bg px-2.5 py-1.5 font-mono text-xs text-fg"
+            className="w-24 rounded border border-line bg-bg px-2.5 py-1.5 text-xs text-fg"
             aria-label="Order Notional USD"
           />
           <button
@@ -143,7 +144,7 @@ export function RiskFirewallPanel({
                   <div className="text-[11px] font-medium text-fg">
                     SPL Memo v2 Payload ({memoPreview.bytes} / 566 bytes):
                   </div>
-                  <pre className="mt-1 overflow-x-auto rounded bg-bg p-2 font-mono text-[11px] text-sky-300">
+                  <pre className="mt-1 overflow-x-auto rounded bg-bg p-2 text-[11px] text-sky-300">
                     {memoPreview.json}
                   </pre>
                 </div>
@@ -152,7 +153,7 @@ export function RiskFirewallPanel({
           ) : (
             <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs">
               <div className="font-semibold text-rose-300">
-                BLOCKED [{lastDecision.reason}]
+                Blocked · {formatFirewallReason(lastDecision.reason)}
               </div>
               <p className="mt-1 text-fg">{lastDecision.detail}</p>
             </div>
@@ -176,8 +177,8 @@ export function RiskFirewallPanel({
                   key={b.id}
                   className="rounded border border-line bg-surface p-2 text-[11px]"
                 >
-                  <div className="flex items-center justify-between font-mono">
-                    <span className="font-semibold text-danger">{b.reason}</span>
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-danger">{formatFirewallReason(b.reason)}</span>
                     <span className="text-muted">
                       ${b.notionalUsd} · {b.basisBps.toFixed(1)} bps
                     </span>

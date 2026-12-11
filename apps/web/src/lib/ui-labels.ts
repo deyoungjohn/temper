@@ -1,0 +1,63 @@
+/**
+ * Human-readable UI formatters so internal code constants, enum keys,
+ * and raw runtime exceptions never leak into rendered interface text.
+ */
+
+const FIREWALL_REASON_LABELS: Record<string, string> = {
+  GATE_PASS_MISSING: "Active Gate Pass required",
+  GATE_PASS_EXPIRED: "Gate Pass expired",
+  GATE_PASS_SCRIPT_MISMATCH: "Strategy edited since Gate Pass",
+  GATE_PASS_POOL_MISMATCH: "Pool does not match Gate Pass",
+  GATE_PASS_THRESHOLDS_MISMATCH: "Gate thresholds changed",
+  MINT_NOT_ALLOWLISTED: "Token is not an allowlisted equity",
+  BASIS_SPREAD_BREACH: "Basis spread exceeded cap",
+  LIQUIDITY_FLOOR_BREACH: "Pool liquidity below floor",
+  NOTIONAL_CAP_EXCEEDED: "Order exceeds notional cap",
+  KILL_SWITCH_TRIGGERED: "Daily loss kill-switch active",
+  SLIPPAGE_CAP_EXCEEDED: "Slippage exceeds cap",
+  LOOKAHEAD_ERROR: "Lookahead bias detected",
+};
+
+const LINT_CODE_LABELS: Record<string, string> = {
+  LOOKAHEAD_BIAS: "Lookahead bias",
+  REPAINTING_SECURITY: "Repainting security call",
+  INTRABAR_MISMATCH: "Intrabar price mismatch",
+  UNBOUNDED_RISK: "Missing stop-loss guard",
+};
+
+const REGIME_LABELS: Record<string, string> = {
+  US_MARKET_HOURS: "US Market Hours",
+  EXTENDED_HOURS: "Extended Hours",
+  WEEKEND_CLOSED: "Weekend Closed",
+};
+
+export function formatFirewallReason(code: string | null | undefined): string {
+  if (!code) return "Blocked by Risk Firewall";
+  return (
+    FIREWALL_REASON_LABELS[code] ??
+    code
+      .toLowerCase()
+      .split("_")
+      .map((w) => (w ? w[0]!.toUpperCase() + w.slice(1) : ""))
+      .join(" ")
+  );
+}
+
+export function formatLintCode(code: string): string {
+  return (
+    LINT_CODE_LABELS[code] ??
+    code
+      .toLowerCase()
+      .split("_")
+      .map((w) => (w ? w[0]!.toUpperCase() + w.slice(1) : ""))
+      .join(" ")
+  );
+}
+
+export function formatMarketRegime(regime: string): string {
+  return REGIME_LABELS[regime] ?? regime;
+}
+
+export function toFriendlyUiError(fallback: string): string {
+  return fallback;
+}

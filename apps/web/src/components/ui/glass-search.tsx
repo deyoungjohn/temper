@@ -478,14 +478,14 @@ export function GlassSearch({
                         <div className="min-w-0">
                           <div className="truncate font-medium text-fg">{entry.item.label}</div>
                           {entry.item.description && (
-                            <div className="truncate font-mono text-[10px] text-muted">
+                            <div className="truncate text-[10px] text-muted">
                               {entry.item.description}
                             </div>
                           )}
                         </div>
                       </div>
                       {entry.item.badge && (
-                        <span className="shrink-0 rounded-full border border-line/80 bg-surface-2/80 px-2 py-0.5 font-mono text-[10px] text-muted tabular-nums">
+                        <span className="shrink-0 rounded-full border border-line/80 bg-surface-2/80 px-2 py-0.5 text-[10px] text-muted tabular-nums">
                           {entry.item.badge}
                         </span>
                       )}

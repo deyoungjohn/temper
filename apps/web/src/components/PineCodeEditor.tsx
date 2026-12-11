@@ -221,8 +221,8 @@ export function PineCodeEditor({
           </div>
           <div className="flex min-w-0 items-center gap-1.5 rounded-[7px] border border-line bg-surface px-2.5 py-1 text-xs font-medium text-fg">
             <FileCode2 className="size-3.5 shrink-0 text-accent" />
-            <span className="truncate font-mono text-[11px]">{fileSlug}</span>
-            <span className="rounded bg-info-bg px-1.5 py-0.5 font-mono text-[11px] font-semibold text-info">
+            <span className="truncate text-[11px]">{fileSlug}</span>
+            <span className="rounded bg-info-bg px-1.5 py-0.5 text-[11px] font-semibold text-info">
               v5
             </span>
           </div>
@@ -249,7 +249,7 @@ export function PineCodeEditor({
           </button>
 
           <span
-            className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold ${
+            className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
               lintReport.blocksLiveGate
                 ? "bg-danger-bg text-danger"
                 : lintReport.warningCount > 0
@@ -272,7 +272,7 @@ export function PineCodeEditor({
         <div
           ref={gutterRef}
           aria-hidden="true"
-          className="w-11 shrink-0 select-none overflow-hidden border-r border-line bg-bg-soft/60 py-3 text-right font-mono text-[12px] leading-6 text-muted-soft"
+          className="w-11 shrink-0 select-none overflow-hidden border-r border-line bg-bg-soft/60 py-3 text-right text-[12px] leading-6 text-muted-soft"
         >
           {lines.map((_, i) => {
             const lineNum = i + 1;
@@ -309,7 +309,7 @@ export function PineCodeEditor({
           <pre
             ref={preRef}
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 m-0 overflow-hidden whitespace-pre p-3 font-mono text-[12px] leading-6"
+            className="pointer-events-none absolute inset-0 m-0 overflow-hidden whitespace-pre p-3 text-[12px] leading-6"
           >
             {highlightedLines.map((lineTokens, idx) => {
               const lineNum = idx + 1;
@@ -354,7 +354,7 @@ export function PineCodeEditor({
             autoCorrect="off"
             wrap="off"
             aria-label="Pine Script Editor"
-            className="absolute inset-0 h-full w-full resize-none overflow-auto whitespace-pre bg-transparent p-3 font-mono text-[12px] leading-6 text-transparent caret-fg selection:bg-accent/30 focus:outline-none"
+            className="absolute inset-0 h-full w-full resize-none overflow-auto whitespace-pre bg-transparent p-3 text-[12px] leading-6 text-transparent caret-fg selection:bg-accent/30 focus:outline-none"
           />
         </div>
       </div>
@@ -392,7 +392,7 @@ export function PineCodeEditor({
             )}
           </button>
 
-          <div className="flex items-center gap-3 font-mono text-[10px] text-muted tabular-nums">
+          <div className="flex items-center gap-3 text-[10px] text-muted tabular-nums">
             <span>
               Ln {cursor.line}, Col {cursor.col}
             </span>
@@ -490,7 +490,7 @@ export function PineCodeEditor({
                             : "border-warn/30 bg-warn-bg/50"
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-2 font-mono">
+                        <div className="flex items-center justify-between gap-2">
                           <span
                             className={`font-semibold ${
                               d.severity === "ERROR" ? "text-danger" : "text-warn"
@@ -508,7 +508,7 @@ export function PineCodeEditor({
                     {compileErrors.map((e, i) => (
                       <div
                         key={`ce-${i}`}
-                        className="rounded-control border border-danger/30 bg-danger-bg/50 p-3.5 font-mono text-xs text-danger"
+                        className="rounded-control border border-danger/30 bg-danger-bg/50 p-3.5 text-xs text-danger"
                       >
                         Compile Error {e.line ? `(Ln ${e.line})` : ""}: {e.message}
                       </div>

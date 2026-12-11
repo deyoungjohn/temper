@@ -11,8 +11,6 @@ import {
   signGatePass,
   type GatePass,
 } from "@temper/core";
-import { PageHeader } from "@/components/shell/page-header";
-import { KpiCard } from "@/components/shell/kpi-card";
 import { SectionCard } from "@/components/shell/section-card";
 import { FirewallWorkbench } from "@/components/shell/firewall-workbench";
 
@@ -20,12 +18,14 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Risk Firewall",
-  description: "Interactive pre-trade policy workbench testing notional limits, basis caps, CLMM depth floors, kill-switches, and GATE_PASS verification.",
+  description:
+    "Interactive pre-trade policy workbench testing notional limits, basis caps, CLMM depth floors, kill-switches, and Gate Pass verification.",
 };
 
 export default async function FirewallPage() {
   const allowlistedCount = Object.keys(ALLOWLISTED_ALL_MINTS).length;
-  const xStocksCount = CURATED_EQUITY_POOLS.filter((p) => p.issuer !== "PreStocks").length;
+  const xStocksCount = CURATED_EQUITY_POOLS.filter((p) => (p.issuer ?? "xStocks") === "xStocks").length;
+  const backpackCount = CURATED_EQUITY_POOLS.filter((p) => p.issuer === "Backpack").length;
   const preStocksCount = CURATED_EQUITY_POOLS.filter((p) => p.issuer === "PreStocks").length;
   const guardedSource = PINE_PRESETS[1]?.source ?? PINE_PRESETS[0]!.source;
   const validScriptSha256 = sha256Hex(guardedSource);
@@ -50,51 +50,89 @@ export default async function FirewallPage() {
   }
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="Risk Firewall"
-        description="Stress-test Temper's deterministic pre-trade policy engine live against custom notional, basis spread, TVL, daily kill-switch, and GATE_PASS states."
-        action={
+    <div className="space-y-4">
+      {/* Compact Unified Header + Integrated 4-Metric Strip (no separate 4-card row below) */}
+      <div className="rounded-card border border-line bg-surface px-5 py-4 shadow-card sm:px-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <h1 className="text-[22px] font-semibold tracking-[-0.025em] text-fg sm:text-[26px]">
+              Risk Firewall
+            </h1>
+            <p className="mt-0.5 max-w-2xl text-xs font-caption text-muted sm:text-sm">
+              Stress-test Temper&apos;s deterministic pre-trade policy engine live against custom notional, basis spread, TVL, daily kill-switch, and Gate Pass states.
+            </p>
+          </div>
           <Link
             href="/docs"
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control border border-line bg-surface px-3.5 py-2 text-xs font-medium text-fg transition-colors hover:bg-surface-2"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control border border-line bg-surface-2 px-3.5 py-2 text-xs font-semibold text-fg transition-colors hover:bg-surface"
           >
             Policy Spec &amp; Memo Schema in Docs
           </Link>
-        }
-      />
+        </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <KpiCard
-          icon={ShieldCheck}
-          label="Basis Cap"
-          value="±75 bps"
-          sublabel="Pool vs. global ref"
-        />
-        <KpiCard
-          icon={Lock}
-          label="Liquidity Floor"
-          value="$250K"
-          sublabel="Active CLMM depth"
-        />
-        <KpiCard
-          icon={ShieldAlert}
-          label="Allowlisted Mints"
-          value={allowlistedCount}
-          sublabel={`${xStocksCount} xStocks + ${preStocksCount} PreStocks + quote mints`}
-        />
-        <KpiCard
-          icon={FileCheck2}
-          label="Audit Protocol"
-          value="Memo v2"
-          sublabel="Zero custom Anchor"
-        />
+        <div className="mt-3.5 grid grid-cols-2 gap-3 border-t border-line pt-3 lg:grid-cols-4 lg:gap-0 lg:divide-x lg:divide-line">
+          <div className="flex items-center gap-2.5 lg:pr-4">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-control border border-line bg-surface-2 text-muted">
+              <ShieldCheck className="size-3.5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <div className="text-[11px] font-caption text-muted">Basis Cap</div>
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-base font-semibold text-fg tabular-nums">±75 bps</span>
+                <span className="truncate text-[11px] font-caption text-muted">Pool vs. global ref</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 lg:px-4">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-control border border-line bg-surface-2 text-muted">
+              <Lock className="size-3.5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <div className="text-[11px] font-caption text-muted">Liquidity Floor</div>
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-base font-semibold text-fg tabular-nums">$250K</span>
+                <span className="truncate text-[11px] font-caption text-muted">Active CLMM depth</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 lg:px-4">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-control border border-line bg-surface-2 text-muted">
+              <ShieldAlert className="size-3.5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <div className="text-[11px] font-caption text-muted">Allowlisted Mints</div>
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-base font-semibold text-fg tabular-nums">
+                  {allowlistedCount}
+                </span>
+                <span className="truncate text-[11px] font-caption text-muted">
+                  {xStocksCount} xStocks · {backpackCount} Backpack · {preStocksCount} PreStocks
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 lg:pl-4">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-control border border-line bg-surface-2 text-muted">
+              <FileCheck2 className="size-3.5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <div className="text-[11px] font-caption text-muted">Audit Protocol</div>
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-base font-semibold text-fg">Memo v2</span>
+                <span className="truncate text-[11px] font-caption text-muted">Zero custom Anchor</span>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <SectionCard
         icon={Lock}
         title="Interactive Pre-Trade Risk Firewall Workbench"
-        description="Adjust any market or policy lever below to execute a real server-side POST /api/firewall/check and inspect the resulting block reason or SPL Memo v2 receipt."
+        description="Adjust any market or policy lever below to run a live server-side Risk Firewall check and inspect the resulting block reason or SPL Memo v2 receipt."
       >
         <FirewallWorkbench
           pools={[...CURATED_EQUITY_POOLS]}

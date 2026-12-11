@@ -93,7 +93,7 @@ export default function ForTradersPage() {
                 paired with a 20-bar volume floor avoids the weekend liquidity vacuum where
                 tokenized equities drift widest from spot.
               </p>
-              <pre className="mt-4 overflow-x-auto rounded-lg border border-line bg-bg p-3 font-mono text-[11px] text-muted">
+              <pre className="mt-4 overflow-x-auto rounded-lg border border-line bg-bg p-3 text-[11px] text-muted">
 {`is_us_session = dayofweek >= 2 and dayofweek <= 6 and hour >= 13 and hour < 22
 vol_ok = volume >= ta.sma(volume, 20) * 0.35
 can_trade = is_us_session and vol_ok`}
@@ -115,15 +115,15 @@ can_trade = is_us_session and vol_ok`}
               <div className="mt-4 space-y-2 rounded-lg border border-line bg-bg p-3 text-xs">
                 <div className="flex justify-between">
                   <span className="text-muted">Pool Depth Floor</span>
-                  <span className="font-mono font-medium text-fg">$250,000</span>
+                  <span className="font-medium text-fg">$250,000</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted">Max Basis Spread</span>
-                  <span className="font-mono font-medium text-fg">±75 bps</span>
+                  <span className="font-medium text-fg">±75 bps</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted">Execution Router</span>
-                  <span className="font-mono font-medium text-fg">Jupiter v6</span>
+                  <span className="font-medium text-fg">Jupiter v6</span>
                 </div>
               </div>
             </div>
@@ -140,7 +140,7 @@ can_trade = is_us_session and vol_ok`}
                 summarizing holdout return, drawdown, and exact code hash. Every live swap
                 embeds that digest into Solana via SPL Memo v2.
               </p>
-              <pre className="mt-4 overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-line bg-bg p-3 font-mono text-[11px] text-muted">
+              <pre className="mt-4 overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-line bg-bg p-3 text-[11px] text-muted">
                 {`{"v":2,"app":"temper","gate":"PASS","sha":"a9f4...c12e","bps":14.2}`}
               </pre>
             </div>

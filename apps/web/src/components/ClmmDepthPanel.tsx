@@ -135,7 +135,7 @@ export function ClmmDepthPanel({ poolAddress, ticker, pools }: ClmmDepthPanelPro
                     : "hover:bg-surface/80"
                 }`}
               >
-                <div className="col-span-3 font-mono font-medium text-fg tabular-nums">
+                <div className="col-span-3 font-medium text-fg tabular-nums">
                   ${pt.orderSizeUsd.toLocaleString()}
                 </div>
                 <div className="col-span-6 h-2.5 overflow-hidden rounded-full bg-surface-2">
@@ -147,7 +147,7 @@ export function ClmmDepthPanel({ poolAddress, ticker, pools }: ClmmDepthPanelPro
                   />
                 </div>
                 <div
-                  className={`col-span-3 text-right font-mono tabular-nums ${
+                  className={`col-span-3 text-right tabular-nums ${
                     overCap ? "text-danger" : "text-success"
                   }`}
                 >
@@ -175,7 +175,7 @@ export function ClmmDepthPanel({ poolAddress, ticker, pools }: ClmmDepthPanelPro
               step={500}
               value={orderUsd}
               onChange={(e) => setOrderUsd(Math.max(100, Number(e.target.value) || 100))}
-              className="w-28 rounded border border-line bg-bg px-2.5 py-1 text-right font-mono text-xs text-fg tabular-nums focus:border-accent focus:outline-none"
+              className="w-28 rounded border border-line bg-bg px-2.5 py-1 text-right text-xs text-fg tabular-nums focus:border-accent focus:outline-none"
             />
           </div>
           <SteppedRangeSlider
@@ -197,7 +197,7 @@ export function ClmmDepthPanel({ poolAddress, ticker, pools }: ClmmDepthPanelPro
                   playTabTick();
                   setOrderUsd(sz);
                 }}
-                className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] transition-colors ${
+                className={`rounded-full border px-2.5 py-0.5 text-[11px] transition-colors ${
                   orderUsd === sz
                     ? "border-accent bg-accent text-accent-ink font-semibold"
                     : "border-line bg-bg-soft text-muted hover:text-fg"
@@ -223,7 +223,7 @@ export function ClmmDepthPanel({ poolAddress, ticker, pools }: ClmmDepthPanelPro
               step={5}
               value={maxSlippageBps}
               onChange={(e) => setMaxSlippageBps(Math.max(5, Math.min(200, Number(e.target.value) || 50)))}
-              className="w-20 rounded border border-line bg-bg px-2.5 py-1 text-right font-mono text-xs text-fg tabular-nums focus:border-accent focus:outline-none"
+              className="w-20 rounded border border-line bg-bg px-2.5 py-1 text-right text-xs text-fg tabular-nums focus:border-accent focus:outline-none"
             />
           </div>
           <SteppedRangeSlider
@@ -247,7 +247,7 @@ export function ClmmDepthPanel({ poolAddress, ticker, pools }: ClmmDepthPanelPro
                   playTabTick();
                   setMaxSlippageBps(cap);
                 }}
-                className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] transition-colors ${
+                className={`rounded-full border px-2.5 py-0.5 text-[11px] transition-colors ${
                   maxSlippageBps === cap
                     ? "border-accent bg-accent text-accent-ink font-semibold"
                     : "border-line bg-bg-soft text-muted hover:text-fg"
@@ -269,17 +269,17 @@ export function ClmmDepthPanel({ poolAddress, ticker, pools }: ClmmDepthPanelPro
             <span className="font-semibold text-warn">Auto-TWAP Triggered:</span>{" "}
             Split into <strong>{twap.sliceCount}× ${twap.sliceUsd.toLocaleString()}</strong> every{" "}
             <strong>{twap.intervalSec}s</strong> · Impact drops{" "}
-            <span className="font-mono">{twap.singleShotImpactBps.toFixed(1)} bps</span> →{" "}
-            <strong className="font-mono text-success">{twap.slicedImpactBps.toFixed(1)} bps</strong>{" "}
-            (saves <span className="font-mono">{twap.bpsSaved.toFixed(1)} bps</span> · est. drag{" "}
-            <span className="font-mono">${estimatedSlippageCostUsd.toFixed(2)}</span>)
+            <span className="">{twap.singleShotImpactBps.toFixed(1)} bps</span> →{" "}
+            <strong className="text-success">{twap.slicedImpactBps.toFixed(1)} bps</strong>{" "}
+            (saves <span className="">{twap.bpsSaved.toFixed(1)} bps</span> · est. drag{" "}
+            <span className="">${estimatedSlippageCostUsd.toFixed(2)}</span>)
           </div>
         ) : (
           <div className="flex-1 rounded-control border border-success/35 bg-success-bg/50 px-3.5 py-2.5 text-fg">
             <span className="font-semibold text-success">Single-Shot OK:</span>{" "}
-            <strong className="font-mono">{twap.singleShotImpactBps.toFixed(2)} bps</strong>{" "}
+            <strong className="">{twap.singleShotImpactBps.toFixed(2)} bps</strong>{" "}
             (≤ {twap.maxSlippageBps} bps cap · est. slippage cost{" "}
-            <strong className="font-mono">${estimatedSlippageCostUsd.toFixed(2)}</strong>)
+            <strong className="">${estimatedSlippageCostUsd.toFixed(2)}</strong>)
           </div>
         )}
       </div>

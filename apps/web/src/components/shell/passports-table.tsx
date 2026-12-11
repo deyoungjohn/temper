@@ -33,17 +33,17 @@ export function PassportsTable({
               <tr key={p.id} className="hover:bg-surface-2/60">
                 <td className="py-3.5 pr-4">
                   <div className="font-medium text-fg">{p.name}</div>
-                  <div className="font-mono text-[11px] text-muted">{p.id}</div>
+                  <div className="text-[11px] text-muted">{p.id}</div>
                 </td>
-                <td className="px-4 py-3.5 font-mono text-xs text-fg">
+                <td className="px-4 py-3.5 text-xs text-fg">
                   {p.ticker} · {p.timeframe}
                 </td>
-                <td className="px-4 py-3.5 font-mono text-xs text-muted">
+                <td className="px-4 py-3.5 text-xs text-muted">
                   {p.scriptSha256.slice(0, 12)}…
                 </td>
                 <td className="px-4 py-3.5">
                   <span
-                    className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                       p.gateStatus === "PASS"
                         ? "bg-success-bg text-success"
                         : "bg-danger-bg text-danger"
@@ -63,7 +63,7 @@ export function PassportsTable({
                     <Link
                       href={`/api/actions/mirror/${p.id}`}
                       target="_blank"
-                      className="inline-flex items-center gap-1 font-mono text-[11px] text-muted hover:text-fg"
+                      className="inline-flex items-center gap-1 text-[11px] text-muted hover:text-fg"
                     >
                       Blink
                       <ExternalLink className="size-3" />

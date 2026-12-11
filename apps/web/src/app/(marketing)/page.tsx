@@ -116,7 +116,7 @@ export default function LandingPage() {
           {HERO_ORBS.map((orb) => (
             <div
               key={orb.ticker}
-              className={`absolute ${orb.pos} flex items-center gap-2 rounded-full border border-line bg-surface/90 px-3 py-1.5 text-[11px] font-mono font-medium text-fg shadow-card backdrop-blur-sm`}
+              className={`absolute ${orb.pos} flex items-center gap-2 rounded-full border border-line bg-surface/90 px-3 py-1.5 text-[11px] font-medium text-fg shadow-card backdrop-blur-sm`}
             >
               <span className="h-1.5 w-1.5 rounded-full bg-success" />
               <span>{orb.ticker}</span>
@@ -166,24 +166,24 @@ export default function LandingPage() {
                 <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
                 <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
                 <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
-                <span className="ml-2 font-mono text-[11px] text-[#b0b4ba]">
+                <span className="ml-2 text-[11px] text-[#b0b4ba]">
                   nvda-us-session-guard.pine · NVDAx / USDC (1h)
                 </span>
               </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#16a34a]/20 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#4ade80]">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#16a34a]/20 px-2.5 py-0.5 text-[10px] font-semibold text-[#4ade80]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#4ade80]" />
-                GATE_PASS · 7/7
+                Gate Pass · 7/7
               </span>
             </div>
 
             <div className="grid divide-y divide-white/10 md:grid-cols-12 md:divide-x md:divide-y-0">
               {/* Left: Pine Code Block */}
               <div className="p-5 md:col-span-7">
-                <div className="mb-2 flex items-center justify-between text-[11px] font-mono text-[#b0b4ba]">
+                <div className="mb-2 flex items-center justify-between text-[11px] text-[#b0b4ba]">
                   <span>3-Line US Session &amp; Volume Guard</span>
                   <span className="text-[#47c2ff]">0 lint errors</span>
                 </div>
-                <pre className="overflow-x-auto font-mono text-[12px] leading-6 text-[#e5e7eb]">
+                <pre className="overflow-x-auto text-[12px] leading-6 text-[#e5e7eb]">
                   <code>
                     <span className="text-[#9ca3af]">{"//@version=5\n"}</span>
                     <span className="text-[#47c2ff]">{"in_us_session"}</span>
@@ -205,22 +205,22 @@ export default function LandingPage() {
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-[#b0b4ba]">30% Unseen Holdout DD</span>
-                    <span className="font-mono font-semibold text-[#4ade80]">0.84%</span>
+                    <span className="font-semibold text-[#4ade80]">0.84%</span>
                   </div>
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-[#b0b4ba]">Weekend Loss Share</span>
-                    <span className="font-mono font-semibold text-white">0.00%</span>
+                    <span className="font-semibold text-white">0.00%</span>
                   </div>
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-[#b0b4ba]">CLMM Liquidity Floor</span>
-                    <span className="font-mono font-semibold text-[#47c2ff]">$2.31M</span>
+                    <span className="font-semibold text-[#47c2ff]">$2.31M</span>
                   </div>
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-[#b0b4ba]">Risk Firewall Status</span>
-                    <span className="font-mono font-semibold text-[#4ade80]">UNLOCKED</span>
+                    <span className="font-semibold text-[#4ade80]">UNLOCKED</span>
                   </div>
                 </div>
-                <div className="rounded-control border border-white/10 bg-[#121215] px-3 py-2 font-mono text-[10px] text-[#c084fc]">
+                <div className="rounded-control border border-white/10 bg-[#121215] px-3 py-2 text-[10px] text-[#c084fc]">
                   SPL Memo v2 · sha256: 2be5337b…8b1
                 </div>
               </div>
@@ -244,7 +244,7 @@ export default function LandingPage() {
                     {m.badge}
                   </span>
                 </div>
-                <div className="mt-2 font-mono text-2xl font-semibold tracking-tight text-fg tabular-nums">
+                <div className="mt-2 text-2xl font-semibold tracking-tight text-fg tabular-nums">
                   {m.value}
                 </div>
                 <div className="mt-1 text-xs text-muted">{m.detail}</div>
@@ -307,7 +307,7 @@ export default function LandingPage() {
               >
                 <div>
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs font-semibold text-muted">
+                    <span className="text-xs font-semibold text-muted">
                       STAGE {stage.step}
                     </span>
                     <span
@@ -335,7 +335,7 @@ export default function LandingPage() {
           <div className="grid grid-cols-2 gap-6 text-center sm:grid-cols-3 lg:grid-cols-5">
             {STRIP_METRICS.map((item) => (
               <div key={item.label} className="space-y-1">
-                <div className="font-mono text-2xl font-semibold tracking-tight text-fg tabular-nums sm:text-3xl">
+                <div className="text-2xl font-semibold tracking-tight text-fg tabular-nums sm:text-3xl">
                   {item.value}
                 </div>
                 <div className="text-xs text-muted">{item.label}</div>
@@ -446,7 +446,7 @@ export default function LandingPage() {
                 className="flex items-center justify-between rounded-control border border-line bg-surface px-3.5 py-2.5 shadow-card"
               >
                 <div>
-                  <div className="font-mono text-xs font-semibold text-fg">
+                  <div className="text-xs font-semibold text-fg">
                     {pool.ticker}
                   </div>
                   <div className="text-[11px] text-muted">{pool.pairLabel}</div>

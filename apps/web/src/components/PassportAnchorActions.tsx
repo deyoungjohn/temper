@@ -131,7 +131,7 @@ export function PassportAnchorActions({
       setSignature(txSig);
       setStatusMsg("Gate Pass SPL Memo v2 anchored on Solana Mainnet.");
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Failed to anchor Memo on Solana.");
+      setErrorMsg("Could not complete the Solana Memo anchor. Check your wallet connection and try again.");
     } finally {
       setAnchoring(false);
     }
@@ -146,7 +146,7 @@ export function PassportAnchorActions({
             Onchain Solana SPL Memo v2 Receipt
           </div>
           <p className="mt-0.5 text-[11px] text-muted">
-            Sign a real Solana <code className="font-mono">VersionedTransaction</code> attaching
+            Sign a real Solana <code className="">VersionedTransaction</code> attaching
             this passport&apos;s SHA-256 &amp; Gate Pass ID to SPL Memo v2 (~0.000005 SOL).
           </p>
         </div>
@@ -184,7 +184,7 @@ export function PassportAnchorActions({
           <span className="inline-flex items-center gap-1.5 font-medium text-success">
             <CheckCircle2 className="size-3.5" />
             Verified Onchain Memo Tx:
-            <code className="font-mono text-fg">
+            <code className="text-fg">
               {signature.slice(0, 12)}…{signature.slice(-8)}
             </code>
           </span>
@@ -192,7 +192,7 @@ export function PassportAnchorActions({
             href={`https://solscan.io/tx/${signature}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-accent hover:underline"
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent hover:underline"
           >
             View on Solscan
             <ExternalLink className="size-3" />

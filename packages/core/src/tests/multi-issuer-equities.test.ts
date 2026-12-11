@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   ALLOWLISTED_ALL_MINTS,
+  ALLOWLISTED_BACKPACK_MINTS,
   ALLOWLISTED_EXTENDED_EQUITY_MINTS,
+  CURATED_BACKPACK_POOLS,
   CURATED_EQUITY_POOLS,
   CURATED_PRESTOCKS_POOLS,
   DEFAULT_GATE_THRESHOLDS,
@@ -21,11 +23,12 @@ import {
   type TradeSignal,
 } from "../index.js";
 
-test("CURATED_EQUITY_POOLS covers Top 15 xStocks + PreStocks with zero non-equity tokens", () => {
+test("CURATED_EQUITY_POOLS covers Top 15 xStocks + Top 15 Backpack + PreStocks with zero non-equity tokens", () => {
   assert.equal(VERIFIED_XSTOCKS_POOLS.length, 10);
   assert.equal(EXTENDED_XSTOCKS_POOLS.length, 5);
+  assert.equal(CURATED_BACKPACK_POOLS.length, 15);
   assert.equal(CURATED_PRESTOCKS_POOLS.length, 11);
-  assert.equal(CURATED_EQUITY_POOLS.length, 26);
+  assert.equal(CURATED_EQUITY_POOLS.length, 41);
 
   const tickers = new Set(CURATED_EQUITY_POOLS.map((p) => p.ticker.toUpperCase()));
   for (const forbidden of ["BONK", "JUP", "WIF", "SOL"]) {
@@ -34,21 +37,23 @@ test("CURATED_EQUITY_POOLS covers Top 15 xStocks + PreStocks with zero non-equit
 
   assert.equal(findVerifiedPool("NVDAx")?.issuer, "xStocks");
   assert.equal(findVerifiedPool("MSFTx")?.issuer, "xStocks");
+  assert.equal(findVerifiedPool("MU")?.issuer, "Backpack");
+  assert.equal(findVerifiedPool("SPCX")?.issuer, "Backpack");
   assert.equal(findVerifiedPool("OPENAI")?.issuer, "PreStocks");
   assert.equal(findVerifiedPool("ANTHROPIC")?.issuer, "PreStocks");
 });
 
-test("Risk Firewall allows multi-issuer tokenized equities (OPENAI PreStocks) and blocks non-equity mints", async () => {
-  const openaiPool = findVerifiedPool("OPENAI")!;
+test("Risk Firewall allows multi-issuer tokenized equities (Backpack & PreStocks) and blocks non-equity mints", async () => {
+  const spcxPool = findVerifiedPool("SPCX")!;
   const script = PINE_PRESETS[1]!.source;
   const scriptSha256 = sha256Hex(script);
   const thresholdsFingerprint = computeThresholdsFingerprint(DEFAULT_GATE_THRESHOLDS);
   const now = Date.now();
 
   const unsignedPass: Omit<GatePass, "signature"> = {
-    id: "gp_openai_test",
+    id: "gp_spcx_test",
     scriptSha256,
-    poolAddress: openaiPool.poolAddress,
+    poolAddress: spcxPool.poolAddress,
     thresholdsFingerprint,
     issuedAt: new Date(now - 10_000).toISOString(),
     expiresAt: new Date(now + 3_600_000).toISOString(),
@@ -59,10 +64,10 @@ test("Risk Firewall allows multi-issuer tokenized equities (OPENAI PreStocks) an
     signature: signGatePass(unsignedPass),
   };
 
-  const ladder = await fetchClmmDepthLadder(openaiPool.poolAddress, { spotPriceUsd: 420 });
+  const ladder = await fetchClmmDepthLadder(spcxPool.poolAddress, { spotPriceUsd: 420 });
 
   const market: LiveMarketSnapshot = {
-    poolLiquidityUsd: openaiPool.snapshotLiquidityUsd,
+    poolLiquidityUsd: spcxPool.snapshotLiquidityUsd,
     basisBps: 14,
     estimatedSlippageBps: 9,
     dailyRealizedLossUsd: 0,
@@ -70,10 +75,10 @@ test("Risk Firewall allows multi-issuer tokenized equities (OPENAI PreStocks) an
   };
 
   const validSignal: TradeSignal = {
-    strategyId: "strat_openai",
-    poolAddress: openaiPool.poolAddress,
+    strategyId: "strat_spcx",
+    poolAddress: spcxPool.poolAddress,
     inputMint: USDC_MINT,
-    outputMint: ALLOWLISTED_ALL_MINTS.OPENAI!,
+    outputMint: ALLOWLISTED_ALL_MINTS.SPCX!,
     direction: "BUY",
     notionalUsd: 250,
     signalPriceUsd: 420,
@@ -85,6 +90,8 @@ test("Risk Firewall allows multi-issuer tokenized equities (OPENAI PreStocks) an
 
   const allowed = evaluateRiskFirewall(validSignal, gatePass, market, ladder);
   assert.equal(allowed.allowed, true);
+  assert.ok(ALLOWLISTED_BACKPACK_MINTS.SPCX);
+  assert.ok(ALLOWLISTED_BACKPACK_MINTS.MU);
   assert.ok(ALLOWLISTED_EXTENDED_EQUITY_MINTS.OPENAI);
   assert.ok(ALLOWLISTED_EXTENDED_EQUITY_MINTS.MSFTx);
 
