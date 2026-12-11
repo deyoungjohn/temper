@@ -31,13 +31,25 @@ export const ALLOWLISTED_XSTOCKS_MINTS: Record<string, string> = {
   AAPLx: "XsbEhLAtcf6HdfpFZ5xEMdqW8nfAvcsP5bdudRLJzJp",
 };
 
+// Allowlisted Solana blue-chip SPL mints with deep DEX liquidity
+export const ALLOWLISTED_SOLANA_BLUECHIP_MINTS: Record<string, string> = {
+  JUP: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+  BONK: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+  WIF: "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm",
+};
+
+export const ALLOWLISTED_ALL_MINTS: Record<string, string> = {
+  ...ALLOWLISTED_XSTOCKS_MINTS,
+  ...ALLOWLISTED_SOLANA_BLUECHIP_MINTS,
+};
+
 export const DEFAULT_RISK_POLICY: RiskPolicy = {
   maxBasisBps: 75,
   maxSlippageBps: 50,
   minPoolLiquidityUsd: 250_000,
   maxTradeNotionalUsd: 500,
   dailyLossLimitUsd: 250,
-  allowlistedMints: Object.values(ALLOWLISTED_XSTOCKS_MINTS),
+  allowlistedMints: Object.values(ALLOWLISTED_ALL_MINTS),
 };
 
 function mapGateFailureReason(reason: string | undefined): FirewallBlockReason {

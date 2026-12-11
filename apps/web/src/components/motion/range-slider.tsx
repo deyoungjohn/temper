@@ -78,20 +78,26 @@ export function RangeSlider({
 
   // Floor rather than round, so a range the step does not divide stops its
   // dots at the last whole step instead of drawing one past max.
+  // Keep dot spacing spacious (~15-25 dots) on dense ranges so dots never crowd.
   const steps = Math.floor(Number(((max - min) / step).toFixed(6)));
+  const tickStride = steps > 24 ? Math.ceil(steps / 20) : 1;
   const ticks =
     showTicks && steps > 0 && steps <= 50
       ? Array.from({ length: steps + 1 }, (_, i) =>
           Number((min + i * step).toFixed(6))
-        )
+        ).filter((_, i, arr) => i % tickStride === 0 || i === arr.length - 1)
       : [];
 
-  const fillBg =
+  // Use color-mix() directly against hex CSS variables because Tailwind v3
+  // slash-opacity modifiers (e.g. bg-accent/20) emit invalid rgb(var(--accent) / 0.2).
+  const fillColor =
     tone === "danger"
-      ? "bg-danger/20"
+      ? "color-mix(in srgb, var(--danger) 24%, transparent)"
       : tone === "warn"
-        ? "bg-warn/20"
-        : "bg-accent/20";
+        ? "color-mix(in srgb, var(--warn) 24%, transparent)"
+        : "color-mix(in srgb, var(--accent) 22%, transparent)";
+
+  const tickColor = "color-mix(in srgb, var(--text) 34%, transparent)";
 
   const handleBg =
     tone === "danger"
@@ -102,10 +108,10 @@ export function RangeSlider({
 
   const focusRing =
     tone === "danger"
-      ? "focus-visible:ring-danger/40"
+      ? "focus-visible:ring-danger"
       : tone === "warn"
-        ? "focus-visible:ring-warn/40"
-        : "focus-visible:ring-accent/40";
+        ? "focus-visible:ring-warn"
+        : "focus-visible:ring-accent";
 
   return (
     <div
@@ -122,11 +128,11 @@ export function RangeSlider({
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-[2px] inset-y-0 overflow-hidden rounded-lg"
+        className="pointer-events-none absolute inset-x-[2px] inset-y-[2px] overflow-hidden rounded-[6px]"
       >
         <motion.div
-          className={cn("absolute inset-0 rounded-lg", fillBg)}
-          style={{ x: fillX }}
+          className="absolute inset-0 rounded-[6px]"
+          style={{ x: fillX, backgroundColor: fillColor }}
         />
       </div>
 
@@ -140,8 +146,8 @@ export function RangeSlider({
           return (
             <div
               key={t}
-              style={{ left: `${tp}%` }}
-              className="absolute top-1/2 size-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-fg/25"
+              style={{ left: `${tp}%`, backgroundColor: tickColor }}
+              className="absolute top-1/2 size-1 -translate-x-1/2 -translate-y-1/2 rounded-full"
             />
           );
         })}
@@ -151,7 +157,11 @@ export function RangeSlider({
       <motion.div
         {...sliderProps}
         style={{ x: thumbX }}
-        animate={reduce ? undefined : { scaleY: dragging ? 1.12 : 1, scaleX: dragging ? 1.25 : 1 }}
+        animate={
+          reduce
+            ? undefined
+            : { scaleY: dragging ? 1.12 : 1, scaleX: dragging ? 1.25 : 1 }
+        }
         transition={SPRING_BOUNCY}
         className={cn(
           "pointer-events-none absolute left-0 top-1/2 -mt-3.5 h-7 w-1 rounded-full shadow-sm",

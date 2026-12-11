@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { VERIFIED_XSTOCKS_POOLS } from "@temper/core";
-type XStockPool = (typeof VERIFIED_XSTOCKS_POOLS)[number];
+import type { XStockPoolConfig } from "@temper/core";
 import { MotionPagination } from "@/components/motion/pagination";
 
 function formatUsd(n: number): string {
@@ -11,7 +10,7 @@ function formatUsd(n: number): string {
   return `$${n.toFixed(2)}`;
 }
 
-export function MarketsTable({ pools }: { pools: XStockPool[] }) {
+export function MarketsTable({ pools }: { pools: XStockPoolConfig[] }) {
   const [page, setPage] = useState(1);
   const pageSize = 5; // Strictly <= 10 rows per page
   const visible = pools.slice((page - 1) * pageSize, page * pageSize);
@@ -36,6 +35,9 @@ export function MarketsTable({ pools }: { pools: XStockPool[] }) {
                   <span className="inline-flex items-center gap-2">
                     <span className="h-2 w-2 rounded-full bg-success" />
                     {pool.ticker}
+                    <span className="rounded-full border border-line bg-surface-2 px-1.5 py-0.5 font-sans text-[10px] font-medium text-muted">
+                      {pool.category === "solana" ? "Solana" : "xStocks"}
+                    </span>
                   </span>
                 </td>
                 <td className="px-4 py-3 text-muted">{pool.pairLabel}</td>
