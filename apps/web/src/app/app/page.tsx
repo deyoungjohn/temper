@@ -35,8 +35,7 @@ export default async function AppTerminalPage({
     initialPools = [defaultPool, ...verifiedPools];
   }
 
-  const [budget, basis, bars] = await Promise.all([
-    md.getCreditBudget(),
+  const [basis, bars] = await Promise.all([
     md.getBasisSnapshot(defaultPool.poolAddress),
     md.getPoolOhlcv(defaultPool.poolAddress, "1h"),
   ]);
@@ -61,8 +60,6 @@ export default async function AppTerminalPage({
         initialBasis={basis}
         headerKpis={{
           verifiedPoolCount: verifiedPools.length,
-          remainingCredits: budget.currentRemainingMonthlyCredits,
-          plan: budget.plan,
         }}
       />
     </div>

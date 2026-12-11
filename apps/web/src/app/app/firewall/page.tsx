@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, FileCheck2, Lock, ShieldAlert, ShieldCheck } from "lucide-react";
+import { FileCheck2, Lock, ShieldAlert, ShieldCheck } from "lucide-react";
 import {
   ALLOWLISTED_XSTOCKS_MINTS,
   DEFAULT_GATE_THRESHOLDS,
@@ -53,7 +53,6 @@ export default async function FirewallPage() {
             className="inline-flex items-center gap-1.5 rounded-control border border-line bg-surface px-3.5 py-2 text-xs font-medium text-fg transition-colors hover:bg-surface-2"
           >
             Policy Spec &amp; Memo Schema in Docs
-            <ArrowRight className="size-3.5" />
           </Link>
         }
       />

@@ -9,13 +9,12 @@ export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
   const md = new MarketDataClient();
-  const budget = await md.getCreditBudget();
 
   return (
     <div className="space-y-5">
       <PageHeader
         title="Settings"
-        description="Configure execution confirmation defaults, slippage bounds, monochrome theme, and inspect Solana market telemetry health."
+        description="Configure execution confirmation defaults, slippage bounds, theme, and inspect Solana market telemetry health."
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
@@ -27,15 +26,15 @@ export default async function SettingsPage() {
         />
         <KpiCard
           icon={ShieldCheck}
-          label="API Plan"
-          value={budget.plan}
-          sublabel="Server-only key isolation"
+          label="Key Isolation"
+          value="Server-Only"
+          sublabel="Zero browser API secrets"
         />
         <KpiCard
           icon={Settings2}
-          label="Remaining Credits"
-          value={budget.currentRemainingMonthlyCredits.toLocaleString()}
-          sublabel="Monthly allowance"
+          label="Pre-Flight Gate"
+          value="7-Point"
+          sublabel="HMAC-SHA256 signed pass"
         />
       </div>
 

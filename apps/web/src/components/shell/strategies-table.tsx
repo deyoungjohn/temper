@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowRight, Check, ChevronRight, Copy, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Check, ChevronRight, Copy, ShieldAlert, ShieldCheck } from "lucide-react";
 import { playTabTick } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 import { MotionPagination } from "@/components/motion/pagination";
@@ -121,7 +121,6 @@ export function StrategiesTable({ rows }: { rows: StrategyRegistryRow[] }) {
                   className="inline-flex items-center gap-1 text-xs font-medium text-fg underline-offset-4 transition-colors hover:text-accent hover:underline"
                 >
                   Load
-                  <ArrowRight className="size-3" />
                 </Link>
               </div>
             </div>

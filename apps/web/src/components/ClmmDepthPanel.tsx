@@ -5,6 +5,7 @@ import { RefreshCw, SlidersHorizontal } from "lucide-react";
 import type { AutoTwapPlan, ClmmDepthLadder, XStockPoolConfig } from "@temper/core";
 import { MorphSelect } from "./motion/morph-select";
 import { playTabTick } from "@/lib/sound";
+import { SteppedRangeSlider } from "@/components/motion/stepped-range-slider";
 
 interface ClmmDepthPanelProps {
   poolAddress: string;
@@ -177,15 +178,16 @@ export function ClmmDepthPanel({ poolAddress, ticker, pools }: ClmmDepthPanelPro
               className="w-28 rounded border border-line bg-bg px-2.5 py-1 text-right font-mono text-xs text-fg tabular-nums focus:border-accent focus:outline-none"
             />
           </div>
-          <input
+          <SteppedRangeSlider
             id="clmm-order-slider"
-            type="range"
+            label="Order Size (USD)"
             min={100}
             max={100_000}
             step={500}
+            tickCount={9}
             value={Math.min(100_000, orderUsd)}
-            onChange={(e) => setOrderUsd(Number(e.target.value))}
-            className="h-1.5 w-full cursor-pointer accent-accent"
+            onChange={setOrderUsd}
+            formatValue={(v) => `$${v.toLocaleString()}`}
           />
           <div className="flex flex-wrap gap-1.5">
             {ORDER_PRESETS.map((sz) => (
@@ -225,15 +227,17 @@ export function ClmmDepthPanel({ poolAddress, ticker, pools }: ClmmDepthPanelPro
               className="w-20 rounded border border-line bg-bg px-2.5 py-1 text-right font-mono text-xs text-fg tabular-nums focus:border-accent focus:outline-none"
             />
           </div>
-          <input
+          <SteppedRangeSlider
             id="clmm-cap-slider"
-            type="range"
+            label="Max Slippage Cap (bps)"
             min={5}
             max={150}
             step={5}
+            tickCount={7}
+            tone="warn"
             value={Math.min(150, maxSlippageBps)}
-            onChange={(e) => setMaxSlippageBps(Number(e.target.value))}
-            className="h-1.5 w-full cursor-pointer accent-accent"
+            onChange={setMaxSlippageBps}
+            formatValue={(v) => `${v} bps`}
           />
           <div className="flex flex-wrap gap-1.5">
             {CAP_PRESETS.map((cap) => (

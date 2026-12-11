@@ -12,7 +12,7 @@ import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { TemperLogoMark } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/motion/theme-toggle";
 import { FOOTER_NAV, MAIN_NAV, ShellNav } from "@/components/shell/nav";
@@ -113,6 +113,52 @@ function SidebarBody({
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
+  const [suggestedPools, setSuggestedPools] = useState<
+    Array<{
+      value: string;
+      label: string;
+      description: string;
+      badge: string;
+      keywords: string[];
+    }>
+  >([]);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/pools")
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          json: {
+            pools?: Array<{
+              poolAddress: string;
+              ticker: string;
+              pairLabel: string;
+              dex: string;
+              snapshotVolume24hUsd: number;
+              globalRefSymbol: string;
+            }>;
+          } | null
+        ) => {
+          if (!active || !json?.pools) return;
+          setSuggestedPools(
+            json.pools.map((pool) => ({
+              value: pool.poolAddress,
+              label: pool.pairLabel,
+              description: `${pool.dex} · ${pool.poolAddress.slice(0, 8)}…`,
+              badge: `$${(pool.snapshotVolume24hUsd / 1000).toFixed(0)}K`,
+              keywords: [pool.ticker, pool.globalRefSymbol, pool.poolAddress, "solana", "xstocks"],
+            }))
+          );
+        }
+      )
+      .catch(() => {
+        // Ignore transient network errors
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
   const focusSearch = useRef(false);
   const term = query.trim().toLowerCase();
   const matches = term
@@ -135,6 +181,7 @@ function SidebarBody({
         value: "pools",
         label: "Pools",
         icon: <Globe className="size-3.5 text-success" />,
+        items: suggestedPools,
         search: async (q, signal) => {
           const res = await fetch(`/api/pools?query=${encodeURIComponent(q)}`, { signal });
           const json = (await res.json()) as {
@@ -149,7 +196,7 @@ function SidebarBody({
         },
       },
     ],
-    []
+    [suggestedPools]
   );
 
   return (

@@ -24,8 +24,6 @@ import { MotionPagination } from "./motion/pagination";
 
 export interface TerminalHeaderKpis {
   verifiedPoolCount: number;
-  remainingCredits: number;
-  plan: string;
 }
 
 interface PineTerminalProps {
@@ -290,12 +288,12 @@ export function PineTerminal({
   return (
     <div className="min-w-0 space-y-6">
       {headerKpis && (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <KpiCard
             icon={Layers}
-            label="Verified Pools"
+            label="Curated Pools"
             value={headerKpis.verifiedPoolCount}
-            sublabel="Raydium CLMM xStocks"
+            sublabel="xStocks + any Solana pool"
           />
           <KpiCard
             icon={Activity}
@@ -312,12 +310,6 @@ export function PineTerminal({
             label="Risk Floor"
             value="$250K"
             sublabel="Min active CLMM liquidity"
-          />
-          <KpiCard
-            icon={Cpu}
-            label="Telemetry Credits"
-            value={headerKpis.remainingCredits.toLocaleString()}
-            sublabel={`Plan: ${headerKpis.plan}`}
           />
         </div>
       )}

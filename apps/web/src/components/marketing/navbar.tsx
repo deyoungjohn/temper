@@ -1,6 +1,5 @@
 "use client";
 
-import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { TemperLogoMark } from "@/components/brand/logo";
@@ -57,7 +56,6 @@ export function MarketingNavbar() {
             className="inline-flex h-9 items-center gap-1.5 rounded-control bg-accent px-4 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-hover"
           >
             Launch App
-            <ArrowUpRight className="size-3.5" />
           </Link>
         </div>
       </div>
