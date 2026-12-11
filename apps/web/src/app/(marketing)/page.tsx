@@ -30,7 +30,7 @@ const HERO_METRICS = [
     badgeClass: "bg-success-bg text-success",
   },
   {
-    label: "Pre-Flight Gate",
+    label: "Preflight Gate",
     value: "7-Point",
     detail: "30% unseen holdout · SHA-256 bound",
     badge: "Passport",
@@ -72,7 +72,7 @@ const BENTO_FEATURES = [
   },
   {
     icon: ShieldCheck,
-    title: "7-Point Pre-Flight Gate",
+    title: "7-Point Preflight Gate",
     description:
       "Splits live OHLCV into 70% training and 30% unseen holdout. Any script that fails holdout drawdown, slippage, or trade count stays blocked.",
     accent: "text-success bg-success-bg",
@@ -159,7 +159,7 @@ export default function LandingPage() {
             </Link>
           </div>
 
-          {/* Signature Dark IDE & Pre-Flight Gate Mockup Chrome (Expo-style hero centerpiece) */}
+          {/* Signature Dark IDE & Preflight Gate Mockup Chrome (Expo-style hero centerpiece) */}
           <div className="mx-auto mt-12 max-w-4xl overflow-hidden rounded-[16px] border border-line bg-surface-dark text-left text-white shadow-[0_20px_50px_rgba(0,0,0,0.14)]">
             <div className="flex items-center justify-between border-b border-white/10 bg-[#121215] px-4 py-2.5">
               <div className="flex items-center gap-2">

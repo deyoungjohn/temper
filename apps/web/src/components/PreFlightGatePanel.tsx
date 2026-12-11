@@ -28,7 +28,7 @@ export function PreFlightGatePanel({
         <div>
           <div className="flex items-center gap-2.5">
             <h3 className="text-sm font-semibold text-fg">
-              Dual-Window Pre-Flight Gate (70% Dev / 30% Unseen Holdout)
+              Dual-Window Preflight Gate (70% Dev / 30% Unseen Holdout)
             </h3>
             {evaluation || scriptEditedSincePass ? (
               <span
@@ -62,7 +62,7 @@ export function PreFlightGatePanel({
             onClick={onRunGate}
             className="rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-fg transition hover:bg-sky-500 disabled:opacity-50"
           >
-            Run Pre-Flight Gate
+            Run Preflight Gate
           </button>
         )}
       </div>
@@ -73,7 +73,7 @@ export function PreFlightGatePanel({
             <AgentProgress label="Evaluating 30% unseen holdout" compact />
           ) : (
             <>
-              Click <strong>Run Pre-Flight Gate</strong> to evaluate all 7 criteria against the 30% unseen holdout window.
+              Click <strong>Run Preflight Gate</strong> to evaluate all 7 criteria against the 30% unseen holdout window.
             </>
           )}
         </div>

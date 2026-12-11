@@ -476,7 +476,7 @@ export function PineCodeEditor({
                       Zero lookahead, repainting, or unbounded-risk issues detected.
                     </div>
                     <p className="mt-1 text-muted">
-                      This script clears Temper&apos;s static AST checks and is eligible for the 7-Point Pre-Flight Gate.
+                      This script clears Temper&apos;s static AST checks and is eligible for the 7-Point Preflight Gate.
                     </p>
                   </div>
                 ) : (

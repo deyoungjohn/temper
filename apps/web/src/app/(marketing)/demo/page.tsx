@@ -36,7 +36,7 @@ export default async function DemoPage() {
               </h1>
               <p className="mt-2 text-sm leading-relaxed text-muted">
                 Switch between the Naive 24/7 preset and the US-Session Guarded preset below,
-                inspect static linter diagnostics, and run the 7-Point Pre-Flight Gate live
+                inspect static linter diagnostics, and run the 7-Point Preflight Gate live
                 in your browser.
               </p>
             </div>

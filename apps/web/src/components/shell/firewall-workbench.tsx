@@ -1,10 +1,11 @@
 "use client";
-import { formatFirewallReason } from "@/lib/ui-labels";
 
 import { useState } from "react";
 import { Play, ShieldAlert, ShieldCheck, SlidersHorizontal, Trash2 } from "lucide-react";
 import type { FirewallDecision, GatePass, XStockPoolConfig } from "@temper/core";
 import { PINE_PRESETS } from "@temper/core/pine";
+import { formatFirewallReason } from "@/lib/ui-labels";
+import { AgentProgress } from "@/components/motion/agent-progress";
 import { MorphSelect } from "@/components/motion/morph-select";
 import { MotionPagination } from "@/components/motion/pagination";
 import { SteppedRangeSlider } from "@/components/motion/stepped-range-slider";
@@ -21,6 +22,7 @@ interface FirewallAuditEntry {
   tvlUsd: number;
   allowed: boolean;
   reason: string;
+  violationCount: number;
   memoBytes: number;
 }
 
@@ -65,7 +67,7 @@ const SCENARIOS: Array<{
     gateMode: "valid",
   },
   {
-    label: "Tampered Script SHA",
+    label: "Edited Script SHA",
     notionalUsd: 250,
     basisBps: 12,
     tvlUsd: 1_800_000,
@@ -79,11 +81,15 @@ export function FirewallWorkbench({
   validScriptSha256,
   thresholdsFingerprint,
   signedGatePasses,
+  signedExpiredGatePasses,
+  signedEditedShaGatePasses,
 }: {
   pools: XStockPoolConfig[];
   validScriptSha256: string;
   thresholdsFingerprint: string;
   signedGatePasses: Record<string, GatePass>;
+  signedExpiredGatePasses: Record<string, GatePass>;
+  signedEditedShaGatePasses: Record<string, GatePass>;
 }) {
   const [poolAddress, setPoolAddress] = useState(pools[0]!.poolAddress);
   const [notionalUsd, setNotionalUsd] = useState(250);
@@ -103,10 +109,14 @@ export function FirewallWorkbench({
 
   const buildGatePass = (mode: GatePassMode, addr: string): GatePass | null => {
     if (mode === "missing") return null;
-    const base = signedGatePasses[addr];
-    if (mode === "valid" && base) {
-      return base;
+    if (mode === "valid" && signedGatePasses[addr]) return signedGatePasses[addr]!;
+    if (mode === "expired" && signedExpiredGatePasses[addr]) {
+      return signedExpiredGatePasses[addr]!;
     }
+    if (mode === "tampered" && signedEditedShaGatePasses[addr]) {
+      return signedEditedShaGatePasses[addr]!;
+    }
+    const base = signedGatePasses[addr];
     const now = Date.now();
     const expired = mode === "expired";
     return {
@@ -154,17 +164,29 @@ export function FirewallWorkbench({
         json.memoJson ? { json: json.memoJson, bytes: json.memoBytes } : null
       );
 
+      const violations = json.decision.violations ?? [];
+      const reasonSummary = json.decision.allowed
+        ? "Allowed"
+        : violations.length > 1
+        ? `${violations.length} checks blocked (${violations.map((v) => formatFirewallReason(v.reason)).join(", ")})`
+        : formatFirewallReason(json.decision.reason);
+
       const entry: FirewallAuditEntry = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        timeUtc: new Date().toISOString().slice(11, 19),
+        timeUtc: new Date().toLocaleTimeString("en-US", {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: false,
+          timeZone: "UTC",
+        }),
         ticker: selectedPool.ticker,
         notionalUsd: nextNotional,
         basisBps: nextBasis,
         tvlUsd: nextTvl,
         allowed: json.decision.allowed,
-        reason: json.decision.allowed
-          ? "ALLOWED"
-          : formatFirewallReason(json.decision.reason),
+        reason: reasonSummary,
+        violationCount: violations.length,
         memoBytes: json.memoBytes,
       };
       setAuditLog((prev) => [entry, ...prev]);
@@ -187,24 +209,125 @@ export function FirewallWorkbench({
   const pageSize = 10;
   const visibleLog = auditLog.slice((logPage - 1) * pageSize, logPage * pageSize);
 
+  const violations =
+    latestDecision && !latestDecision.allowed
+      ? latestDecision.violations && latestDecision.violations.length > 0
+        ? latestDecision.violations
+        : [
+            {
+              reason: latestDecision.reason ?? "GATE_PASS_MISSING",
+              detail: latestDecision.detail ?? "Blocked by Risk Firewall.",
+            },
+          ]
+      : [];
+
   return (
-    <div className="space-y-5">
-      {/* 1-Click Scenario Presets */}
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
-          Quick Scenarios:
-        </span>
-        {SCENARIOS.map((sc) => (
-          <button
-            key={sc.label}
-            type="button"
-            disabled={running}
-            onClick={() => applyScenario(sc)}
-            className="rounded-full border border-line bg-surface-2 px-3 py-1 text-xs font-medium text-fg transition-colors hover:border-accent/60 hover:bg-surface disabled:opacity-50"
-          >
-            {sc.label}
-          </button>
-        ))}
+    <div className="space-y-4">
+      {/* 1-Click Scenario Presets + Run Action */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+            Quick Scenarios:
+          </span>
+          {SCENARIOS.map((sc) => (
+            <button
+              key={sc.label}
+              type="button"
+              disabled={running}
+              onClick={() => applyScenario(sc)}
+              className="rounded-full border border-line bg-surface-2 px-3 py-1 text-xs font-medium text-fg transition-colors hover:border-accent/60 hover:bg-surface disabled:opacity-50"
+            >
+              {sc.label}
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          disabled={running}
+          onClick={() => {
+            playTabTick();
+            void runCheck();
+          }}
+          className="inline-flex h-9 shrink-0 items-center gap-2 rounded-control bg-accent px-4 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-50"
+        >
+          <Play className="size-3.5" />
+          Run Live Firewall Check
+        </button>
+      </div>
+
+      {/* Fixed-Height Verdict Box Right Below Quick Scenarios (Zero Vertical Layout Shift) */}
+      <div
+        className={`flex h-[156px] flex-col justify-between overflow-y-auto rounded-control border p-3.5 transition-colors ${
+          running || !latestDecision
+            ? "border-line bg-bg-soft"
+            : latestDecision.allowed
+            ? "border-success/35 bg-success-bg/40"
+            : "border-danger/35 bg-danger-bg/40"
+        }`}
+      >
+        {running ? (
+          <div className="flex h-full items-center justify-center">
+            <AgentProgress label="Evaluating Risk Firewall" compact />
+          </div>
+        ) : !latestDecision ? (
+          <div className="flex h-full flex-col items-center justify-center text-center">
+            <div className="text-xs font-semibold text-fg">
+              Ready to Evaluate Pre-Trade Policy
+            </div>
+            <p className="mt-1 max-w-xl text-xs font-caption text-muted">
+              Click any Quick Scenario or adjust the levers below and run a live check. Every violated rule chains into this verdict panel.
+            </p>
+          </div>
+        ) : latestDecision.allowed ? (
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-semibold text-success">
+                <ShieldCheck className="size-4 shrink-0" />
+                <span>Firewall Allowed — Quote Unlocked</span>
+              </div>
+              {latestMemo ? (
+                <span className="rounded-full border border-line bg-surface px-2.5 py-0.5 text-[11px] text-fg">
+                  SPL Memo v2 · {latestMemo.bytes} / 566 bytes
+                </span>
+              ) : null}
+            </div>
+            <p className="text-xs text-fg">
+              All 6 pre-trade policy checks passed (Gate Pass binding, equity allowlist, daily kill-switch, notional cap, pool depth, and basis spread).
+            </p>
+            {latestMemo ? (
+              <pre className="overflow-x-auto rounded border border-line bg-bg px-2.5 py-1.5 text-[11px] text-fg">
+                {latestMemo.json}
+              </pre>
+            ) : null}
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-semibold text-danger">
+                <ShieldAlert className="size-4 shrink-0" />
+                <span>
+                  {violations.length > 1
+                    ? `Firewall Block — ${violations.length} Policy Violations Triggered`
+                    : `Firewall Block — ${formatFirewallReason(violations[0]!.reason)}`}
+                </span>
+              </div>
+            </div>
+            <ul className="space-y-1 text-xs text-fg">
+              {violations.map((v, idx) => (
+                <li key={`${v.reason}-${idx}`} className="flex items-start gap-2">
+                  <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-danger" />
+                  <span>
+                    <strong className="font-semibold text-danger">
+                      {formatFirewallReason(v.reason)}:
+                    </strong>{" "}
+                    {v.detail}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
 
       {/* Interactive Policy Controls */}
@@ -220,7 +343,7 @@ export function FirewallWorkbench({
             options={pools.map((p) => ({
               value: p.poolAddress,
               label: `${p.ticker} · ${p.pairLabel}`,
-              badge: p.tier === "primary" ? "Primary" : "Secondary",
+              badge: p.issuer ?? "xStocks",
             }))}
             className="w-full"
           />
@@ -269,7 +392,7 @@ export function FirewallWorkbench({
             <div>
               <div className="mb-1 flex justify-between">
                 <span className="text-muted">Order Notional (cap $500)</span>
-                <span className={notionalUsd > 500 ? "text-danger font-semibold" : "text-fg"}>
+                <span className={notionalUsd > 500 ? "font-semibold text-danger" : "text-fg"}>
                   ${notionalUsd.toLocaleString()}
                 </span>
               </div>
@@ -288,7 +411,7 @@ export function FirewallWorkbench({
             <div>
               <div className="mb-1 flex justify-between">
                 <span className="text-muted">Live Basis Spread (cap ±75 bps)</span>
-                <span className={Math.abs(basisBps) > 75 ? "text-danger font-semibold" : "text-fg"}>
+                <span className={Math.abs(basisBps) > 75 ? "font-semibold text-danger" : "text-fg"}>
                   {basisBps >= 0 ? "+" : ""}
                   {basisBps} bps
                 </span>
@@ -308,7 +431,7 @@ export function FirewallWorkbench({
             <div>
               <div className="mb-1 flex justify-between">
                 <span className="text-muted">Pool CLMM TVL (floor $250K)</span>
-                <span className={tvlUsd < 250_000 ? "text-danger font-semibold" : "text-fg"}>
+                <span className={tvlUsd < 250_000 ? "font-semibold text-danger" : "text-fg"}>
                   ${(tvlUsd / 1000).toFixed(0)}K
                 </span>
               </div>
@@ -327,7 +450,7 @@ export function FirewallWorkbench({
             <div>
               <div className="mb-1 flex justify-between">
                 <span className="text-muted">Daily Realized Loss (kill-switch $250)</span>
-                <span className={dailyLossUsd >= 250 ? "text-danger font-semibold" : "text-fg"}>
+                <span className={dailyLossUsd >= 250 ? "font-semibold text-danger" : "text-fg"}>
                   ${dailyLossUsd}
                 </span>
               </div>
@@ -347,94 +470,35 @@ export function FirewallWorkbench({
         </div>
       </div>
 
-      {/* Execute Check Button */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <button
-          type="button"
-          disabled={running}
-          onClick={() => {
-            playTabTick();
-            void runCheck();
-          }}
-          className="inline-flex h-9 items-center gap-2 rounded-control bg-accent px-4 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-50"
-        >
-          <Play className="size-3.5" />
-          {running ? "Evaluating Risk Firewall..." : "Run Live Firewall Check"}
-        </button>
-
-        {auditLog.length > 0 && (
-          <button
-            type="button"
-            onClick={() => {
-              playTabTick();
-              setAuditLog([]);
-              setLogPage(1);
-            }}
-            className="inline-flex h-8 items-center gap-1.5 rounded-control border border-line bg-surface-2 px-3 text-xs text-muted transition-colors hover:text-fg"
-          >
-            <Trash2 className="size-3.5" />
-            Clear Audit Log
-          </button>
-        )}
-      </div>
-
-      {/* Live Decision Output + SPL Memo v2 Inspector */}
-      {latestDecision && (
-        <div
-          className={`space-y-3 rounded-control border p-4 ${
-            latestDecision.allowed
-              ? "border-success/35 bg-success-bg/40"
-              : "border-danger/35 bg-danger-bg/40"
-          }`}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-sm font-semibold">
-              {latestDecision.allowed ? (
-                <>
-                  <ShieldCheck className="size-4 text-success" />
-                  <span className="text-success">FIREWALL ALLOW — Quote Unlocked</span>
-                </>
-              ) : (
-                <>
-                  <ShieldAlert className="size-4 text-danger" />
-                  <span className="text-danger">
-                    Firewall Block — {formatFirewallReason(latestDecision.reason)}
-                  </span>
-                </>
-              )}
-            </div>
-            {latestMemo && (
-              <span className="rounded-full border border-line bg-surface px-2.5 py-0.5 text-[11px] text-fg">
-                SPL Memo v2 · {latestMemo.bytes} / 566 bytes
-              </span>
-            )}
-          </div>
-
-          {latestDecision.detail && (
-            <p className="text-xs text-fg">{latestDecision.detail}</p>
-          )}
-
-          {latestMemo && (
-            <pre className="overflow-x-auto rounded-control border border-line bg-bg p-3 text-[11px] text-fg">
-              {latestMemo.json}
-            </pre>
-          )}
-        </div>
-      )}
-
       {/* Paginated Live Evaluation & Blocked-Trade Audit Log (<= 10 rows/page) */}
       <div className="space-y-3 rounded-control border border-line bg-bg-soft p-4">
-        <div className="flex items-center justify-between">
-          <div className="text-xs font-semibold text-fg">
-            Live Evaluation &amp; Blocked-Trade Audit Log
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div className="text-xs font-semibold text-fg">
+              Live Evaluation &amp; Blocked-Trade Audit Log
+            </div>
+            <span className="text-[11px] font-caption text-muted">
+              {auditLog.length} check{auditLog.length === 1 ? "" : "s"}
+            </span>
           </div>
-          <span className="text-[11px] text-muted">
-            {auditLog.length} check{auditLog.length === 1 ? "" : "s"}
-          </span>
+          {auditLog.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => {
+                playTabTick();
+                setAuditLog([]);
+                setLogPage(1);
+              }}
+              className="inline-flex h-7 items-center gap-1.5 rounded-control border border-line bg-surface-2 px-2.5 text-[11px] text-muted transition-colors hover:text-fg"
+            >
+              <Trash2 className="size-3" />
+              Clear Log
+            </button>
+          ) : null}
         </div>
 
         {auditLog.length === 0 ? (
-          <div className="py-5 text-center text-xs text-muted">
+          <div className="py-5 text-center text-xs font-caption text-muted">
             Pull any lever above or click a Quick Scenario to test the live server-side Risk Firewall.
           </div>
         ) : (
@@ -448,33 +512,33 @@ export function FirewallWorkbench({
                     <th className="px-3 py-2 text-right">Notional</th>
                     <th className="px-3 py-2 text-right">Basis</th>
                     <th className="px-3 py-2 text-right">TVL</th>
-                    <th className="py-2 pl-3 text-right">Verdict</th>
+                    <th className="py-2 pl-3">Verdict</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
                   {visibleLog.map((row) => (
-                    <tr key={row.id} className="hover:bg-surface-2/50">
-                      <td className="py-2 pr-3 text-muted">{row.timeUtc}</td>
+                    <tr key={row.id} className="hover:bg-surface/60">
+                      <td className="py-2 pr-3 tabular-nums text-muted">{row.timeUtc}</td>
                       <td className="px-3 py-2 font-semibold text-fg">{row.ticker}</td>
-                      <td className="px-3 py-2 text-right text-fg tabular-nums">
+                      <td className="px-3 py-2 text-right tabular-nums text-fg">
                         ${row.notionalUsd.toLocaleString()}
                       </td>
-                      <td className="px-3 py-2 text-right text-fg tabular-nums">
+                      <td className="px-3 py-2 text-right tabular-nums text-fg">
                         {row.basisBps >= 0 ? "+" : ""}
                         {row.basisBps} bps
                       </td>
-                      <td className="px-3 py-2 text-right text-muted tabular-nums">
+                      <td className="px-3 py-2 text-right tabular-nums text-muted">
                         ${(row.tvlUsd / 1000).toFixed(0)}K
                       </td>
-                      <td className="py-2 pl-3 text-right">
+                      <td className="py-2 pl-3">
                         <span
-                          className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                          className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                             row.allowed
                               ? "bg-success-bg text-success"
                               : "bg-danger-bg text-danger"
                           }`}
                         >
-                          {formatFirewallReason(row.reason)}
+                          {row.reason}
                         </span>
                       </td>
                     </tr>
@@ -482,15 +546,14 @@ export function FirewallWorkbench({
                 </tbody>
               </table>
             </div>
-
-            {auditLog.length > pageSize && (
+            {auditLog.length > pageSize ? (
               <MotionPagination
                 page={logPage}
                 totalItems={auditLog.length}
                 pageSize={pageSize}
                 onPageChange={setLogPage}
               />
-            )}
+            ) : null}
           </>
         )}
       </div>

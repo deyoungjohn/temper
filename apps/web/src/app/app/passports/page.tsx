@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Strategy Passports",
-  description: "Verified SHA-256 Strategy Passports minted by Temper's 7-Point Pre-Flight Gate with Solana SPL Memo v2 anchoring.",
+  description: "Verified SHA-256 Strategy Passports minted by Temper's 7-Point Preflight Gate with Solana SPL Memo v2 anchoring.",
 };
 
 export default function PassportsPage() {
@@ -21,7 +21,7 @@ export default function PassportsPage() {
     <div className="space-y-5">
       <PageHeader
         title="Strategy Passports"
-        description="Public shareable verification records binding a Pine Script SHA-256 digest to its 7-Point Pre-Flight Gate verdict and Solana Blink mirror endpoint."
+        description="Public shareable verification records binding a Pine Script SHA-256 digest to its 7-Point Preflight Gate verdict and Solana Blink mirror endpoint."
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Link

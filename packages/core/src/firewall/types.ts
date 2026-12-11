@@ -59,10 +59,16 @@ export interface BlockedTradeRecord {
   savedByFirewall: true;
 }
 
+export interface FirewallViolation {
+  reason: FirewallBlockReason;
+  detail: string;
+}
+
 export interface FirewallDecision {
   allowed: boolean;
   reason?: FirewallBlockReason;
   detail?: string;
+  violations?: FirewallViolation[];
   twapPlan?: AutoTwapPlan;
   blockedRecord?: BlockedTradeRecord;
 }

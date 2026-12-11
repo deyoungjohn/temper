@@ -68,7 +68,7 @@ export async function generateMetadata({
   }
   return {
     title: `${passport.name} (${passport.ticker})`,
-    description: `Verified SHA-256 Strategy Passport for ${passport.name} on ${passport.ticker} with 7-Point Pre-Flight Gate proof and Solana SPL Memo v2 anchoring.`,
+    description: `Verified SHA-256 Strategy Passport for ${passport.name} on ${passport.ticker} with 7-Point Preflight Gate proof and Solana SPL Memo v2 anchoring.`,
   };
 }
 
@@ -163,7 +163,7 @@ export default async function PublicPassportPage({
           {passport.seeded ? (
             <div className="mt-4 rounded-control border border-warn/35 bg-warn-bg/50 px-3.5 py-2.5 text-xs text-fg">
               <span className="font-semibold text-warn">Sample Reference Passport:</span>{" "}
-              Pre-seeded from deterministic fixture data so visitors can inspect a complete passport. Mint your own live Strategy Passport from the Pine Terminal after passing the 7-Point Pre-Flight Gate.
+              Pre-seeded from deterministic fixture data so visitors can inspect a complete passport. Mint your own live Strategy Passport from the Pine Terminal after passing the 7-Point Preflight Gate.
             </div>
           ) : null}
 

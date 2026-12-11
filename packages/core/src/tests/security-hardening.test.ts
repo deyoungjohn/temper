@@ -49,7 +49,7 @@ test("CRIT-01: signs GATE_PASS with HMAC-SHA256 and rejects forged or tampered p
     evalResult.thresholdsFingerprint
   );
   assert.equal(forged.valid, false);
-  assert.match(forged.reason ?? "", /HMAC/);
+  assert.match(forged.reason ?? "", /signature/i);
 
   // Tampered expiresAt invalidates signature
   const tampered = verifyGatePass(
@@ -59,7 +59,7 @@ test("CRIT-01: signs GATE_PASS with HMAC-SHA256 and rejects forged or tampered p
     evalResult.thresholdsFingerprint
   );
   assert.equal(tampered.valid, false);
-  assert.match(tampered.reason ?? "", /HMAC/);
+  assert.match(tampered.reason ?? "", /signature/i);
 });
 
 test("CRIT-02: validates TradingView webhook secret in constant time and strips basisBpsOverride on live alerts", () => {

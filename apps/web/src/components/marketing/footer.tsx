@@ -45,7 +45,7 @@ export function MarketingFooter() {
             <h3 className="text-xs font-semibold uppercase tracking-wider text-fg">Docs</h3>
             <ul className="mt-3 space-y-2 text-xs text-muted">
               <li><Link href="/docs" className="hover:text-fg">Architecture</Link></li>
-              <li><Link href="/docs#gate" className="hover:text-fg">Pre-Flight Gate</Link></li>
+              <li><Link href="/docs#gate" className="hover:text-fg">Preflight Gate</Link></li>
               <li><Link href="/docs#memo" className="hover:text-fg">SPL Memo v2</Link></li>
               <li><Link href="/app/settings" className="hover:text-fg">Settings</Link></li>
             </ul>
