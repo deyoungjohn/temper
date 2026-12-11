@@ -7,6 +7,7 @@ export interface GateThresholds {
   maxDrawdownPct: number;
   maxAvgSlippageDragBps: number;
   minPoolLiquidityUsd: number;
+  maxClosedMarketTradeSharePct: number;
   maxWeekendLossSharePct: number;
   maxBasisBreachRatePct: number;
   maxBasisBps: number;
@@ -19,6 +20,7 @@ export const DEFAULT_GATE_THRESHOLDS: GateThresholds = {
   maxDrawdownPct: 15.0,
   maxAvgSlippageDragBps: 75,
   minPoolLiquidityUsd: 250_000,
+  maxClosedMarketTradeSharePct: 25.0,
   maxWeekendLossSharePct: 40.0,
   maxBasisBreachRatePct: 10.0,
   maxBasisBps: 75,
@@ -31,6 +33,7 @@ export interface GateCriterionResult {
     | "MAX_DRAWDOWN_PCT"
     | "MAX_AVG_SLIPPAGE_DRAG_BPS"
     | "MIN_POOL_LIQUIDITY_USD"
+    | "MAX_CLOSED_MARKET_TRADE_SHARE_PCT"
     | "MAX_WEEKEND_LOSS_SHARE_PCT"
     | "MAX_BASIS_BREACH_RATE_PCT";
   label: string;
@@ -48,6 +51,7 @@ export interface GateWindowMetrics {
   winRate: number;
   maxDrawdownPercent: number;
   avgSlippageDragBps: number;
+  closedMarketTradeSharePct: number;
   weekendLossSharePct: number;
   basisBreachRatePct: number;
 }

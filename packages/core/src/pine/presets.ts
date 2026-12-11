@@ -5,7 +5,7 @@ export const PINE_PRESETS: PinePreset[] = [
     id: "nasdaq-ema-naive",
     name: "Nasdaq EMA Cross (Naive 24/7)",
     description:
-      "Classic 5/12 EMA crossover with no US market hours or volume floor filter — demonstrates weekend AMM slippage bleed on xStocks.",
+      "Classic 5/12 EMA crossover with no US market hours or volume floor filter — demonstrates off-hours and weekend AMM slippage exposure on xStocks.",
     expectedLintStatus: "CLEAN",
     source: `//@version=5
 strategy("Nasdaq EMA Cross (Naive 24/7)", overlay=true, initial_capital=10000, default_qty_type=strategy.percent_of_equity, default_qty_value=50)
@@ -25,7 +25,7 @@ if ta.crossunder(fast, slow)
     id: "us-session-guarded",
     name: "US Session + Volume Guarded EMA",
     description:
-      "Hardened EMA crossover restricted to active weekday US market & liquidity hours (13:00–22:00 UTC Mon–Fri) with a rolling volume floor and stop-loss exit.",
+      "Hardened EMA strategy restricted to active weekday US market hours (14:00–21:00 UTC Mon–Fri, or weekday daily bars) with a rolling volume floor and stop-loss exit.",
     expectedLintStatus: "CLEAN",
     source: `//@version=5
 strategy("US Session + Volume Guarded EMA", overlay=true, initial_capital=10000, default_qty_type=strategy.percent_of_equity, default_qty_value=50)
@@ -33,11 +33,11 @@ fast = ta.ema(close, 5)
 slow = ta.ema(close, 12)
 volFloor = ta.sma(volume, 20) * 0.35
 utcHour = hour(time, "UTC")
-inUsSession = utcHour >= 13 and utcHour < 22
 isWeekday = dayofweek(time, "UTC") != dayofweek.saturday and dayofweek(time, "UTC") != dayofweek.sunday
+inUsSession = isWeekday and (timeframe.isdaily or (utcHour >= 14 and utcHour < 21))
 plot(fast, "Fast EMA", color=color.new(#10b981, 0))
 plot(slow, "Slow EMA", color=color.new(#a855f7, 0))
-if ta.crossover(fast, slow) and inUsSession and isWeekday and volume > volFloor
+if fast > slow and strategy.position_size == 0 and inUsSession and volume > volFloor
     strategy.entry("Long", strategy.long)
     strategy.exit("Stop", from_entry="Long", stop=close * 0.96)
 if ta.crossunder(fast, slow)
@@ -48,7 +48,7 @@ if ta.crossunder(fast, slow)
     id: "lookahead-trap",
     name: "Flawed Lookahead Trap (Blocked)",
     description:
-      "Demonstrates Static Risk Linter catching barmerge.lookahead_on (ERROR), repainting security, calc_on_every_tick, and unbounded risk.",
+      "Demonstrates Static Risk Linter catching lookahead bias, repainting security calls, tick-level recalculation, and unbounded risk.",
     expectedLintStatus: "BLOCKED",
     source: `//@version=5
 strategy("Flawed Lookahead Trap", overlay=true, calc_on_every_tick=true)

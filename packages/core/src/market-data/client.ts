@@ -152,7 +152,7 @@ export class MarketDataClient {
         low: Number.isFinite(low) && low > 0 ? low : close,
         close,
         volumeUsd: Number.isFinite(volumeUsd) && volumeUsd >= 0 ? volumeUsd : 0,
-        regime: classifyMarketRegime(timestampSec),
+        regime: classifyMarketRegime(timestampSec, timeframe),
       });
     }
     const bars: OhlcvBar[] = Array.from(byTs.values()).sort((a, b) => a.timestampSec - b.timestampSec);
