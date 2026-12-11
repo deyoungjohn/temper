@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -47,6 +48,22 @@ const HONESTY_ROWS = [
     detail: "Tracks Pine Bar-Close vs. Simulated CLMM vs. Jupiter Quote.",
   },
 ];
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const passport = await getPassportById(id);
+  if (!passport) {
+    return { title: "Strategy Passport" };
+  }
+  return {
+    title: `${passport.name} (${passport.ticker})`,
+    description: `Verified SHA-256 Strategy Passport for ${passport.name} on ${passport.ticker} with 7-Point Pre-Flight Gate proof and Solana SPL Memo v2 anchoring.`,
+  };
+}
 
 export default async function PublicPassportPage({
   params,

@@ -211,9 +211,9 @@ export function SteppedRangeSlider({
           }}
           whileHover={{ scale: 1.1 }}
           transition={{ type: "spring", stiffness: 560, damping: 32, mass: 0.45 }}
-          style={{ x: "-50%" }}
+          style={{ x: "-50%", y: "-50%" }}
           className={cn(
-            "pointer-events-none absolute top-1/2 grid size-4 -translate-y-1/2 place-items-center rounded-full border-2 bg-bg shadow-sm transition-shadow group-focus-visible:ring-4",
+            "pointer-events-none absolute top-1/2 grid size-4 place-items-center rounded-full border-2 bg-bg shadow-sm transition-shadow group-focus-visible:ring-4",
             ringClass,
             dragging && "ring-4"
           )}

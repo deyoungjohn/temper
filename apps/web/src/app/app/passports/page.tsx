@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { CheckCircle2, FileCheck2, ShieldCheck } from "lucide-react";
 import { listPassports } from "@temper/core";
@@ -7,6 +8,11 @@ import { SectionCard } from "@/components/shell/section-card";
 import { PassportsTable } from "@/components/shell/passports-table";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Strategy Passports",
+  description: "Verified SHA-256 Strategy Passports minted by Temper's 7-Point Pre-Flight Gate with Solana SPL Memo v2 anchoring.",
+};
 
 export default function PassportsPage() {
   const passports = listPassports();

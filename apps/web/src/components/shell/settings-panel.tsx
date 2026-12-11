@@ -22,47 +22,50 @@ export function SettingsPanel() {
   return (
     <div className="space-y-5">
       <div className="grid gap-5 md:grid-cols-2">
-        <div className="min-w-0 space-y-2 rounded-control border border-line bg-surface-2/50 p-4">
-          <div className="text-xs font-semibold text-fg">Execution Mode</div>
-          <p className="text-xs text-muted">
-            Choose whether Temper pauses for manual confirmation on every passing quote.
-          </p>
-          <div className="pt-1">
-            <MorphSelect
-              className="w-full"
-              options={EXECUTION_MODES}
-              value={execMode}
-              onValueChange={setExecMode}
-              aria-label="Execution mode"
-            />
+        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-control border border-line bg-surface-2/50 p-4">
+          <div className="space-y-1.5">
+            <div className="text-xs font-semibold text-fg">Execution Mode</div>
+            <p className="text-xs leading-relaxed text-muted">
+              Choose whether Temper pauses for manual confirmation on every passing quote.
+            </p>
           </div>
+          <MorphSelect
+            className="w-full"
+            options={EXECUTION_MODES}
+            value={execMode}
+            onValueChange={setExecMode}
+            aria-label="Execution mode"
+          />
         </div>
 
-        <div className="min-w-0 space-y-2 rounded-control border border-line bg-surface-2/50 p-4">
-          <div className="text-xs font-semibold text-fg">Default Slippage Cap</div>
-          <p className="text-xs text-muted">
-            Applied to CLMM depth impact and Jupiter Swap V1 route simulation.
-          </p>
-          <div className="pt-1">
-            <MorphSelect
-              className="w-full"
-              options={SLIPPAGE_PRESETS}
-              value={slippageBps}
-              onValueChange={setSlippageBps}
-              aria-label="Default slippage cap"
-            />
+        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-control border border-line bg-surface-2/50 p-4">
+          <div className="space-y-1.5">
+            <div className="text-xs font-semibold text-fg">Default Slippage Cap</div>
+            <p className="text-xs leading-relaxed text-muted">
+              Applied to CLMM depth impact and Jupiter Swap V1 route simulation.
+            </p>
           </div>
+          <MorphSelect
+            className="w-full"
+            options={SLIPPAGE_PRESETS}
+            value={slippageBps}
+            onValueChange={setSlippageBps}
+            aria-label="Default slippage cap"
+          />
         </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-control border border-line bg-surface-2/50 p-4">
-        <div>
+        <div className="space-y-1">
           <div className="text-xs font-semibold text-fg">Appearance</div>
           <p className="text-xs text-muted">
-            Toggle neutral monochrome light and dark modes with rectangle transition.
+            Toggle obsidian dark and porcelain light themes with rectangle transition.
           </p>
         </div>
-        <ThemeToggle showLabel />
+        <ThemeToggle
+          showLabel
+          className="w-auto shrink-0 justify-center px-4 text-fg"
+        />
       </div>
     </div>
   );

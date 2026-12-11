@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { FileCheck2, Lock, ShieldAlert, ShieldCheck } from "lucide-react";
 import {
@@ -16,6 +17,11 @@ import { SectionCard } from "@/components/shell/section-card";
 import { FirewallWorkbench } from "@/components/shell/firewall-workbench";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Risk Firewall",
+  description: "Interactive pre-trade policy workbench testing notional limits, basis caps, CLMM depth floors, kill-switches, and GATE_PASS verification.",
+};
 
 export default async function FirewallPage() {
   const allowlistedCount = Object.keys(ALLOWLISTED_XSTOCKS_MINTS).length;
@@ -50,7 +56,7 @@ export default async function FirewallPage() {
         action={
           <Link
             href="/docs"
-            className="inline-flex items-center gap-1.5 rounded-control border border-line bg-surface px-3.5 py-2 text-xs font-medium text-fg transition-colors hover:bg-surface-2"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control border border-line bg-surface px-3.5 py-2 text-xs font-medium text-fg transition-colors hover:bg-surface-2"
           >
             Policy Spec &amp; Memo Schema in Docs
           </Link>

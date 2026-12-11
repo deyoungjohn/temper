@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Code2, ShieldAlert, ShieldCheck } from "lucide-react";
 import { PINE_PRESETS, lintPineScript, sha256Hex } from "@temper/core";
@@ -5,6 +6,11 @@ import { PageHeader } from "@/components/shell/page-header";
 import { KpiCard } from "@/components/shell/kpi-card";
 import { SectionCard } from "@/components/shell/section-card";
 import { StrategiesTable, type StrategyRegistryRow } from "@/components/shell/strategies-table";
+
+export const metadata: Metadata = {
+  title: "Strategies",
+  description: "Curated Pine Script v5 presets comparing naive 24/7 execution, lookahead traps, and US-session guarded strategies.",
+};
 
 export default async function StrategiesPage() {
   const rows: StrategyRegistryRow[] = await Promise.all(

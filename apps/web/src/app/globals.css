@@ -16,8 +16,8 @@
   --surface-dark: #131722;
   --surface-dark-elevated: #1e222d;
   --text: #131722;
-  --muted: #787b86;
-  --muted-soft: #9598a1;
+  --muted: #555b69;
+  --muted-soft: #626877;
   --border: #e0e3eb;
   --border-soft: #f0f3fa;
 
@@ -62,8 +62,8 @@
   --surface-dark: #09090b;
   --surface-dark-elevated: #121215;
   --text: #f5f5f7;
-  --muted: #8e8e93;
-  --muted-soft: #636366;
+  --muted: #9898a0;
+  --muted-soft: #82828a;
   --border: #222227;
   --border-soft: #1a1a1f;
 
@@ -124,6 +124,35 @@ body {
 
 ::view-transition-old(root) {
   z-index: 1;
+}
+
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:not([tabindex="-1"]):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Hero atmospheric wash */

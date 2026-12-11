@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -35,6 +36,12 @@ const COMPARISON_ROWS = [
     temper: "SHA-256 Strategy Passport bound on-chain via SPL Memo v2 on Jupiter v6.",
   },
 ];
+
+export const metadata: Metadata = {
+  title: "For Traders",
+  description:
+    "Why 24/7 Solana tokenized equity strategies bleed and how Temper's 7-Point Gate, CLMM depth sizer, and Strategy Passports stop it.",
+};
 
 export default function ForTradersPage() {
   return (
@@ -74,7 +81,7 @@ export default function ForTradersPage() {
       <section className="border-b border-line py-16">
         <div className="mx-auto max-w-5xl px-4 sm:px-6">
           <div className="grid gap-5 md:grid-cols-3">
-            <div className="rounded-xl border border-line bg-surface p-6 shadow-card">
+            <div className="min-w-0 rounded-xl border border-line bg-surface p-6 shadow-card">
               <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-bg">
                 <Clock className="h-4 w-4 text-fg" />
               </div>
@@ -93,7 +100,7 @@ can_trade = is_us_session and vol_ok`}
               </pre>
             </div>
 
-            <div className="rounded-xl border border-line bg-surface p-6 shadow-card">
+            <div className="min-w-0 rounded-xl border border-line bg-surface p-6 shadow-card">
               <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-bg">
                 <Sliders className="h-4 w-4 text-fg" />
               </div>
@@ -121,7 +128,7 @@ can_trade = is_us_session and vol_ok`}
               </div>
             </div>
 
-            <div className="rounded-xl border border-line bg-surface p-6 shadow-card">
+            <div className="min-w-0 rounded-xl border border-line bg-surface p-6 shadow-card">
               <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-bg">
                 <FileCheck2 className="h-4 w-4 text-fg" />
               </div>
@@ -133,9 +140,9 @@ can_trade = is_us_session and vol_ok`}
                 summarizing holdout return, drawdown, and exact code hash. Every live swap
                 embeds that digest into Solana via SPL Memo v2.
               </p>
-              <div className="mt-4 rounded-lg border border-line bg-bg p-3 font-mono text-[11px] text-muted">
+              <pre className="mt-4 overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-line bg-bg p-3 font-mono text-[11px] text-muted">
                 {`{"v":2,"app":"temper","gate":"PASS","sha":"a9f4...c12e","bps":14.2}`}
-              </div>
+              </pre>
             </div>
           </div>
         </div>

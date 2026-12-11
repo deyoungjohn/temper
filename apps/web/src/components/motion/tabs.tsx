@@ -92,8 +92,8 @@ export function Tabs<T extends string = string>({
 }
 
 const LIST_CLASSES: Record<Variant, string> = {
-  pill: "inline-flex items-center gap-1 rounded-full border border-line bg-surface-2/80 p-1",
-  segment: "inline-flex items-center gap-0.5 rounded-full border border-line bg-surface-2/80 p-0.5",
+  pill: "inline-flex items-center gap-1 rounded-full border border-line bg-surface-2 p-1 shadow-sm",
+  segment: "inline-flex items-center gap-0.5 rounded-full border border-line bg-surface-2 p-0.5",
   underline: "inline-flex items-center gap-1 border-b border-line",
 };
 

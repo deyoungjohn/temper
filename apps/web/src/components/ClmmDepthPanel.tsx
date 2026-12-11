@@ -140,7 +140,7 @@ export function ClmmDepthPanel({ poolAddress, ticker, pools }: ClmmDepthPanelPro
                 </div>
                 <div className="col-span-6 h-2.5 overflow-hidden rounded-full bg-surface-2">
                   <div
-                    className={`h-full rounded-full transition-all duration-200 ${
+                    className={`h-full rounded-full transition-[width] duration-200 ${
                       overCap ? "bg-danger" : "bg-success"
                     }`}
                     style={{ width: `${widthPct}%` }}

@@ -46,8 +46,8 @@ export function MarketsGlassSearch({ pools }: { pools: readonly XStockPoolConfig
     <GlassSearch
       layers={layers}
       label="Search verified xStocks or any Solana pool"
-      placeholder="Search xStocks, SOL, BONK, JUP or paste pool address…"
-      className="w-full max-w-md"
+      placeholder="Search xStocks, SOL, BONK, or pool…"
+      className="w-full sm:w-[340px] lg:w-[380px]"
       onAction={(item) => {
         router.push(`/app?pool=${encodeURIComponent(item.value)}`);
       }}
