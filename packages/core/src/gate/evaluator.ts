@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import type { OhlcvBar } from "../market-data/types.js";
+import type { OhlcvBar, OhlcvTimeframe } from "../market-data/types.js";
+import { classifyMarketRegime } from "../market-data/basis.js";
 import { findVerifiedPool } from "../market-data/registry.js";
 import { computeMedianWeekdayVolume, estimateBarSlippageBps } from "../clmm/depth.js";
 import { lintPineScript } from "../linter/rules.js";
@@ -65,6 +66,7 @@ export function computeThresholdsFingerprint(thresholds: GateThresholds): string
     maxDrawdownPct: thresholds.maxDrawdownPct,
     maxAvgSlippageDragBps: thresholds.maxAvgSlippageDragBps,
     minPoolLiquidityUsd: thresholds.minPoolLiquidityUsd,
+    maxClosedMarketTradeSharePct: thresholds.maxClosedMarketTradeSharePct,
     maxWeekendLossSharePct: thresholds.maxWeekendLossSharePct,
     maxBasisBreachRatePct: thresholds.maxBasisBreachRatePct,
     maxBasisBps: thresholds.maxBasisBps,
@@ -101,7 +103,7 @@ function evaluateWindow(
   anchorBasisBps: number,
   maxBasisBps: number,
   symbol: string,
-  timeframe: import("../market-data/types.js").OhlcvTimeframe = "1h"
+  timeframe: OhlcvTimeframe = "1h"
 ): GateWindowMetrics {
   const candles = toPineCandles(bars);
   const sim = runPineBacktest(source, candles, {
@@ -119,17 +121,28 @@ function evaluateWindow(
   let totalSlippageBps = 0;
   let totalAbsLoss = 0;
   let weekendAbsLoss = 0;
+  let closedMarketEntries = 0;
   let basisBreachCount = 0;
 
   for (const trade of sim.trades) {
     const entryBar = barMap.get(trade.entryTime) ?? bars[0];
+    const effectiveRegime = entryBar
+      ? classifyMarketRegime(entryBar.timestampSec, timeframe)
+      : "US_MARKET_HOURS";
+
     if (entryBar) {
-      totalSlippageBps += estimateBarSlippageBps(entryBar, medianWeekdayVol);
+      totalSlippageBps += estimateBarSlippageBps(
+        { ...entryBar, regime: effectiveRegime },
+        medianWeekdayVol
+      );
+      if (effectiveRegime !== "US_MARKET_HOURS") {
+        closedMarketEntries += 1;
+      }
       // Evaluate live cross-venue basis against maxBasisBps; during off-hours also check real bar-to-bar open gap dislocation
       const barIdx = bars.findIndex((b) => b.timestampSec === entryBar.timestampSec);
       const prevClose = barIdx > 0 ? bars[barIdx - 1]!.close : entryBar.open;
       const offHoursGapBps =
-        entryBar.regime !== "US_MARKET_HOURS" && prevClose > 0
+        effectiveRegime !== "US_MARKET_HOURS" && prevClose > 0
           ? (Math.abs(entryBar.open - prevClose) / prevClose) * 10_000
           : 0;
       if (Math.abs(anchorBasisBps) > maxBasisBps || offHoursGapBps > maxBasisBps) {
@@ -140,7 +153,7 @@ function evaluateWindow(
     if (trade.pnl < 0) {
       const loss = Math.abs(trade.pnl);
       totalAbsLoss += loss;
-      if (entryBar?.regime === "WEEKEND_CLOSED") {
+      if (effectiveRegime === "WEEKEND_CLOSED") {
         weekendAbsLoss += loss;
       }
     }
@@ -149,6 +162,8 @@ function evaluateWindow(
   const tradeCount = sim.trades.length;
   const avgSlippageDragBps =
     tradeCount > 0 ? Number((totalSlippageBps / tradeCount).toFixed(2)) : 0;
+  const closedMarketTradeSharePct =
+    tradeCount > 0 ? Number(((closedMarketEntries / tradeCount) * 100).toFixed(2)) : 0;
   const weekendLossSharePct =
     totalAbsLoss > 0 ? Number(((weekendAbsLoss / totalAbsLoss) * 100).toFixed(2)) : 0;
   const basisBreachRatePct =
@@ -161,6 +176,7 @@ function evaluateWindow(
     winRate: Number((sim.performance?.winRate ?? 0).toFixed(2)),
     maxDrawdownPercent: Number((sim.performance?.maxDrawdownPercent ?? 0).toFixed(2)),
     avgSlippageDragBps,
+    closedMarketTradeSharePct,
     weekendLossSharePct,
     basisBreachRatePct,
   };
@@ -200,11 +216,18 @@ export function applySessionVolumeFilterDiff(source: string): PinePatchDiff | nu
 
   const addedLines = [
     "vol_floor = ta.sma(volume, 20) * 0.35",
-    'in_us_session = hour(time, "UTC") >= 13 and hour(time, "UTC") < 22 and dayofweek(time, "UTC") != dayofweek.saturday and dayofweek(time, "UTC") != dayofweek.sunday',
+    'in_us_session = dayofweek(time, "UTC") != dayofweek.saturday and dayofweek(time, "UTC") != dayofweek.sunday and (timeframe.isdaily or (hour(time, "UTC") >= 14 and hour(time, "UTC") < 21))',
   ];
 
   const targetIfLine = lines[entryIfIdx]!;
-  const patchedIfLine = `${targetIfLine.trimEnd()} and in_us_session and volume > vol_floor`;
+  // If the entry trigger is a point-in-time ta.crossover(a, b), convert it to an active-trend check
+  // gated on flat position so overnight crossovers enter cleanly at US market open with volume confirmation.
+  const crossoverMatch = targetIfLine.match(
+    /^(\s*if\s+)ta\.crossover\(\s*([^,]+?)\s*,\s*([^)]+?)\s*\)(.*)$/
+  );
+  const patchedIfLine = crossoverMatch
+    ? `${crossoverMatch[1]}${crossoverMatch[2]} > ${crossoverMatch[3]} and strategy.position_size == 0${crossoverMatch[4].trimEnd()} and in_us_session and volume > vol_floor`
+    : `${targetIfLine.trimEnd()} and in_us_session and volume > vol_floor`;
 
   const nextLines = [
     ...lines.slice(0, entryIfIdx),
@@ -216,7 +239,7 @@ export function applySessionVolumeFilterDiff(source: string): PinePatchDiff | nu
   return {
     title: "3-Line US Session + Volume Floor Filter",
     summary:
-      "Restricts entries to active weekday US market & liquidity hours (13:00–22:00 UTC Mon–Fri, blocking weekends/overnight) with hourly volume above 35% of the 20-bar average.",
+      "Restricts entries to active weekday US market hours (14:00–21:00 UTC Mon–Fri, or weekday daily bars) with volume above 35% of the 20-bar average.",
     addedLines: [
       ...addedLines,
       `+ ${patchedIfLine.trim()}`,
@@ -310,11 +333,11 @@ export function evaluatePreFlightGate(input: EvaluateGateInput): GateEvaluationR
       unit: "USD",
     },
     {
-      id: "MAX_WEEKEND_LOSS_SHARE_PCT",
-      label: "Weekend (Sat–Sun UTC) Loss Share",
-      passed: holdoutMetrics.weekendLossSharePct <= thresholds.maxWeekendLossSharePct,
-      actual: holdoutMetrics.weekendLossSharePct,
-      threshold: thresholds.maxWeekendLossSharePct,
+      id: "MAX_CLOSED_MARKET_TRADE_SHARE_PCT",
+      label: "Closed-Market Trade Exposure",
+      passed: holdoutMetrics.closedMarketTradeSharePct <= thresholds.maxClosedMarketTradeSharePct,
+      actual: holdoutMetrics.closedMarketTradeSharePct,
+      threshold: thresholds.maxClosedMarketTradeSharePct,
       operator: "<=",
       unit: "%",
     },
@@ -335,12 +358,12 @@ export function evaluatePreFlightGate(input: EvaluateGateInput): GateEvaluationR
   if (!passed) {
     if (lint.errorCount > 0) {
       diagnosis.push(
-        `Static Risk Linter detected ${lint.errorCount} blocking error(s) (e.g. LOOKAHEAD_BIAS).`
+        `Static Risk Linter detected ${lint.errorCount} blocking error(s) (e.g., lookahead bias).`
       );
     }
-    if (holdoutMetrics.weekendLossSharePct > thresholds.maxWeekendLossSharePct) {
+    if (holdoutMetrics.closedMarketTradeSharePct > thresholds.maxClosedMarketTradeSharePct) {
       diagnosis.push(
-        `${holdoutMetrics.weekendLossSharePct}% of unseen holdout losses occurred during Sat–Sun UTC weekend hours when AMM volume dropped sharply below weekday median.`
+        `${holdoutMetrics.closedMarketTradeSharePct}% of unseen holdout entries executed while Nasdaq/NYSE was closed (limit: ${thresholds.maxClosedMarketTradeSharePct}%), exposing fills to thin AMM depth and unanchored basis drift.`
       );
     }
     if (holdoutMetrics.avgSlippageDragBps > thresholds.maxAvgSlippageDragBps) {
@@ -364,6 +387,7 @@ export function evaluatePreFlightGate(input: EvaluateGateInput): GateEvaluationR
   }
 
   const needsSessionVolumeFix =
+    holdoutMetrics.closedMarketTradeSharePct > thresholds.maxClosedMarketTradeSharePct ||
     holdoutMetrics.weekendLossSharePct > thresholds.maxWeekendLossSharePct ||
     holdoutMetrics.avgSlippageDragBps > thresholds.maxAvgSlippageDragBps ||
     holdoutMetrics.basisBreachRatePct > thresholds.maxBasisBreachRatePct ||

@@ -76,6 +76,9 @@ test("computeBasisBps and classifyMarketRegime compute exact basis and UTC regim
   assert.equal(classifyMarketRegime(Date.UTC(2026, 11, 8, 4, 0, 0) / 1000), "EXTENDED_HOURS");
   // Sunday Dec 6, 2026 16:00 UTC -> WEEKEND_CLOSED
   assert.equal(classifyMarketRegime(Date.UTC(2026, 11, 6, 16, 0, 0) / 1000), "WEEKEND_CLOSED");
+  // Daily (1d) bars at 00:00 UTC: weekday -> US_MARKET_HOURS, weekend -> WEEKEND_CLOSED
+  assert.equal(classifyMarketRegime(Date.UTC(2026, 11, 8, 0, 0, 0) / 1000, "1d"), "US_MARKET_HOURS");
+  assert.equal(classifyMarketRegime(Date.UTC(2026, 11, 6, 0, 0, 0) / 1000, "1d"), "WEEKEND_CLOSED");
 });
 
 test("MarketDataClient loads 240 deterministic NVDAx fixture bars when MARKET_DATA_API_KEY is unset", async () => {

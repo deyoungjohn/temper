@@ -151,6 +151,7 @@ test("US Session Guarded preset PASSES 1h holdout and never receives a redundant
   assert.equal(evalFull.passed, true);
   assert.ok(evalFull.holdoutMetrics.closedTrades >= 1);
   assert.equal(evalFull.holdoutMetrics.weekendLossSharePct, 0);
+  assert.equal(evalFull.holdoutMetrics.closedMarketTradeSharePct, 0);
   assert.equal(evalFull.suggestedPatch, null);
 
   // Even on a tiny window with 0 closed trades, an already-guarded preset must never get a duplicate filter suggestion
