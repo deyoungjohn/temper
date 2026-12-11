@@ -4,7 +4,7 @@ import { DocsTabs } from "@/components/marketing/docs-tabs";
 
 export const metadata: Metadata = {
   title: "Docs & Specs",
-  description: "7-Point Pre-Flight Gate rules, Risk Firewall policy specification, SPL Memo v2 receipt schema, and honesty boundary.",
+  description: "7-Point Preflight Gate rules, Risk Firewall policy specification, SPL Memo v2 receipt schema, and honesty boundary.",
 };
 
 export default function DocsPage() {
@@ -20,7 +20,7 @@ export default function DocsPage() {
           </h1>
           <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted">
             Explore the static Pine AST linter, 70/30 unseen-holdout replay engine, 7-Point
-            Pre-Flight Gate, Risk Firewall invariants, and SPL Memo v2 schema.
+            Preflight Gate, Risk Firewall invariants, and SPL Memo v2 schema.
           </p>
         </div>
       </section>

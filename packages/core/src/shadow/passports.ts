@@ -1,3 +1,6 @@
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
 import { evaluatePreFlightGate, sha256Hex, signGatePass } from "../gate/evaluator.js";
 import { PINE_PRESETS } from "../pine/presets.js";
 import type { GateEvaluationResult, GatePass } from "../gate/types.js";
@@ -121,12 +124,81 @@ const globalStore = globalThis as unknown as {
   __temperPassports?: Map<string, StrategyPassportRecord>;
 };
 
+
+function isTestRuntime(): boolean {
+  return (
+    process.env.NODE_ENV === "test" ||
+    Boolean(process.env.NODE_TEST_CONTEXT) ||
+    process.argv.some((arg) => arg.includes(".test."))
+  );
+}
+
+function resolvePassportStoreFile(): string | null {
+  if (isTestRuntime() || process.env.TEMPER_DISABLE_DISK_STORE === "1") return null;
+  const candidates = [
+    process.env.TEMPER_DATA_DIR?.trim(),
+    join(homedir(), ".temper-data"),
+    join(tmpdir(), "temper-data"),
+  ].filter((d): d is string => Boolean(d));
+
+  for (const dir of candidates) {
+    try {
+      mkdirSync(dir, { recursive: true });
+      return join(dir, "passports.json");
+    } catch {
+      // Try next writable directory (e.g. serverless /tmp fallback)
+    }
+  }
+  return null;
+}
+
+function loadPersistedPassports(store: Map<string, StrategyPassportRecord>): void {
+  const file = resolvePassportStoreFile();
+  if (!file || !existsSync(file)) return;
+  try {
+    const raw = readFileSync(file, "utf8");
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return;
+    for (const item of parsed) {
+      if (item && typeof item === "object" && typeof (item as StrategyPassportRecord).id === "string") {
+        const rec = item as StrategyPassportRecord;
+        if (SEEDED_PASSPORT_IDS.has(rec.id)) {
+          const seededRec = store.get(rec.id);
+          if (seededRec && rec.solscanMemoTxSignature) {
+            store.set(rec.id, { ...seededRec, solscanMemoTxSignature: rec.solscanMemoTxSignature });
+          }
+        } else {
+          store.set(rec.id, { ...rec, seeded: false });
+        }
+      }
+    }
+  } catch {
+    // Ignore corrupt or unreadable store file rather than crashing startup
+  }
+}
+
+function persistPassports(store: Map<string, StrategyPassportRecord>): void {
+  const file = resolvePassportStoreFile();
+  if (!file) return;
+  try {
+    const toSave = Array.from(store.values()).filter(
+      (r) => !r.seeded || Boolean(r.solscanMemoTxSignature)
+    );
+    const tmp = `${file}.tmp.${process.pid}`;
+    writeFileSync(tmp, JSON.stringify(toSave, null, 2), "utf8");
+    renameSync(tmp, file);
+  } catch {
+    // Non-fatal in read-only environments
+  }
+}
+
 function getStore(): Map<string, StrategyPassportRecord> {
   if (!globalStore.__temperPassports) {
     globalStore.__temperPassports = new Map<string, StrategyPassportRecord>();
     for (const p of SEEDED_PASSPORTS) {
       globalStore.__temperPassports.set(p.id, p);
     }
+    loadPersistedPassports(globalStore.__temperPassports);
   }
   return globalStore.__temperPassports;
 }
@@ -164,7 +236,9 @@ export function recordPassportAnchorSignature(
     ...existing,
     solscanMemoTxSignature: cleanSig,
   };
-  getStore().set(id, updated);
+  const store = getStore();
+  store.set(id, updated);
+  persistPassports(store);
   return updated;
 }
 
@@ -251,6 +325,7 @@ export async function mintPassportFromGate(params: {
   };
 
   store.set(record.id, record);
+  persistPassports(store);
   return record;
 }
 

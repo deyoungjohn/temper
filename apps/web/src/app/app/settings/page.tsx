@@ -38,7 +38,7 @@ export default async function SettingsPage() {
         />
         <KpiCard
           icon={Settings2}
-          label="Pre-Flight Gate"
+          label="Preflight Gate"
           value="7-Point"
           sublabel="HMAC-SHA256 signed pass"
         />

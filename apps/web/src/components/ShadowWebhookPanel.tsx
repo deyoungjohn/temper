@@ -254,9 +254,9 @@ export function ShadowWebhookPanel({
               disabled={!gateEval?.passed || scriptEditedSincePass}
               title={
                 !gateEval?.passed
-                  ? "Pass the 7-Point Pre-Flight Gate tab first to unlock minting"
+                  ? "Pass the 7-Point Preflight Gate tab first to unlock minting"
                   : scriptEditedSincePass
-                  ? "Re-run the Pre-Flight Gate after editing your script"
+                  ? "Re-run the Preflight Gate after editing your script"
                   : "Mint a fresh Strategy Passport for this strategy"
               }
               onClick={handleMintPassport}
@@ -301,10 +301,10 @@ export function ShadowWebhookPanel({
             <BadgeCheck className="size-4 shrink-0 text-muted" />
             <span>
               {gateEval?.passed && !scriptEditedSincePass
-                ? "Pre-Flight Gate passed. Click Mint Shareable Passport above to create your live public passport."
+                ? "Preflight Gate passed. Click Mint Shareable Passport above to create your live public passport."
                 : scriptEditedSincePass
-                ? "Script edited since last Gate Pass. Re-run the Pre-Flight Gate tab to unlock passport minting."
-                : "No Strategy Passport minted for this session yet. Run and pass the Pre-Flight Gate tab first to unlock Mint Shareable Passport."}
+                ? "Script edited since last Gate Pass. Re-run the Preflight Gate tab to unlock passport minting."
+                : "No Strategy Passport minted for this session yet. Run and pass the Preflight Gate tab first to unlock Mint Shareable Passport."}
             </span>
           </div>
         </div>

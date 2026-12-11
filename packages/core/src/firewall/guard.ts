@@ -7,6 +7,7 @@ import type {
   BlockedTradeRecord,
   FirewallBlockReason,
   FirewallDecision,
+  FirewallViolation,
   LiveMarketSnapshot,
   RiskPolicy,
   TradeSignal,
@@ -127,7 +128,9 @@ export function evaluateRiskFirewall(
     ...policyOverrides,
   };
 
-  // 1. Cryptographic GATE_PASS verification
+  const violations: FirewallViolation[] = [];
+
+  // 1. Cryptographic Gate Pass verification
   const gateCheck = verifyGatePass(
     gatePass,
     signal.source,
@@ -137,68 +140,60 @@ export function evaluateRiskFirewall(
   );
   if (!gateCheck.valid) {
     const reason = mapGateFailureReason(gateCheck.reason);
-    const detail = gateCheck.reason ?? "Missing or invalid GATE_PASS";
-    return {
-      allowed: false,
-      reason,
-      detail,
-      blockedRecord: buildBlockedRecord(signal, market, reason, detail),
-    };
+    const detail = gateCheck.reason ?? "Missing or invalid Gate Pass.";
+    violations.push({ reason, detail });
   }
 
-  // 2. Allowlisted xStocks + USDC/SOL mints only
+  // 2. Allowlisted tokenized equities + USDC/wSOL mints only
   const allowedSet = new Set(policy.allowlistedMints);
   if (!allowedSet.has(signal.inputMint) || !allowedSet.has(signal.outputMint)) {
-    const detail = `Mint pair (${signal.inputMint} -> ${signal.outputMint}) is not on the allowlisted xStocks/USDC/SOL list.`;
-    return {
-      allowed: false,
+    violations.push({
       reason: "MINT_NOT_ALLOWLISTED",
-      detail,
-      blockedRecord: buildBlockedRecord(signal, market, "MINT_NOT_ALLOWLISTED", detail),
-    };
+      detail: "Token pair is not on the allowlisted Solana equities list.",
+    });
   }
 
   // 3. Daily loss kill-switch
   if (market.dailyRealizedLossUsd >= policy.dailyLossLimitUsd) {
-    const detail = `Daily realized loss ($${market.dailyRealizedLossUsd.toFixed(2)}) reached kill-switch limit ($${policy.dailyLossLimitUsd.toFixed(2)}).`;
-    return {
-      allowed: false,
+    violations.push({
       reason: "DAILY_KILL_SWITCH_TRIGGERED",
-      detail,
-      blockedRecord: buildBlockedRecord(signal, market, "DAILY_KILL_SWITCH_TRIGGERED", detail),
-    };
+      detail: `Daily realized loss ($${market.dailyRealizedLossUsd.toFixed(2)}) reached kill-switch limit ($${policy.dailyLossLimitUsd.toFixed(2)}).`,
+    });
   }
 
   // 4. Per-trade notional cap
   if (signal.notionalUsd > policy.maxTradeNotionalUsd) {
-    const detail = `Order notional ($${signal.notionalUsd.toFixed(2)}) exceeds per-trade cap ($${policy.maxTradeNotionalUsd.toFixed(2)}).`;
-    return {
-      allowed: false,
+    violations.push({
       reason: "MAX_NOTIONAL_EXCEEDED",
-      detail,
-      blockedRecord: buildBlockedRecord(signal, market, "MAX_NOTIONAL_EXCEEDED", detail),
-    };
+      detail: `Order notional ($${signal.notionalUsd.toFixed(2)}) exceeds per-trade cap ($${policy.maxTradeNotionalUsd.toFixed(2)}).`,
+    });
   }
 
   // 5. Live pool liquidity floor
   if (market.poolLiquidityUsd < policy.minPoolLiquidityUsd) {
-    const detail = `Live pool liquidity ($${market.poolLiquidityUsd.toLocaleString()}) is below the $${policy.minPoolLiquidityUsd.toLocaleString()} floor.`;
-    return {
-      allowed: false,
+    violations.push({
       reason: "POOL_LIQUIDITY_TOO_LOW",
-      detail,
-      blockedRecord: buildBlockedRecord(signal, market, "POOL_LIQUIDITY_TOO_LOW", detail),
-    };
+      detail: `Live pool liquidity ($${market.poolLiquidityUsd.toLocaleString("en-US", { maximumFractionDigits: 2 })}) is below the $${policy.minPoolLiquidityUsd.toLocaleString("en-US", { maximumFractionDigits: 2 })} floor.`,
+    });
   }
 
   // 6. Cross-venue basis spread cap
   if (Math.abs(market.basisBps) > policy.maxBasisBps) {
-    const detail = `Cross-venue basis (${market.basisBps >= 0 ? "+" : ""}${market.basisBps.toFixed(1)} bps) breached ±${policy.maxBasisBps} bps cap.`;
+    violations.push({
+      reason: "BASIS_SPREAD_BREACH",
+      detail: `Cross-venue basis (${market.basisBps >= 0 ? "+" : ""}${market.basisBps.toFixed(2)} bps) breached ±${policy.maxBasisBps} bps cap.`,
+    });
+  }
+
+  if (violations.length > 0) {
+    const primary = violations[0]!;
+    const combinedDetail = violations.map((v) => v.detail).join(" · ");
     return {
       allowed: false,
-      reason: "BASIS_SPREAD_BREACH",
-      detail,
-      blockedRecord: buildBlockedRecord(signal, market, "BASIS_SPREAD_BREACH", detail),
+      reason: primary.reason,
+      detail: combinedDetail,
+      violations,
+      blockedRecord: buildBlockedRecord(signal, market, primary.reason, combinedDetail),
     };
   }
 
@@ -207,6 +202,7 @@ export function evaluateRiskFirewall(
 
   return {
     allowed: true,
+    violations: [],
     twapPlan,
   };
 }

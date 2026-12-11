@@ -416,22 +416,22 @@ export function verifyGatePass(
   nowMs = Date.now()
 ): { valid: boolean; reason?: string } {
   if (!pass) {
-    return { valid: false, reason: "Missing GATE_PASS" };
+    return { valid: false, reason: "Missing Gate Pass — run the Preflight Gate first." };
   }
   if (pass.status !== "ACTIVE") {
-    return { valid: false, reason: "GATE_PASS is not active" };
+    return { valid: false, reason: "Gate Pass is not active." };
   }
   if (typeof pass.signature !== "string" || !HEX_64_RE.test(pass.signature)) {
-    return { valid: false, reason: "Missing or malformed GATE_PASS HMAC signature" };
+    return { valid: false, reason: "Missing or malformed Gate Pass signature." };
   }
   const expectedSig = signGatePass(pass);
   const sigBuf = Buffer.from(pass.signature, "hex");
   const expectedBuf = Buffer.from(expectedSig, "hex");
   if (sigBuf.length !== expectedBuf.length || !timingSafeEqual(sigBuf, expectedBuf)) {
-    return { valid: false, reason: "Invalid or tampered GATE_PASS HMAC signature" };
+    return { valid: false, reason: "Invalid or tampered Gate Pass signature." };
   }
   if (Date.parse(pass.expiresAt) <= nowMs) {
-    return { valid: false, reason: "GATE_PASS expired (24h TTL)" };
+    return { valid: false, reason: "Gate Pass expired (24h TTL) — re-run the Preflight Gate to mint a fresh pass." };
   }
   if (pass.poolAddress !== poolAddress) {
     return { valid: false, reason: "Pool address mismatch" };

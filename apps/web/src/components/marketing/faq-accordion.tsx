@@ -17,12 +17,12 @@ const FAQS = [
     a: "No. Temper deploys zero custom Anchor programs. Execution routes through Jupiter Swap API with either non-custodial wallet approval (Ask mode) or a dedicated, notional-capped scoped policy wallet (Auto mode), attaching an SPL Memo v2 receipt to every fill.",
   },
   {
-    q: "How does the 70/30 Dual-Window Pre-Flight Gate prevent curve-fitting?",
+    q: "How does the 70/30 Dual-Window Preflight Gate prevent curve-fitting?",
     a: "Every strategy is evaluated across a deterministic 70% Development window and a 30% Unseen Holdout window under an immutable SHA-256 thresholds fingerprint. Passing mints a 24-hour Gate Pass bound to your exact Pine script fingerprint — editing even one character invalidates it.",
   },
   {
     q: "Can I test Temper without connecting a wallet or API key?",
-    a: "Yes. Visit the Interactive Demo (/demo) or Launch App (/app) to lint, replay, and run the 7-criteria Pre-Flight Gate on real Pine Scripts immediately in your browser Web Worker.",
+    a: "Yes. Visit the Interactive Demo (/demo) or Launch App (/app) to lint, replay, and run the 7-criteria Preflight Gate on real Pine Scripts immediately in your browser Web Worker.",
   },
   {
     q: "What happens if basis spread spikes while a strategy is running 24/7?",

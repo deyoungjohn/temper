@@ -137,7 +137,7 @@ const API_ENDPOINTS = [
   {
     method: "POST",
     path: "/api/gate/evaluate",
-    desc: "Executes the 70/30 Dual-Window Pre-Flight Gate and mints a 24h SHA-256 GATE_PASS.",
+    desc: "Executes the 70/30 Dual-Window Preflight Gate and mints a 24h SHA-256 GATE_PASS.",
   },
   {
     method: "POST",
@@ -226,7 +226,7 @@ export function DocsTabs() {
           <div className="border-b border-line px-6 py-4">
             <h2 className="text-lg font-semibold text-fg">Static Pine Forensics</h2>
             <p className="mt-1 text-xs text-muted">
-              Four deterministic rules execute before any strategy enters the Pre-Flight Gate.
+              Four deterministic rules execute before any strategy enters the Preflight Gate.
             </p>
           </div>
           <div className="divide-y divide-line">
@@ -255,7 +255,7 @@ export function DocsTabs() {
 
       <TabsContent value="gate" className="space-y-4">
         <div className="rounded-xl border border-line bg-surface p-6 shadow-card">
-          <h2 className="text-lg font-semibold text-fg">7-Point Pre-Flight Gate</h2>
+          <h2 className="text-lg font-semibold text-fg">7-Point Preflight Gate</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted">
             Passing the gate requires clearing all seven quantitative and structural checks on
             the unseen 30% holdout window. The resulting 24h <code>GATE_PASS</code> is

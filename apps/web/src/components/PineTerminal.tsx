@@ -567,7 +567,7 @@ export function PineTerminal({
                     : "bg-muted"
                 }`}
               />
-              Pre-Flight Gate
+              Preflight Gate
             </TabsTrigger>
             <TabsTrigger value="fills" className="gap-1.5 px-3 py-1.5 text-xs">
               Simulated Fills

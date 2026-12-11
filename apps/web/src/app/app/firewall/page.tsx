@@ -33,8 +33,10 @@ export default async function FirewallPage() {
 
   const now = Date.now();
   const signedGatePasses: Record<string, GatePass> = {};
+  const signedExpiredGatePasses: Record<string, GatePass> = {};
+  const signedEditedShaGatePasses: Record<string, GatePass> = {};
   for (const pool of CURATED_EQUITY_POOLS) {
-    const unsignedPass: Omit<GatePass, "signature"> = {
+    const validUnsigned: Omit<GatePass, "signature"> = {
       id: `gp_workbench_${pool.poolAddress.slice(0, 6)}`,
       scriptSha256: validScriptSha256,
       poolAddress: pool.poolAddress,
@@ -44,8 +46,27 @@ export default async function FirewallPage() {
       status: "ACTIVE",
     };
     signedGatePasses[pool.poolAddress] = {
-      ...unsignedPass,
-      signature: signGatePass(unsignedPass),
+      ...validUnsigned,
+      signature: signGatePass(validUnsigned),
+    };
+
+    const expiredUnsigned: Omit<GatePass, "signature"> = {
+      ...validUnsigned,
+      issuedAt: new Date(now - 48 * 3600_000).toISOString(),
+      expiresAt: new Date(now - 24 * 3600_000).toISOString(),
+    };
+    signedExpiredGatePasses[pool.poolAddress] = {
+      ...expiredUnsigned,
+      signature: signGatePass(expiredUnsigned),
+    };
+
+    const editedUnsigned: Omit<GatePass, "signature"> = {
+      ...validUnsigned,
+      scriptSha256: "0".repeat(64),
+    };
+    signedEditedShaGatePasses[pool.poolAddress] = {
+      ...editedUnsigned,
+      signature: signGatePass(editedUnsigned),
     };
   }
 
@@ -139,6 +160,8 @@ export default async function FirewallPage() {
           validScriptSha256={validScriptSha256}
           thresholdsFingerprint={thresholdsFingerprint}
           signedGatePasses={signedGatePasses}
+          signedExpiredGatePasses={signedExpiredGatePasses}
+          signedEditedShaGatePasses={signedEditedShaGatePasses}
         />
       </SectionCard>
     </div>
