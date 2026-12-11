@@ -4,7 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import type { StrategyPassportRecord } from "@temper/core";
+import { formatGateStatus } from "@/lib/ui-labels";
 import { MotionPagination } from "@/components/motion/pagination";
+import { CopyableHash } from "@/components/ui/copyable-hash";
 
 export function PassportsTable({
   passports,
@@ -33,13 +35,18 @@ export function PassportsTable({
               <tr key={p.id} className="hover:bg-surface-2/60">
                 <td className="py-3.5 pr-4">
                   <div className="font-medium text-fg">{p.name}</div>
-                  <div className="text-[11px] text-muted">{p.id}</div>
+                  <div className="text-[11px] font-caption text-muted">{p.id}</div>
                 </td>
                 <td className="px-4 py-3.5 text-xs text-fg">
                   {p.ticker} · {p.timeframe}
                 </td>
                 <td className="px-4 py-3.5 text-xs text-muted">
-                  {p.scriptSha256.slice(0, 12)}…
+                  <CopyableHash
+                    value={p.scriptSha256}
+                    head={4}
+                    tail={4}
+                    label="Copy full strategy SHA-256"
+                  />
                 </td>
                 <td className="px-4 py-3.5">
                   <span
@@ -49,7 +56,7 @@ export function PassportsTable({
                         : "bg-danger-bg text-danger"
                     }`}
                   >
-                    GATE_{p.gateStatus}
+                    {formatGateStatus(p.gateStatus)}
                   </span>
                 </td>
                 <td className="py-3.5 pl-4 text-right">

@@ -6,6 +6,7 @@ import type { AutoTwapPlan, ClmmDepthLadder, XStockPoolConfig } from "@temper/co
 import { MorphSelect } from "./motion/morph-select";
 import { playTabTick } from "@/lib/sound";
 import { SteppedRangeSlider } from "@/components/motion/stepped-range-slider";
+import { AgentProgress } from "@/components/motion/agent-progress";
 
 interface ClmmDepthPanelProps {
   poolAddress: string;
@@ -126,7 +127,7 @@ export function ClmmDepthPanel({ poolAddress, ticker, pools }: ClmmDepthPanelPro
       >
         <div className={`min-w-0 truncate transition-opacity ${loading && twap ? "opacity-65" : "opacity-100"}`}>
           {!twap ? (
-            <span>Loading Jupiter Swap V1 depth &amp; TWAP plan…</span>
+            <AgentProgress label="Fetching depth" compact />
           ) : twap.twapRecommended ? (
             <>
               <span className="font-semibold text-warn">Auto-TWAP Triggered:</span>{" "}
@@ -147,7 +148,7 @@ export function ClmmDepthPanel({ poolAddress, ticker, pools }: ClmmDepthPanelPro
           )}
         </div>
         {loading && twap ? (
-          <span className="shrink-0 text-[11px] font-caption text-muted">Updating…</span>
+          <AgentProgress label="Fetching" compact className="shrink-0" />
         ) : null}
       </div>
 

@@ -3,16 +3,12 @@
 import { useState } from "react";
 import type { XStockPoolConfig } from "@temper/core";
 import { MotionPagination } from "@/components/motion/pagination";
+import { CopyableHash } from "@/components/ui/copyable-hash";
 
 function formatUsd(n: number): string {
   if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(2)}M`;
   if (n >= 1_000) return `$${(n / 1_000).toFixed(0)}K`;
   return `$${n.toFixed(2)}`;
-}
-
-function shortenAddress(address: string): string {
-  if (address.length <= 9) return address;
-  return `${address.slice(0, 3)}...${address.slice(-3)}`;
 }
 
 export function MarketsTable({ pools }: { pools: XStockPoolConfig[] }) {
@@ -52,21 +48,13 @@ export function MarketsTable({ pools }: { pools: XStockPoolConfig[] }) {
                   </td>
                   <td className="px-4 py-3 font-medium text-muted">{pool.pairLabel}</td>
                   <td className="px-4 py-3 text-xs">
-                    {isBase58 ? (
-                      <a
-                        href={explorerUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title={pool.poolAddress}
-                        className="font-medium text-link underline-offset-2 transition-colors hover:text-link-bright hover:underline"
-                      >
-                        {shortenAddress(pool.poolAddress)}
-                      </a>
-                    ) : (
-                      <span title={pool.poolAddress} className="font-caption text-muted">
-                        {shortenAddress(pool.poolAddress)}
-                      </span>
-                    )}
+                    <CopyableHash
+                      value={pool.poolAddress}
+                      head={3}
+                      tail={3}
+                      href={isBase58 ? explorerUrl : undefined}
+                      label={`Copy full ${pool.ticker} pool address`}
+                    />
                   </td>
                   <td className="px-4 py-3 text-right font-semibold text-fg tabular-nums">
                     {formatUsd(pool.snapshotLiquidityUsd)}

@@ -3,10 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, ChevronRight, Copy, ShieldAlert, ShieldCheck } from "lucide-react";
+import { ChevronRight, ShieldAlert, ShieldCheck } from "lucide-react";
 import { playTabTick } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 import { MotionPagination } from "@/components/motion/pagination";
+import { CopyableHash } from "@/components/ui/copyable-hash";
 
 export interface StrategyRegistryRow {
   id: string;
@@ -25,7 +26,6 @@ export interface StrategyRegistryRow {
 
 export function StrategiesTable({ rows }: { rows: StrategyRegistryRow[] }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const pageSize = 10;
   const visibleRows = rows.slice((page - 1) * pageSize, page * pageSize);
@@ -33,18 +33,6 @@ export function StrategiesTable({ rows }: { rows: StrategyRegistryRow[] }) {
   const toggleRow = (id: string) => {
     playTabTick();
     setExpandedId((prev) => (prev === id ? null : id));
-  };
-
-  const handleCopyHash = async (e: React.MouseEvent, id: string, hash: string) => {
-    e.stopPropagation();
-    try {
-      await navigator.clipboard.writeText(hash);
-      playTabTick();
-      setCopiedId(id);
-      setTimeout(() => setCopiedId((curr) => (curr === id ? null : curr)), 1600);
-    } catch {
-      // ignore clipboard failure
-    }
   };
 
   return (
@@ -109,7 +97,7 @@ export function StrategiesTable({ rows }: { rows: StrategyRegistryRow[] }) {
                     ? `${row.errors} error · ${row.warnings} warn`
                     : isWarn
                     ? `${row.warnings} warning${row.warnings === 1 ? "" : "s"}`
-                    : "CLEAN"}
+                    : "Clean"}
                 </span>
               </div>
 
@@ -125,7 +113,7 @@ export function StrategiesTable({ rows }: { rows: StrategyRegistryRow[] }) {
               </div>
             </div>
 
-            {/* Smooth Expandable Details Panel (Description + Full SHA-256 Digest) */}
+            {/* Smooth Expandable Details Panel (Description + Shortened Copyable SHA-256 Digest) */}
             <AnimatePresence initial={false}>
               {isOpen ? (
                 <motion.div
@@ -142,31 +130,16 @@ export function StrategiesTable({ rows }: { rows: StrategyRegistryRow[] }) {
                     </p>
 
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-line bg-surface px-3 py-2">
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
-                          SHA-256 Digest
-                        </div>
-                        <div className="mt-0.5 truncate text-xs text-fg">
-                          {row.hash}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={(e) => handleCopyHash(e, row.id, row.hash)}
-                        className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[7px] border border-line bg-surface-2 px-2.5 text-[11px] font-medium text-muted transition-colors hover:text-fg"
-                      >
-                        {copiedId === row.id ? (
-                          <>
-                            <Check className="size-3 text-success" />
-                            <span className="text-success">Copied</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="size-3" />
-                            <span>Copy</span>
-                          </>
-                        )}
-                      </button>
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-muted">
+                        SHA-256 Digest
+                      </span>
+                      <CopyableHash
+                        value={row.hash}
+                        head={4}
+                        tail={4}
+                        label="Copy full SHA-256 digest"
+                        className="text-xs"
+                      />
                     </div>
 
                     {row.diagnostics.length > 0 ? (

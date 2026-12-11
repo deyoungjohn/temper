@@ -219,7 +219,7 @@ export function ShadowWebhookPanel({
           <p className="mt-0.5 text-[11px] text-muted">
             {webhookMode === "LIVE_TRADINGVIEW"
               ? "Live server feed receives real TradingView Premium alerts for all visitors — zero personal subscription required to watch or simulate."
-              : "Runs locally with zero TradingView subscription. Runs locally with zero TradingView subscription. Use the simulate buttons below to test webhook intake, or view the live TradingView feed on the hosted app."}
+              : "Runs locally with zero TradingView subscription. Use the simulate buttons below to test webhook intake, or view the live TradingView feed on the hosted app."}
           </p>
         </div>
 
