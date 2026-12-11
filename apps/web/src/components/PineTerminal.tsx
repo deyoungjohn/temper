@@ -18,6 +18,7 @@ import { ShadowWebhookPanel } from "./ShadowWebhookPanel";
 import { MorphSelect } from "./motion/morph-select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./motion/tabs";
 import { MotionPagination } from "./motion/pagination";
+import { AgentProgress } from "./motion/agent-progress";
 
 export interface TerminalHeaderKpis {
   verifiedPoolCount: number;
@@ -33,11 +34,7 @@ interface PineTerminalProps {
 
 function formatTradePrice(px: number): string {
   if (!Number.isFinite(px) || px === 0) return "$0.00";
-  const abs = Math.abs(px);
-  if (abs >= 1) return `$${px.toFixed(2)}`;
-  if (abs >= 0.01) return `$${px.toFixed(4)}`;
-  if (abs >= 0.0001) return `$${px.toFixed(6)}`;
-  return `$${px.toFixed(8)}`;
+  return `$${px.toFixed(2)}`;
 }
 
 export function PineTerminal({
@@ -434,25 +431,33 @@ export function PineTerminal({
                     <Activity className="size-3" aria-hidden="true" />
                   </span>
                 </div>
-                <div
-                  className={`mt-1.5 text-2xl font-semibold tracking-tight tabular-nums ${
-                    basis && basis.basisBps !== null && Math.abs(basis.basisBps) > 75
-                      ? "text-danger"
-                      : "text-fg"
-                  }`}
-                >
-                  {basis && basis.basisBps !== null
-                    ? `${basis.basisBps >= 0 ? "+" : ""}${basis.basisBps.toFixed(1)} bps`
-                    : "N/A"}
-                </div>
+                {loadingMarket ? (
+                  <div className="mt-2 flex h-8 items-center">
+                    <AgentProgress label="Fetching" compact />
+                  </div>
+                ) : (
+                  <div
+                    className={`mt-1.5 text-2xl font-semibold tracking-tight tabular-nums ${
+                      basis && basis.basisBps !== null && Math.abs(basis.basisBps) > 75
+                        ? "text-danger"
+                        : "text-fg"
+                    }`}
+                  >
+                    {basis && basis.basisBps !== null
+                      ? `${basis.basisBps >= 0 ? "+" : ""}${basis.basisBps.toFixed(2)} bps`
+                      : "N/A"}
+                  </div>
+                )}
                 <div
                   className={`mt-0.5 truncate text-[11px] font-caption ${
-                    basis && basis.basisBps !== null && Math.abs(basis.basisBps) > 75
+                    !loadingMarket && basis && basis.basisBps !== null && Math.abs(basis.basisBps) > 75
                       ? "font-medium text-danger"
                       : "text-muted"
                   }`}
                 >
-                  {basis && basis.basisBps !== null && Math.abs(basis.basisBps) > 75
+                  {loadingMarket
+                    ? "Live Raydium vs. Pyth reference"
+                    : basis && basis.basisBps !== null && Math.abs(basis.basisBps) > 75
                     ? "Exceeds ±75 bps cap · Blocked"
                     : "Within ±75 bps cap"}
                 </div>

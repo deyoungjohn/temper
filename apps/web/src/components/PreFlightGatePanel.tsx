@@ -1,6 +1,9 @@
 "use client";
 
 import type { GateEvaluationResult } from "@temper/core";
+import { formatCriterionLimit, formatCriterionValue } from "@/lib/ui-labels";
+import { AgentProgress } from "@/components/motion/agent-progress";
+import { CopyableHash } from "@/components/ui/copyable-hash";
 
 interface PreFlightGatePanelProps {
   evaluation: GateEvaluationResult | null;
@@ -37,30 +40,42 @@ export function PreFlightGatePanel({
               {isUnlocked
                 ? "Gate Pass Unlocked (24h TTL)"
                 : scriptEditedSincePass
-                ? "LOCKED · SCRIPT EDITED"
+                ? "Locked · Script Edited"
                 : evaluation
-                ? "EXECUTION LOCKED (FAIL)"
-                : "EXECUTION LOCKED"}
+                ? "Execution Locked (Fail)"
+                : "Execution Locked"}
             </span>
           </div>
-          <p className="mt-1 text-xs text-muted">
+          <p className="mt-1 text-xs font-caption text-muted">
             Cryptographically binds a 24h Gate Pass to the exact strategy fingerprint and immutable gate thresholds.
           </p>
         </div>
 
-        <button
-          type="button"
-          disabled={evaluating}
-          onClick={onRunGate}
-          className="rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-fg transition hover:bg-sky-500 disabled:opacity-50"
-        >
-          {evaluating ? "Evaluating Holdout..." : "Run Pre-Flight Gate"}
-        </button>
+        {evaluating ? (
+          <div className="inline-flex h-9 items-center rounded-lg border border-line bg-bg-soft px-3">
+            <AgentProgress label="Evaluating" compact />
+          </div>
+        ) : (
+          <button
+            type="button"
+            disabled={evaluating}
+            onClick={onRunGate}
+            className="rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-fg transition hover:bg-sky-500 disabled:opacity-50"
+          >
+            Run Pre-Flight Gate
+          </button>
+        )}
       </div>
 
       {!evaluation ? (
         <div className="rounded-lg border border-line bg-surface-2/60 p-4 text-xs text-muted">
-          Click <strong>Run Pre-Flight Gate</strong> to evaluate all 7 criteria against the 30% unseen holdout window.
+          {evaluating ? (
+            <AgentProgress label="Evaluating 30% unseen holdout" compact />
+          ) : (
+            <>
+              Click <strong>Run Pre-Flight Gate</strong> to evaluate all 7 criteria against the 30% unseen holdout window.
+            </>
+          )}
         </div>
       ) : (
         <div className="space-y-4">
@@ -68,7 +83,7 @@ export function PreFlightGatePanel({
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="rounded-lg border border-line bg-surface-2/60 p-3 text-xs">
               <div className="text-[11px] uppercase text-muted">Dev Window (70%)</div>
-              <div className="mt-1 text-fg">
+              <div className="mt-1 tabular-nums text-fg">
                 {evaluation.devMetrics.closedTrades} trades ·{" "}
                 {evaluation.devMetrics.netProfit >= 0 ? "+" : ""}$
                 {evaluation.devMetrics.netProfit.toFixed(2)}
@@ -77,7 +92,7 @@ export function PreFlightGatePanel({
             <div className="rounded-lg border border-line bg-surface-2/60 p-3 text-xs">
               <div className="text-[11px] uppercase text-muted">Unseen Holdout (30%)</div>
               <div
-                className={`mt-1 ${
+                className={`mt-1 tabular-nums ${
                   evaluation.holdoutMetrics.netProfit >= 0 ? "text-emerald-300" : "text-rose-300"
                 }`}
               >
@@ -88,8 +103,13 @@ export function PreFlightGatePanel({
             </div>
             <div className="rounded-lg border border-line bg-surface-2/60 p-3 text-xs">
               <div className="text-[11px] uppercase text-muted">Thresholds Fingerprint</div>
-              <div className="mt-1 truncate text-[11px] text-sky-300">
-                {evaluation.thresholdsFingerprint.slice(0, 16)}...
+              <div className="mt-1 text-xs">
+                <CopyableHash
+                  value={evaluation.thresholdsFingerprint}
+                  head={4}
+                  tail={4}
+                  label="Copy full thresholds fingerprint"
+                />
               </div>
             </div>
           </div>
@@ -109,12 +129,11 @@ export function PreFlightGatePanel({
                 {evaluation.criteria.map((c) => (
                   <tr key={c.id}>
                     <td className="px-3 py-2 text-fg">{c.label}</td>
-                    <td className="px-3 py-2 text-right text-fg">
-                      {c.unit === "USD" ? `$${c.actual.toLocaleString()}` : `${c.actual} ${c.unit}`}
+                    <td className="px-3 py-2 text-right tabular-nums text-fg">
+                      {formatCriterionValue(c.actual, c.unit)}
                     </td>
-                    <td className="px-3 py-2 text-right text-muted">
-                      {c.operator}{" "}
-                      {c.unit === "USD" ? `$${c.threshold.toLocaleString()}` : `${c.threshold}`}
+                    <td className="px-3 py-2 text-right tabular-nums text-muted">
+                      {formatCriterionLimit(c.operator, c.threshold, c.unit)}
                     </td>
                     <td className="px-3 py-2 text-right">
                       <span
@@ -124,7 +143,7 @@ export function PreFlightGatePanel({
                             : "bg-rose-500/15 text-rose-300"
                         }`}
                       >
-                        {c.passed ? "PASS" : "FAIL"}
+                        {c.passed ? "Pass" : "Fail"}
                       </span>
                     </td>
                   </tr>
@@ -158,7 +177,7 @@ export function PreFlightGatePanel({
                       Apply 3-Line Diff &amp; Re-Test Unseen Holdout
                     </button>
                   </div>
-                  <p className="mt-1 text-[11px] text-muted">
+                  <p className="mt-1 text-[11px] font-caption text-muted">
                     {evaluation.suggestedPatch.summary}
                   </p>
                   <pre className="mt-2 overflow-x-auto rounded bg-surface p-2 text-[11px] text-emerald-300">
@@ -173,11 +192,30 @@ export function PreFlightGatePanel({
           {evaluation.gatePass && !scriptEditedSincePass && (
             <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-200">
               <div className="font-semibold text-emerald-300">
-                Cryptographic Gate Pass Minted ({evaluation.gatePass.id})
+                Cryptographic Gate Pass Minted
               </div>
-              <div className="mt-1 text-[11px] text-fg">
-                .pine SHA-256: {evaluation.gatePass.scriptSha256.slice(0, 24)}... · Expires:{" "}
-                {evaluation.gatePass.expiresAt}
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-fg">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="text-muted">Pass ID:</span>
+                  <CopyableHash
+                    value={evaluation.gatePass.id}
+                    head={4}
+                    tail={4}
+                    label="Copy Gate Pass ID"
+                  />
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="text-muted">.pine SHA-256:</span>
+                  <CopyableHash
+                    value={evaluation.gatePass.scriptSha256}
+                    head={4}
+                    tail={4}
+                    label="Copy .pine SHA-256"
+                  />
+                </span>
+                <span className="text-muted">
+                  Expires: {evaluation.gatePass.expiresAt}
+                </span>
               </div>
             </div>
           )}

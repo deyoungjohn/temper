@@ -21,3 +21,4 @@ export const SPRING_LAYOUT = {
 } as const;
 
 export const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+export const EASE_IN_OUT = [0.42, 0, 0.58, 1] as const;

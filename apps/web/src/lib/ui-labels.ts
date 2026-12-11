@@ -1,6 +1,7 @@
 /**
  * Human-readable UI formatters so internal code constants, enum keys,
- * and raw runtime exceptions never leak into rendered interface text.
+ * excessive decimals (>2 dp), and raw runtime exceptions never leak into
+ * rendered interface text.
  */
 
 const FIREWALL_REASON_LABELS: Record<string, string> = {
@@ -56,6 +57,54 @@ export function formatLintCode(code: string): string {
 
 export function formatMarketRegime(regime: string): string {
   return REGIME_LABELS[regime] ?? regime;
+}
+
+export function formatGateStatus(status: string | null | undefined): string {
+  return status === "PASS" ? "Gate Pass" : "Gate Failed";
+}
+
+/**
+ * Formats any numeric value for human display with strictly <= 2 decimal places.
+ * Backend/API calculations continue to use full floating-point precision.
+ */
+export function formatUiNumber(value: number, maxDecimals = 2): string {
+  if (!Number.isFinite(value)) return "0";
+  const dp = Math.min(2, Math.max(0, maxDecimals));
+  return value.toLocaleString("en-US", {
+    maximumFractionDigits: dp,
+    minimumFractionDigits: Number.isInteger(value) ? 0 : Math.min(dp, 2),
+  });
+}
+
+export function formatUiUsd(value: number): string {
+  if (!Number.isFinite(value)) return "$0.00";
+  const abs = Math.abs(value);
+  const sign = value < 0 ? "-" : "";
+  return `${sign}$${abs.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+export function formatCriterionValue(value: number, unit: string): string {
+  if (unit === "USD") {
+    return formatUiUsd(value);
+  }
+  const formatted = formatUiNumber(value, 2);
+  if (unit === "%") return `${formatted}%`;
+  return unit ? `${formatted} ${unit}` : formatted;
+}
+
+export function formatCriterionLimit(operator: string, threshold: number, unit: string): string {
+  if (unit === "USD") {
+    const formatted = threshold.toLocaleString("en-US", {
+      maximumFractionDigits: 2,
+    });
+    return `${operator} $${formatted}`;
+  }
+  const formatted = formatUiNumber(threshold, 2);
+  if (unit === "%") return `${operator} ${formatted}%`;
+  return `${operator} ${formatted}`;
 }
 
 export function toFriendlyUiError(fallback: string): string {

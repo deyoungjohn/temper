@@ -39,7 +39,8 @@ function stripCommentsAndImports(src) {
  */
 test("UI copy hygiene: zero internal code constants, snake_case vars, or raw API paths in UI text", () => {
   const forbiddenPatterns = [
-    { name: "GATE_PASS code token", regex: /\bGATE_PASS\b/ },
+    { name: "GATE_PASS code token", regex: /\bGATE_PASS\b|GATE_\{/ },
+    { name: "Deprecated dial.to link", regex: /dial\.to/i },
     { name: "Internal firewall/lint enum", regex: /\b(BASIS_SPREAD_BREACH|KILL_SWITCH_TRIGGERED|NOTIONAL_CAP_EXCEEDED|LIQUIDITY_FLOOR_BREACH|MINT_NOT_ALLOWLISTED|MISSING_GATE_PASS|EXPIRED_GATE_PASS|SCRIPT_HASH_MISMATCH|FIREWALL_BLOCK|LOOKAHEAD_BIAS|REPAINTING_SECURITY|INTRABAR_MISMATCH|UNBOUNDED_RISK)\b/ },
     { name: "Raw snake_case backend variable", regex: /\b(script_sha256|pool_address|thresholds_fingerprint|basis_bps)\b/ },
     { name: "Raw HTTP API endpoint in UI copy", regex: /\b(GET|POST|PUT|PATCH|DELETE)\s+\/api\// },

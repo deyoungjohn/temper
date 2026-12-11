@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Anchor, CheckCircle2, ExternalLink, Loader2, Sparkles } from "lucide-react";
+import { Anchor, CheckCircle2, ExternalLink } from "lucide-react";
+import { AgentProgress } from "@/components/motion/agent-progress";
+import { CopyableHash } from "@/components/ui/copyable-hash";
 
 const BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 
@@ -60,22 +62,25 @@ export function PassportAnchorActions({
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const origin =
-    typeof window !== "undefined" ? window.location.origin : "https://temper.incepture.dev";
-  const actionUrl = `${origin}/api/actions/mirror/${encodeURIComponent(passportId)}`;
-  const dialToUrl = `https://dial.to/?action=solana-action:${encodeURIComponent(actionUrl)}`;
+  const isAnchored = Boolean(signature);
 
   const handleAnchorMemo = async () => {
+    if (isAnchored || anchoring) {
+      setErrorMsg("This Strategy Passport is already anchored on Solana and cannot be re-anchored.");
+      return;
+    }
+
     setErrorMsg(null);
     setStatusMsg(null);
 
-    const provider = (
-      window as unknown as { solana?: SolanaInjectedProvider; solflare?: SolanaInjectedProvider }
-    ).solana ?? (window as unknown as { solflare?: SolanaInjectedProvider }).solflare;
+    const provider =
+      (window as unknown as { solana?: SolanaInjectedProvider; solflare?: SolanaInjectedProvider })
+        .solana ??
+      (window as unknown as { solflare?: SolanaInjectedProvider }).solflare;
 
     if (!provider || typeof provider.connect !== "function") {
       setErrorMsg(
-        "No Solana browser wallet detected (Phantom / Solflare). Use 'Open in Dial.to Blink' to sign with any wallet."
+        "No Solana browser wallet detected. Install Phantom or Solflare to sign the onchain memo."
       );
       return;
     }
@@ -85,10 +90,11 @@ export function PassportAnchorActions({
       const connected = await provider.connect();
       const account = connected.publicKey?.toBase58() ?? provider.publicKey?.toBase58();
       if (!account) {
-        throw new Error("Wallet did not return a Solana public key.");
+        setErrorMsg("Wallet did not return a Solana public key. Please reconnect and try again.");
+        return;
       }
 
-      setStatusMsg("Building SPL Memo v2 VersionedTransaction…");
+      setStatusMsg("Preparing memo");
       const res = await fetch(
         `/api/actions/mirror/${encodeURIComponent(passportId)}?mode=anchor`,
         {
@@ -102,15 +108,17 @@ export function PassportAnchorActions({
         message?: string;
       };
       if (!res.ok || !data.transaction) {
-        throw new Error(data.message ?? "Failed to prepare Solana Memo transaction.");
+        setErrorMsg("Could not prepare the Solana Memo transaction. Please try again.");
+        return;
       }
 
       const rawBytes = base64ToBytes(data.transaction);
       const base58Message = bytesToBase58(rawBytes);
 
-      setStatusMsg("Waiting for wallet signature on Solana Mainnet…");
+      setStatusMsg("Awaiting signature");
       if (!provider.request) {
-        throw new Error("Wallet does not support signAndSendTransaction RPC. Use Dial.to Blink.");
+        setErrorMsg("Your wallet does not support direct Solana transaction signing.");
+        return;
       }
       const sent = await provider.request({
         method: "signAndSendTransaction",
@@ -118,19 +126,41 @@ export function PassportAnchorActions({
       });
       const txSig = typeof sent === "string" ? sent : sent?.signature;
       if (!txSig) {
-        throw new Error("Wallet did not return a transaction signature.");
+        setErrorMsg("Wallet did not return a transaction signature.");
+        return;
       }
 
-      // Persist confirmed signature on the passport
-      await fetch(`/api/passports/${encodeURIComponent(passportId)}/anchor`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ signature: txSig }),
-      });
+      setStatusMsg("Verifying onchain");
+      const anchorRes = await fetch(
+        `/api/passports/${encodeURIComponent(passportId)}/anchor`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ signature: txSig }),
+        }
+      );
+
+      if (anchorRes.status === 409) {
+        const conflict = (await anchorRes.json().catch(() => ({}))) as {
+          existingSignature?: string;
+        };
+        if (conflict.existingSignature) {
+          setSignature(conflict.existingSignature);
+        }
+        setErrorMsg("This Strategy Passport is already anchored on Solana and is immutable.");
+        return;
+      }
+
+      if (!anchorRes.ok) {
+        setErrorMsg(
+          "Transaction was signed, but onchain memo verification did not pass. Wait a moment and retry."
+        );
+        return;
+      }
 
       setSignature(txSig);
       setStatusMsg("Gate Pass SPL Memo v2 anchored on Solana Mainnet.");
-    } catch (err) {
+    } catch {
       setErrorMsg("Could not complete the Solana Memo anchor. Check your wallet connection and try again.");
     } finally {
       setAnchoring(false);
@@ -145,48 +175,54 @@ export function PassportAnchorActions({
             <Anchor className="size-3.5 text-accent" />
             Onchain Solana SPL Memo v2 Receipt
           </div>
-          <p className="mt-0.5 text-[11px] text-muted">
-            Sign a real Solana <code className="">VersionedTransaction</code> attaching
-            this passport&apos;s SHA-256 &amp; Gate Pass ID to SPL Memo v2 (~0.000005 SOL).
+          <p className="mt-0.5 text-[11px] font-caption text-muted">
+            Sign a Solana transaction attaching this passport&apos;s SHA-256 &amp; Gate Pass ID to SPL Memo v2 (minimal network fee).
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={anchoring}
-            onClick={handleAnchorMemo}
-            className="inline-flex h-8 items-center gap-1.5 rounded-control bg-accent px-3 text-xs font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-60"
-          >
-            {anchoring ? (
-              <Loader2 className="size-3.5 animate-spin" />
-            ) : (
-              <Anchor className="size-3.5" />
-            )}
-            {anchoring ? "Anchoring…" : "Anchor Gate Pass Memo on Solana"}
-          </button>
-
-          <a
-            href={dialToUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex h-8 items-center gap-1.5 rounded-control border border-line bg-surface px-3 text-xs font-medium text-fg hover:bg-surface-2"
-          >
-            <Sparkles className="size-3.5 text-preview" />
-            Open in Dial.to Blink
-            <ExternalLink className="size-3" />
-          </a>
+          {anchoring ? (
+            <div className="inline-flex h-8 items-center rounded-control border border-line bg-surface px-3">
+              <AgentProgress label={statusMsg ?? "Anchoring"} compact />
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={isAnchored}
+              onClick={handleAnchorMemo}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-control px-3 text-xs font-medium transition-colors ${
+                isAnchored
+                  ? "cursor-not-allowed border border-success/30 bg-success-bg/50 text-success"
+                  : "bg-accent text-accent-ink hover:bg-accent-hover"
+              }`}
+            >
+              {isAnchored ? (
+                <>
+                  <CheckCircle2 className="size-3.5" />
+                  Anchored Onchain
+                </>
+              ) : (
+                <>
+                  <Anchor className="size-3.5" />
+                  Anchor Gate Pass Memo on Solana
+                </>
+              )}
+            </button>
+          )}
         </div>
       </div>
 
       {signature && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded border border-success/30 bg-success-bg/50 px-3 py-2 text-xs">
-          <span className="inline-flex items-center gap-1.5 font-medium text-success">
-            <CheckCircle2 className="size-3.5" />
-            Verified Onchain Memo Tx:
-            <code className="text-fg">
-              {signature.slice(0, 12)}…{signature.slice(-8)}
-            </code>
+          <span className="inline-flex flex-wrap items-center gap-2 font-medium text-success">
+            <CheckCircle2 className="size-3.5 shrink-0" />
+            <span>Verified Onchain Memo Tx:</span>
+            <CopyableHash
+              value={signature}
+              head={4}
+              tail={4}
+              label="Copy full transaction signature"
+            />
           </span>
           <a
             href={`https://solscan.io/tx/${signature}`}
@@ -200,7 +236,7 @@ export function PassportAnchorActions({
         </div>
       )}
 
-      {statusMsg && !errorMsg && (
+      {statusMsg && !anchoring && !errorMsg && (
         <p className="mt-2 text-[11px] text-success">{statusMsg}</p>
       )}
       {errorMsg && (
