@@ -107,6 +107,24 @@ export function formatCriterionLimit(operator: string, threshold: number, unit: 
   return `${operator} ${formatted}`;
 }
 
+
+const HUMAN_DATETIME_FMT = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  timeZone: "UTC",
+  timeZoneName: "short",
+});
+
+export function formatHumanDateTime(input: string | number | Date | null | undefined): string {
+  if (input === null || input === undefined) return "—";
+  const d = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(d.getTime())) return String(input);
+  return HUMAN_DATETIME_FMT.format(d);
+}
+
 export function toFriendlyUiError(fallback: string): string {
   return fallback;
 }

@@ -19,6 +19,7 @@ import { MorphSelect } from "./motion/morph-select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./motion/tabs";
 import { MotionPagination } from "./motion/pagination";
 import { AgentProgress } from "./motion/agent-progress";
+import { formatHumanDateTime } from "@/lib/ui-labels";
 
 export interface TerminalHeaderKpis {
   verifiedPoolCount: number;
@@ -627,10 +628,7 @@ export function PineTerminal({
                                 {t.direction}
                               </td>
                               <td className="px-4 py-2.5 text-muted">
-                                {new Date(t.entryTime * 1000)
-                                  .toISOString()
-                                  .slice(0, 16)
-                                  .replace("T", " ")}
+                                {formatHumanDateTime(t.entryTime * 1000)}
                               </td>
                               <td className="px-4 py-2.5 text-right text-fg tabular-nums">
                                 {formatTradePrice(t.entryPrice)}
