@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import {
-  ALLOWLISTED_XSTOCKS_MINTS,
+  ALLOWLISTED_ALL_MINTS,
   MarketDataClient,
   buildBlinkMirrorTransaction,
   buildSolanaActionMetadata,
@@ -126,7 +126,7 @@ export async function POST(
   });
 
   try {
-    const outputMint = ALLOWLISTED_XSTOCKS_MINTS[passport.ticker];
+    const outputMint = ALLOWLISTED_ALL_MINTS[passport.ticker];
     const built = await buildBlinkMirrorTransaction({
       account,
       outputMint,

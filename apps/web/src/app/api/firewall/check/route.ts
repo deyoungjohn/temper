@@ -72,9 +72,21 @@ export async function POST(request: Request) {
 
   const pool = findVerifiedPool(poolAddress);
   const md = new MarketDataClient();
-  const basis = await md.getBasisSnapshot(poolAddress);
+  const [basis, meta] = await Promise.all([
+    md.getBasisSnapshot(poolAddress),
+    typeof body.poolLiquidityOverride === "number"
+      ? Promise.resolve(null)
+      : md.getPoolMetadata(poolAddress).catch(() => null),
+  ]);
+  const livePoolLiquidityUsd =
+    typeof body.poolLiquidityOverride === "number"
+      ? body.poolLiquidityOverride
+      : meta?.reserveInUsd && meta.reserveInUsd > 0
+        ? meta.reserveInUsd
+        : (pool?.snapshotLiquidityUsd ?? 0);
   const ladder = await fetchClmmDepthLadder(poolAddress, {
     spotPriceUsd: basis.solanaPoolPriceUsd,
+    poolLiquidityUsd: livePoolLiquidityUsd,
   });
 
   const notionalUsd = Math.max(1, Math.min(1_000_000, Number(body.notionalUsd ?? 250) || 250));
@@ -83,9 +95,10 @@ export async function POST(request: Request) {
   const dailyRealizedLossUsd =
     typeof body.dailyLossOverride === "number" ? body.dailyLossOverride : 0;
 
-  const outputMint =
-    (pool ? ALLOWLISTED_ALL_MINTS[pool.ticker] : undefined) ??
-    ALLOWLISTED_ALL_MINTS.NVDAx!;
+  // Never silently fall back to NVDAx for unlisted/non-equity pools — let Risk Firewall block MINT_NOT_ALLOWLISTED.
+  const outputMint = pool
+    ? (ALLOWLISTED_ALL_MINTS[pool.ticker] ?? poolAddress)
+    : poolAddress;
 
   const thresholdsFingerprint = body.thresholdsFingerprint ?? "";
   const gatePass = body.gatePass ?? null;
@@ -106,10 +119,7 @@ export async function POST(request: Request) {
     },
     gatePass,
     {
-      poolLiquidityUsd:
-        typeof body.poolLiquidityOverride === "number"
-          ? body.poolLiquidityOverride
-          : (pool?.snapshotLiquidityUsd ?? 0),
+      poolLiquidityUsd: livePoolLiquidityUsd,
       basisBps,
       estimatedSlippageBps: ladder.points[1]?.priceImpactBps ?? 5,
       dailyRealizedLossUsd,

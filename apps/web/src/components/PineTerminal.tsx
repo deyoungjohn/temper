@@ -64,11 +64,13 @@ export function PineTerminal({
   const [runningWorker, setRunningWorker] = useState(false);
   const [workerDurationMs, setWorkerDurationMs] = useState<number | null>(null);
   const [gateEval, setGateEval] = useState<GateEvaluationResult | null>(null);
+  const [gateError, setGateError] = useState<string | null>(null);
   const [evaluatingGate, setEvaluatingGate] = useState(false);
   const [lastEvaluatedSource, setLastEvaluatedSource] = useState<string | null>(null);
 
   const workerRef = useRef<Worker | null>(null);
   const requestIdRef = useRef(0);
+  const marketReqIdRef = useRef(0);
 
   const selectedPool = useMemo(
     () => availablePools.find((p) => p.poolAddress === selectedPoolAddress) ?? availablePools[0]!,
@@ -136,10 +138,12 @@ export function PineTerminal({
   }, []);
 
   const handleMarketChange = async (nextPoolAddress: string, nextTf: OhlcvTimeframe) => {
+    const reqId = ++marketReqIdRef.current;
     setSelectedPoolAddress(nextPoolAddress);
     setFillsPage(1);
     setTimeframe(nextTf);
     setGateEval(null);
+    setGateError(null);
     setLastEvaluatedSource(null);
     setLoadingMarket(true);
     try {
@@ -147,16 +151,24 @@ export function PineTerminal({
         fetch(`/api/pools/${nextPoolAddress}/ohlcv?timeframe=${nextTf}`),
         fetch(`/api/pools/${nextPoolAddress}/basis`),
       ]);
-      const ohlcvJson = (await ohlcvRes.json()) as { bars?: OhlcvBar[] };
-      const basisJson = (await basisRes.json()) as BasisSnapshot;
-      const nextBars = ohlcvJson.bars ?? [];
-      setBars(nextBars);
-      setBasis(basisJson);
-
-      const nextPool = availablePools.find((p) => p.poolAddress === nextPoolAddress) ?? selectedPool;
-      runInWorker(source, nextBars, nextPool, nextTf);
+      if (reqId !== marketReqIdRef.current) return;
+      if (ohlcvRes.ok) {
+        const ohlcvJson = (await ohlcvRes.json()) as { bars?: OhlcvBar[] };
+        const nextBars = ohlcvJson.bars ?? [];
+        setBars(nextBars);
+        const nextPool = availablePools.find((p) => p.poolAddress === nextPoolAddress) ?? selectedPool;
+        runInWorker(source, nextBars, nextPool, nextTf);
+      }
+      if (basisRes.ok) {
+        const basisJson = (await basisRes.json()) as BasisSnapshot;
+        if (typeof basisJson.basisBps === "number") {
+          setBasis(basisJson);
+        }
+      }
     } finally {
-      setLoadingMarket(false);
+      if (reqId === marketReqIdRef.current) {
+        setLoadingMarket(false);
+      }
     }
   };
 
@@ -239,7 +251,7 @@ export function PineTerminal({
         items: preStocksPools.map((pool) => ({
           value: pool.poolAddress,
           label: `${pool.ticker} · ${pool.pairLabel}`,
-          description: `${pool.dex} · ${pool.poolAddress.slice(0, 8)}…`,
+          description: `${pool.dex} · ${pool.poolAddress.slice(0, 3)}...${pool.poolAddress.slice(-3)}`,
           badge: "PreStocks",
           keywords: [pool.ticker, pool.globalRefSymbol, pool.poolAddress, "prestocks"],
         })),
@@ -278,6 +290,7 @@ export function PineTerminal({
 
   const evaluateGate = async (scriptToEvaluate: string, poolAddr = selectedPoolAddress, tf = timeframe) => {
     setEvaluatingGate(true);
+    setGateError(null);
     try {
       const res = await fetch("/api/gate/evaluate", {
         method: "POST",
@@ -288,9 +301,25 @@ export function PineTerminal({
           timeframe: tf,
         }),
       });
+      if (!res.ok) {
+        setGateError(
+          res.status === 429
+            ? "Too many Preflight checks in a short window. Wait a few seconds and retry."
+            : res.status === 413
+              ? "Strategy script exceeds the 32 KB size limit."
+              : "Preflight evaluation failed. Check your strategy syntax and retry."
+        );
+        return;
+      }
       const json = (await res.json()) as GateEvaluationResult;
-      setGateEval(json);
-      setLastEvaluatedSource(scriptToEvaluate);
+      if (json && json.devMetrics && json.holdoutMetrics && Array.isArray(json.criteria)) {
+        setGateEval(json);
+        setLastEvaluatedSource(scriptToEvaluate);
+      } else {
+        setGateError("Received an incomplete Preflight evaluation response. Please retry.");
+      }
+    } catch {
+      setGateError("Network error while running the Preflight Gate. Please retry.");
     } finally {
       setEvaluatingGate(false);
     }
@@ -585,6 +614,7 @@ export function PineTerminal({
             <PreFlightGatePanel
               evaluation={gateEval}
               evaluating={evaluatingGate}
+              errorMessage={gateError}
               scriptEditedSincePass={scriptEditedSincePass}
               onRunGate={() => evaluateGate(source)}
               onApplyPatchAndRetest={handleApplyPatchAndRetest}

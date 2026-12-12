@@ -1,10 +1,13 @@
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
 import { NextResponse } from "next/server";
 import {
-  ALLOWLISTED_XSTOCKS_MINTS,
+  ALLOWLISTED_ALL_MINTS,
+  CURATED_EQUITY_POOLS,
   MarketDataClient,
   PINE_PRESETS,
   USDC_MINT,
-  VERIFIED_XSTOCKS_POOLS,
   computeShadowRealityCheck,
   createCompactMemoReceipt,
   evaluateRiskFirewall,
@@ -13,6 +16,7 @@ import {
   interpolateSlippageBps,
   findVerifiedPool,
   getPassportById,
+  listPassports,
   serializeMemoReceipt,
   validateTradingViewPayload,
   type WebhookEvaluationResult,
@@ -25,11 +29,68 @@ const MAX_SIM_WEBHOOK_EVENTS = 20;
 const globalStore = globalThis as typeof globalThis & {
   __temperWebhookLog?: WebhookEvaluationResult[];
   __temperSimWebhookLog?: WebhookEvaluationResult[];
+  __temperWebhookLoaded?: boolean;
 };
+
+function isTestRuntime(): boolean {
+  return (
+    process.env.NODE_ENV === "test" ||
+    Boolean(process.env.NODE_TEST_CONTEXT) ||
+    process.argv.some((arg) => arg.includes(".test."))
+  );
+}
+
+function resolveWebhookStoreFile(): string | null {
+  if (isTestRuntime() || process.env.TEMPER_DISABLE_DISK_STORE === "1") return null;
+  const candidates = [
+    process.env.TEMPER_DATA_DIR?.trim(),
+    join(homedir(), ".temper-data"),
+    join(tmpdir(), "temper-data"),
+  ].filter((d): d is string => Boolean(d));
+
+  for (const dir of candidates) {
+    try {
+      mkdirSync(dir, { recursive: true });
+      return join(dir, "webhooks.json");
+    } catch {
+      // Try next writable directory
+    }
+  }
+  return null;
+}
+
+function persistLiveWebhooks(events: WebhookEvaluationResult[]): void {
+  const file = resolveWebhookStoreFile();
+  if (!file) return;
+  try {
+    const tmp = `${file}.tmp.${process.pid}`;
+    writeFileSync(tmp, JSON.stringify(events.slice(0, MAX_LIVE_WEBHOOK_EVENTS), null, 2), "utf8");
+    renameSync(tmp, file);
+  } catch {
+    // Non-fatal in read-only environments
+  }
+}
 
 function getLiveWebhookLog(): WebhookEvaluationResult[] {
   if (!globalStore.__temperWebhookLog) {
     globalStore.__temperWebhookLog = [];
+  }
+  if (!globalStore.__temperWebhookLoaded) {
+    globalStore.__temperWebhookLoaded = true;
+    const file = resolveWebhookStoreFile();
+    if (file && existsSync(file)) {
+      try {
+        const parsed = JSON.parse(readFileSync(file, "utf8")) as unknown;
+        if (Array.isArray(parsed)) {
+          globalStore.__temperWebhookLog = (parsed as WebhookEvaluationResult[]).slice(
+            0,
+            MAX_LIVE_WEBHOOK_EVENTS
+          );
+        }
+      } catch {
+        // Ignore corrupt store file rather than crashing
+      }
+    }
   }
   return globalStore.__temperWebhookLog;
 }
@@ -56,6 +117,7 @@ function recordWebhookEvent(entry: WebhookEvaluationResult): void {
   if (liveLog.length > MAX_LIVE_WEBHOOK_EVENTS) {
     liveLog.length = MAX_LIVE_WEBHOOK_EVENTS;
   }
+  persistLiveWebhooks(liveLog);
 }
 
 export async function GET() {
@@ -102,15 +164,20 @@ export async function POST(request: Request) {
 
   const pool =
     (payload.poolAddress ? findVerifiedPool(payload.poolAddress) : undefined) ??
-    VERIFIED_XSTOCKS_POOLS.find(
+    CURATED_EQUITY_POOLS.find(
       (p) => p.ticker.toLowerCase() === payload.ticker.toLowerCase()
-    ) ??
-    VERIFIED_XSTOCKS_POOLS[0]!;
+    );
 
-  const outputMint =
-    ALLOWLISTED_XSTOCKS_MINTS[pool.ticker] ?? ALLOWLISTED_XSTOCKS_MINTS.NVDAx!;
+  if (!pool) {
+    return NextResponse.json(
+      { error: `Unrecognized equity ticker or pool address: ${payload.ticker}.` },
+      { status: 400 }
+    );
+  }
 
-  // Simulated alerts run strictly offline/local so unauthenticated simulator clicks NEVER burn live CoinGecko or Jupiter quota.
+  const outputMint = ALLOWLISTED_ALL_MINTS[pool.ticker] ?? pool.poolAddress;
+
+  // Simulated alerts run strictly offline/local so unauthenticated simulator clicks NEVER burn live market-data or Jupiter quota.
   let basisBps = typeof payload.basisBpsOverride === "number" ? payload.basisBpsOverride : 12;
   let spotPriceUsd = payload.price;
   let poolLiquidityUsd = pool.snapshotLiquidityUsd;
@@ -138,9 +205,10 @@ export async function POST(request: Request) {
     });
   }
 
+  // Match explicitly requested passportId, or fall back to a matching-pool passport (never cross-bind NVDAx onto another ticker)
   const passport = payload.passportId
     ? getPassportById(payload.passportId)
-    : getPassportById("nvda-us-session-v1");
+    : listPassports().find((p) => p.poolAddress === pool.poolAddress) ?? null;
 
   const defaultGuarded =
     PINE_PRESETS.find((p) => p.id === "us-session-guarded") ??

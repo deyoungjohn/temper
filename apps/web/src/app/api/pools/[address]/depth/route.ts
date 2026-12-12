@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import {
-  ALLOWLISTED_XSTOCKS_MINTS,
+  ALLOWLISTED_ALL_MINTS,
   MarketDataClient,
   fetchClmmDepthLadder,
   findVerifiedPool,
@@ -36,7 +36,7 @@ export async function GET(
     md.getPoolMetadata(address),
   ]);
   const pool = findVerifiedPool(address);
-  const outputMint = pool ? ALLOWLISTED_XSTOCKS_MINTS[pool.ticker] : undefined;
+  const outputMint = pool ? ALLOWLISTED_ALL_MINTS[pool.ticker] : undefined;
 
   const ladder = await fetchClmmDepthLadder(address, {
     spotPriceUsd: basis.solanaPoolPriceUsd,

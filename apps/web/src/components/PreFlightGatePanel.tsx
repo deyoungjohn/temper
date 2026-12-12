@@ -8,6 +8,7 @@ import { CopyableHash } from "@/components/ui/copyable-hash";
 interface PreFlightGatePanelProps {
   evaluation: GateEvaluationResult | null;
   evaluating: boolean;
+  errorMessage?: string | null;
   scriptEditedSincePass: boolean;
   onRunGate: () => void;
   onApplyPatchAndRetest: (patchedSource: string) => void;
@@ -16,6 +17,7 @@ interface PreFlightGatePanelProps {
 export function PreFlightGatePanel({
   evaluation,
   evaluating,
+  errorMessage,
   scriptEditedSincePass,
   onRunGate,
   onApplyPatchAndRetest,
@@ -66,6 +68,12 @@ export function PreFlightGatePanel({
           </button>
         )}
       </div>
+
+      {errorMessage ? (
+        <div className="mb-3 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200">
+          {errorMessage}
+        </div>
+      ) : null}
 
       {!evaluation ? (
         <div className="rounded-lg border border-line bg-surface-2/60 p-4 text-xs text-muted">
