@@ -29,10 +29,6 @@
   --link-secondary: #1e53e5;
   --link-bright: #5b9cf6;
 
-  /* Hero atmospheric wash (subtle TradingView blue glow) */
-  --sky-light: #e3f2fd;
-  --sky-mid: #bbdefb;
-
   /* TradingView Semantic Market Colors */
   --success: #089981;
   --success-bg: rgba(8, 153, 129, 0.12);
@@ -80,10 +76,6 @@
   --link: #5b9cf6;
   --link-secondary: #1d6bff;
   --link-bright: #7cb3ff;
-
-  /* Subtle dark hero glow */
-  --sky-light: rgba(29, 107, 255, 0.18);
-  --sky-mid: rgba(8, 153, 129, 0.08);
 
   --success: #16c784;
   --success-bg: rgba(22, 199, 132, 0.14);
@@ -188,17 +180,6 @@ label {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-}
-
-/* Hero atmospheric wash */
-.hero-sky-wash {
-  background: radial-gradient(
-      ellipse 80% 55% at 50% 0%,
-      var(--sky-light) 0%,
-      var(--sky-mid) 36%,
-      transparent 74%
-    ),
-    var(--bg);
 }
 
 /* --------------------------------------------------------------------------

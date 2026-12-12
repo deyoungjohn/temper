@@ -116,8 +116,8 @@ export function TerminalWorkspace({
             <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
               <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
-                  <label className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-muted">
-                    Target Equity Pool
+                  <label className="mb-1 block text-xs font-medium text-muted">
+                    Target equity pool
                   </label>
                   <MorphSelect
                     value={selectedPool.poolAddress}
@@ -130,8 +130,8 @@ export function TerminalWorkspace({
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-muted">
-                    Pine Strategy Preset
+                  <label className="mb-1 block text-xs font-medium text-muted">
+                    Pine strategy preset
                   </label>
                   <MorphSelect
                     value={selectedPresetId}
@@ -152,8 +152,8 @@ export function TerminalWorkspace({
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-muted">
-                    Candle Timeframe
+                  <label className="mb-1 block text-xs font-medium text-muted">
+                    Candle timeframe
                   </label>
                   <div className="inline-flex h-9 w-full rounded-control border border-line bg-surface-2/60 p-0.5">
                     {TIMEFRAMES.map((tf) => (

@@ -383,7 +383,7 @@ export function TemperChart({
 
       {/* Indicator & Overlay Switches Bar */}
       <div className="flex flex-wrap items-center gap-1.5 border-b border-line bg-surface px-3 py-2">
-        <span className="mr-1 text-[10px] font-semibold uppercase tracking-wider text-muted">
+        <span className="mr-1 text-xs font-medium text-muted">
           Overlays
         </span>
         {series.map((s, idx) => (
@@ -423,9 +423,9 @@ export function TemperChart({
 
       {showBasisPane && (
         <>
-          <div className="flex items-center justify-between border-t border-line bg-bg-soft/60 px-4 py-1.5 text-[11px] font-medium uppercase tracking-wider text-muted">
-            <span>Cross-Venue Basis Spread (bps vs. ±75 bps Firewall)</span>
-            <span className="normal-case tracking-normal">Solana Onchain Telemetry</span>
+          <div className="flex items-center justify-between border-t border-line bg-bg-soft/60 px-4 py-1.5 text-xs font-medium text-muted">
+            <span>Cross-venue basis spread (bps vs. ±75 bps firewall)</span>
+            <span className="font-normal">Solana onchain telemetry</span>
           </div>
           <div ref={basisContainerRef} className="w-full" style={{ minHeight: 120 }} />
         </>

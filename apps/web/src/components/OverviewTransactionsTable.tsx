@@ -359,7 +359,7 @@ export function OverviewTransactionsTable({
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] border-collapse text-left text-xs">
             <thead>
-              <tr className="border-b border-line bg-surface-2/40 text-[11px] font-medium uppercase tracking-wider text-muted">
+              <tr className="border-b border-line bg-surface-2/40 text-xs font-medium text-muted">
                 <th className="px-5 py-3">Time (UTC)</th>
                 <th className="px-4 py-3">Type</th>
                 <th className="px-4 py-3">Strategy &amp; Asset</th>

@@ -98,15 +98,15 @@ export function MotionPagination({
               className={cn(
                 "relative inline-flex h-7 min-w-7 items-center justify-center rounded-[7px] px-2 text-xs font-medium tabular-nums transition-colors",
                 item === safePage
-                  ? "text-accent-ink"
+                  ? "text-fg"
                   : "text-muted hover:text-fg"
               )}
             >
               {item === safePage ? (
                 <m.span
                   layoutId={`beui-pagination-pill-${layoutGroupId}`}
-                  transition={{ type: "spring", stiffness: 480, damping: 36 }}
-                  className="pointer-events-none absolute inset-0 rounded-[7px] bg-accent shadow-[0_2px_8px_rgba(41,98,255,0.35)]"
+                  transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                  className="pointer-events-none absolute inset-0 rounded-[6px] border border-line bg-surface shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
                 />
               ) : null}
               <span className="relative z-10">{item}</span>

@@ -70,7 +70,7 @@ export function MorphSelect({
   return (
     <div ref={rootRef} className={cn("relative inline-block max-w-full text-left", className)}>
       {label ? (
-        <span className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-muted">
+        <span className="mb-1 block text-xs font-medium text-muted">
           {label}
         </span>
       ) : null}
