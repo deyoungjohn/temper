@@ -93,9 +93,12 @@ export function updateBotStatus(
   const all = readAllRaw(filePath);
   const idx = all.findIndex((b) => b.id === id);
   if (idx < 0) return null;
+  const definedUpdates = Object.fromEntries(
+    Object.entries(updates).filter(([, v]) => v !== undefined)
+  );
   const updated: LiveBotRecord = {
     ...all[idx]!,
-    ...updates,
+    ...definedUpdates,
     updatedAt: new Date().toISOString(),
   };
   all[idx] = updated;

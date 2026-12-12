@@ -21,7 +21,8 @@ export async function POST(
       execution,
       bot: refreshed ? toPublicBotRecord(refreshed) : null,
     });
-  } catch {
+  } catch (err) {
+    console.error("[api/bots/tick] Execution error:", err);
     return NextResponse.json(
       { error: "Bot tick execution failed. Check RPC and risk firewall settings." },
       { status: 500 }

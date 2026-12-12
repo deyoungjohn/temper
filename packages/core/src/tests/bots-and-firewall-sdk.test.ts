@@ -20,6 +20,7 @@ import {
   listPublicBots,
   sha256HexToBytes,
   sha256Script,
+  updateBotStatus,
   upsertBot,
 } from "../index.js";
 
@@ -162,6 +163,15 @@ test("BotStore persists encrypted bots, redacts ciphertext in public listings, a
       },
       tmpFile
     );
+
+    const patched = updateBotStatus(
+      "bot_test_1",
+      { status: undefined, executionMode: undefined, setupSignature: "sig_test_123" },
+      tmpFile
+    );
+    assert.equal(patched?.status, "ACTIVE");
+    assert.equal(patched?.executionMode, "PAPER");
+    assert.equal(patched?.setupSignature, "sig_test_123");
 
     const pub = listPublicBots(tmpFile);
     assert.equal(pub.length, 1);
