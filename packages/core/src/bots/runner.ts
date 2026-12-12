@@ -221,12 +221,17 @@ export async function executeBotTick(
   let quote: Awaited<ReturnType<typeof fetchJupiterQuote>> | null = null;
   let estimatedOutputUi = bot.orderUsd / outputSpotUsd;
   try {
+    const rpcUrlCheck = (process.env.SOLANA_RPC_URL ?? "").trim();
+    const isLocalFork = rpcUrlCheck.includes("127.0.0.1") || rpcUrlCheck.includes("localhost");
     quote = await fetchJupiterQuote({
       inputMint: bot.inputMint,
       outputMint: bot.outputMint,
       amountBaseUnits: Number(inputAmountBase),
       slippageBps: Math.min(100, bot.maxBasisBps),
       maxAccounts: 24,
+      dexes: isLocalFork
+        ? "Raydium,Raydium CLMM,Whirlpool,Meteora,Meteora DLMM"
+        : undefined,
     });
     estimatedOutputUi = Number(quote.outAmount) / Math.pow(10, outputDecimals);
   } catch {
@@ -246,7 +251,13 @@ export async function executeBotTick(
     const policyPda = new PublicKey(bot.policyPda);
     const inputMintPk = new PublicKey(bot.inputMint);
     const outputMintPk = new PublicKey(bot.outputMint);
-    const attestedAtUnix = BigInt(Math.floor(Date.now() / 1000));
+    const slot = await connection.getSlot("confirmed");
+    const clusterTime = await connection.getBlockTime(slot).catch(() => null);
+    const attestedAtUnix = BigInt(
+      typeof clusterTime === "number" && clusterTime > 0
+        ? clusterTime
+        : Math.floor(Date.now() / 1000)
+    );
 
     const ed25519Ix = createCoinGeckoAttestationInstruction({
       oracleKeypair,
