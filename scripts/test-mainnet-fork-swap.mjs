@@ -2,7 +2,11 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { Connection, Keypair, VersionedTransaction } from "@solana/web3.js";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+
+const corePkgPath = fileURLToPath(new URL("../packages/core/package.json", import.meta.url));
+const { Connection, Keypair, VersionedTransaction } = createRequire(corePkgPath)("@solana/web3.js");
 
 const RPC_URL = process.env.SOLANA_RPC_URL ?? "http://127.0.0.1:8899";
 const APP_URL = process.env.TEMPER_APP_URL ?? "http://127.0.0.1:3000";

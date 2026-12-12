@@ -127,7 +127,7 @@ export async function executeBotTick(
   if (bot.status !== "ACTIVE") {
     const rec = makeRecord({
       status: "SKIPPED",
-      reason: `Bot is ${bot.status.toLowerCase()}; execution skipped.`,
+      reason: `Bot is ${(bot.status ?? "PAUSED").toLowerCase()}; execution skipped.`,
     });
     appendBotExecution(bot.id, rec, options.storePath);
     return rec;
