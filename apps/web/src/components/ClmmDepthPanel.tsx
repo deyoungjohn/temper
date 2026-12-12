@@ -110,7 +110,7 @@ export function ClmmDepthPanel({ poolAddress, ticker, pools }: ClmmDepthPanelPro
             disabled={loading}
             className="inline-flex h-9 items-center gap-1.5 rounded-control border border-line bg-surface px-3 text-xs font-medium text-fg transition-colors hover:bg-surface-2 disabled:opacity-50"
           >
-            <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
+            <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
             <span>{ladder?.source === "jupiter-live" ? "Jupiter Live" : "Refresh"}</span>
           </button>
         </div>
@@ -153,9 +153,9 @@ export function ClmmDepthPanel({ poolAddress, ticker, pools }: ClmmDepthPanelPro
         ) : null}
       </div>
 
-      {/* Clickable 5-Tier Depth Ladder */}
-      {ladder && (
-        <div className="space-y-1.5">
+      {/* Clickable 5-Tier Depth Ladder (reserved height prevents CLS during initial fetch) */}
+      {ladder ? (
+        <div className="min-h-[178px] space-y-1.5">
           {ladder.points.map((pt) => {
             const widthPct = Math.min(100, Math.max(4, (pt.priceImpactBps / maxBps) * 100));
             const overCap = pt.priceImpactBps > maxSlippageBps;
@@ -196,6 +196,19 @@ export function ClmmDepthPanel({ poolAddress, ticker, pools }: ClmmDepthPanelPro
             );
           })}
         </div>
+      ) : (
+        <div className="min-h-[178px] space-y-1.5" aria-hidden="true">
+          {ORDER_PRESETS.map((sz) => (
+            <div
+              key={sz}
+              className="grid h-8 w-full grid-cols-12 items-center gap-2 rounded-control bg-surface/50 px-2.5"
+            >
+              <div className="col-span-3 h-3 w-14 rounded bg-surface-2" />
+              <div className="col-span-6 h-2.5 rounded-full bg-surface-2" />
+              <div className="col-span-3 ml-auto h-3 w-12 rounded bg-surface-2" />
+            </div>
+          ))}
+        </div>
       )}
 
       {/* Interactive Levers (Order Size + Slippage Cap Sliders & Presets) */}
@@ -204,11 +217,12 @@ export function ClmmDepthPanel({ poolAddress, ticker, pools }: ClmmDepthPanelPro
         <div className="space-y-2.5 rounded-control border border-line bg-surface p-3.5">
           <div className="flex items-center justify-between gap-2">
             <label htmlFor="clmm-order-slider" className="inline-flex items-center gap-1.5 text-xs font-medium text-fg">
-              <SlidersHorizontal className="size-3.5 text-accent" />
+              <SlidersHorizontal className="size-3.5 text-accent" aria-hidden="true" />
               Order Size (USD)
             </label>
             <input
               type="number"
+              aria-label="Order Size in USD"
               min={100}
               max={250_000}
               step={500}
@@ -236,7 +250,7 @@ export function ClmmDepthPanel({ poolAddress, ticker, pools }: ClmmDepthPanelPro
                   playTabTick();
                   setOrderUsd(sz);
                 }}
-                className={`rounded-full border px-2.5 py-0.5 text-[11px] transition-colors ${
+                className={`min-h-6 rounded-full border px-2.5 py-0.5 text-[11px] transition-colors ${
                   orderUsd === sz
                     ? "border-accent bg-accent text-accent-ink font-semibold"
                     : "border-line bg-bg-soft text-muted hover:text-fg"
@@ -252,11 +266,12 @@ export function ClmmDepthPanel({ poolAddress, ticker, pools }: ClmmDepthPanelPro
         <div className="space-y-2.5 rounded-control border border-line bg-surface p-3.5">
           <div className="flex items-center justify-between gap-2">
             <label htmlFor="clmm-cap-slider" className="inline-flex items-center gap-1.5 text-xs font-medium text-fg">
-              <SlidersHorizontal className="size-3.5 text-warn" />
+              <SlidersHorizontal className="size-3.5 text-warn" aria-hidden="true" />
               Max Slippage Cap (bps)
             </label>
             <input
               type="number"
+              aria-label="Max Slippage Cap in basis points"
               min={5}
               max={200}
               step={5}
@@ -286,7 +301,7 @@ export function ClmmDepthPanel({ poolAddress, ticker, pools }: ClmmDepthPanelPro
                   playTabTick();
                   setMaxSlippageBps(cap);
                 }}
-                className={`rounded-full border px-2.5 py-0.5 text-[11px] transition-colors ${
+                className={`min-h-6 rounded-full border px-2.5 py-0.5 text-[11px] transition-colors ${
                   maxSlippageBps === cap
                     ? "border-accent bg-accent text-accent-ink font-semibold"
                     : "border-line bg-bg-soft text-muted hover:text-fg"

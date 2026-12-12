@@ -262,6 +262,7 @@ export function PineCodeEditor({
             ref={fileInputRef}
             type="file"
             accept=".pine"
+            aria-label="Import TradingView Pine Script file"
             className="hidden"
             onChange={(e) => {
               const file = e.target.files?.[0];
@@ -435,7 +436,7 @@ export function PineCodeEditor({
               playTabTick();
               setDiagnosticsOpen(true);
             }}
-            className={`inline-flex cursor-pointer items-center gap-1.5 font-medium transition-opacity hover:opacity-85 ${
+            className={`inline-flex min-h-6 cursor-pointer items-center gap-1.5 font-medium transition-opacity hover:opacity-85 ${
               lintReport.blocksLiveGate || compileErrors.length > 0
                 ? "text-danger"
                 : lintReport.warningCount > 0

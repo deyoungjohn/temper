@@ -24,30 +24,30 @@ export function MarketingFooter() {
 
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wider text-fg">Product</h3>
-            <ul className="mt-3 space-y-2 text-xs text-muted">
-              <li><Link href="/app" className="hover:text-fg">Terminal</Link></li>
-              <li><Link href="/demo" className="hover:text-fg">Interactive Demo</Link></li>
-              <li><Link href="/app/markets" className="hover:text-fg">Equity Markets</Link></li>
-              <li><Link href="/app/firewall" className="hover:text-fg">Risk Firewall</Link></li>
+            <ul className="mt-3 space-y-1 text-xs text-muted">
+              <li><Link href="/app" className="inline-flex min-h-6 items-center hover:text-fg">Terminal</Link></li>
+              <li><Link href="/demo" className="inline-flex min-h-6 items-center hover:text-fg">Interactive Demo</Link></li>
+              <li><Link href="/app/markets" className="inline-flex min-h-6 items-center hover:text-fg">Equity Markets</Link></li>
+              <li><Link href="/app/firewall" className="inline-flex min-h-6 items-center hover:text-fg">Risk Firewall</Link></li>
             </ul>
           </div>
 
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wider text-fg">Traders</h3>
-            <ul className="mt-3 space-y-2 text-xs text-muted">
-              <li><Link href="/for-traders" className="hover:text-fg">Why Temper</Link></li>
-              <li><Link href="/app/strategies" className="hover:text-fg">Pine Presets</Link></li>
-              <li><Link href="/app/passports" className="hover:text-fg">Strategy Passports</Link></li>
+            <ul className="mt-3 space-y-1 text-xs text-muted">
+              <li><Link href="/for-traders" className="inline-flex min-h-6 items-center hover:text-fg">Why Temper</Link></li>
+              <li><Link href="/app/strategies" className="inline-flex min-h-6 items-center hover:text-fg">Pine Presets</Link></li>
+              <li><Link href="/app/passports" className="inline-flex min-h-6 items-center hover:text-fg">Strategy Passports</Link></li>
             </ul>
           </div>
 
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wider text-fg">Docs</h3>
-            <ul className="mt-3 space-y-2 text-xs text-muted">
-              <li><Link href="/docs" className="hover:text-fg">Architecture</Link></li>
-              <li><Link href="/docs#gate" className="hover:text-fg">Preflight Gate</Link></li>
-              <li><Link href="/docs#memo" className="hover:text-fg">SPL Memo v2</Link></li>
-              <li><Link href="/app/settings" className="hover:text-fg">Settings</Link></li>
+            <ul className="mt-3 space-y-1 text-xs text-muted">
+              <li><Link href="/docs" className="inline-flex min-h-6 items-center hover:text-fg">Architecture</Link></li>
+              <li><Link href="/docs#gate" className="inline-flex min-h-6 items-center hover:text-fg">Preflight Gate</Link></li>
+              <li><Link href="/docs#memo" className="inline-flex min-h-6 items-center hover:text-fg">SPL Memo v2</Link></li>
+              <li><Link href="/app/settings" className="inline-flex min-h-6 items-center hover:text-fg">Settings</Link></li>
             </ul>
           </div>
         </div>

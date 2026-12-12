@@ -463,7 +463,7 @@ function SidebarBody({
         />
       )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:none]">
+      <nav aria-label="Primary" className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:none]">
         {matches.length === 0 ? (
           <p key={term} className="animate-fade-in px-3 py-2 text-xs text-muted">
             No page matches your search.
@@ -477,7 +477,7 @@ function SidebarBody({
             animate={Boolean(term)}
           />
         )}
-      </div>
+      </nav>
 
       <div className="flex flex-col gap-1.5">
         <ThemeToggle
@@ -486,7 +486,9 @@ function SidebarBody({
           showLabel={!collapsed}
           className={collapsed ? "mx-auto" : undefined}
         />
-        <ShellNav items={FOOTER_NAV} collapsed={collapsed} onNavigate={onNavigate} />
+        <nav aria-label="Resources">
+          <ShellNav items={FOOTER_NAV} collapsed={collapsed} onNavigate={onNavigate} />
+        </nav>
         <div className="mt-1">
           <SolanaWalletMenu collapsed={collapsed} onNavigate={onNavigate} />
         </div>

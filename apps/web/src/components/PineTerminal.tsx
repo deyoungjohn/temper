@@ -16,7 +16,6 @@ import { TemperChart } from "./TemperChart";
 import { PineCodeEditor } from "./PineCodeEditor";
 import { PreFlightGatePanel } from "./PreFlightGatePanel";
 import { ShadowWebhookPanel } from "./ShadowWebhookPanel";
-import { DeployLiveBotPanel } from "./DeployLiveBotPanel";
 import { MorphSelect } from "./motion/morph-select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./motion/tabs";
 import { MotionPagination } from "./motion/pagination";
@@ -516,12 +515,12 @@ export function PineTerminal({
               </div>
             </div>
 
-            {workerDurationMs !== null && (
-              <div className="mt-2 flex items-center justify-between border-t border-line pt-1.5 text-[11px] text-muted">
-                <span>Issuer: {selectedPool.issuer ?? "xStocks"} · {selectedPool.dex}</span>
-                <span className="tabular-nums">Worker replay: {workerDurationMs}ms</span>
-              </div>
-            )}
+            <div className="mt-2 flex items-center justify-between border-t border-line pt-1.5 text-[11px] text-muted">
+              <span>Issuer: {selectedPool.issuer ?? "xStocks"} · {selectedPool.dex}</span>
+              <span className="tabular-nums">
+                {workerDurationMs !== null ? `Worker replay: ${workerDurationMs}ms` : "Worker replay: ready"}
+              </span>
+            </div>
           </div>
         )}
       </div>
@@ -624,10 +623,6 @@ export function PineTerminal({
                 {execResult?.trades.length ?? 0}
               </span>
             </TabsTrigger>
-            <TabsTrigger value="automate" className="gap-1.5 px-3 py-1.5 text-xs">
-              <span className="h-2 w-2 rounded-full bg-accent" />
-              Automated Trading
-            </TabsTrigger>
             <TabsTrigger value="shadow" className="gap-1.5 px-3 py-1.5 text-xs">
               <span className="h-2 w-2 rounded-full bg-preview" />
               Shadow &amp; Webhook
@@ -652,7 +647,7 @@ export function PineTerminal({
               </div>
             ) : (
               (() => {
-                const ordered = [...execResult.trades].reverse();
+                const ordered = execResult.trades.toReversed();
                 const pageSize = 10;
                 const safePage = Math.min(
                   fillsPage,
@@ -664,15 +659,21 @@ export function PineTerminal({
                 );
                 return (
                   <div className="space-y-3">
-                    <div className="overflow-x-auto rounded-control border border-line">
+                    <div
+                      tabIndex={0}
+                      role="region"
+                      aria-label="Simulated trade fills"
+                      className="overflow-x-auto rounded-control border border-line"
+                    >
                       <table className="w-full text-left text-xs">
+                        <caption className="sr-only">Simulated trade fills</caption>
                         <thead className="border-b border-line bg-bg-soft text-[11px] uppercase text-muted">
                           <tr>
-                            <th className="px-4 py-2.5">Side</th>
-                            <th className="px-4 py-2.5">Entry UTC</th>
-                            <th className="px-4 py-2.5 text-right">Entry Px</th>
-                            <th className="px-4 py-2.5 text-right">Exit Px</th>
-                            <th className="px-4 py-2.5 text-right">PnL</th>
+                            <th scope="col" className="px-4 py-2.5">Side</th>
+                            <th scope="col" className="px-4 py-2.5">Entry UTC</th>
+                            <th scope="col" className="px-4 py-2.5 text-right">Entry Px</th>
+                            <th scope="col" className="px-4 py-2.5 text-right">Exit Px</th>
+                            <th scope="col" className="px-4 py-2.5 text-right">PnL</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-line">
@@ -712,23 +713,6 @@ export function PineTerminal({
                 );
               })()
             )}
-          </TabsContent>
-
-          <TabsContent value="automate">
-            <DeployLiveBotPanel
-              source={source}
-              strategyName={
-                importedFileName ??
-                PINE_PRESETS.find((p) => p.id === selectedPresetId)?.name ??
-                "Custom Pine Strategy"
-              }
-              ticker={selectedPool.ticker}
-              poolAddress={selectedPoolAddress}
-              timeframe={timeframe}
-              gateEval={gateEval}
-              scriptEditedSincePass={scriptEditedSincePass}
-              lintBlocked={lintReport.blocksLiveGate}
-            />
           </TabsContent>
 
           <TabsContent value="shadow">

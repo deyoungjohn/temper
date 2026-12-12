@@ -155,24 +155,32 @@ can_trade = is_us_session and vol_ok`}
             <Scale className="h-3.5 w-3.5" />
             Workflow Comparison
           </div>
-          <h2 className="mt-2 text-2xl font-semibold tracking-tight text-fg">
+          <h2 id="workflow-comparison-heading" className="mt-2 text-2xl font-semibold tracking-tight text-fg">
             Naive Backtest vs. Temper Gate
           </h2>
 
-          <div className="mt-6 overflow-x-auto rounded-xl border border-line bg-surface shadow-card">
+          <div
+            tabIndex={0}
+            role="region"
+            aria-labelledby="workflow-comparison-heading"
+            className="mt-6 overflow-x-auto rounded-xl border border-line bg-surface shadow-card"
+          >
             <table className="w-full text-left text-sm">
+              <caption className="sr-only">
+                Comparison between a naive 24/7 Pine Script backtest and the Temper gated pipeline
+              </caption>
               <thead className="border-b border-line bg-bg/60 text-xs uppercase tracking-wider text-muted">
                 <tr>
-                  <th className="px-5 py-3.5 font-medium">Dimension</th>
-                  <th className="px-5 py-3.5 font-medium">
+                  <th scope="col" className="px-5 py-3.5 font-medium">Dimension</th>
+                  <th scope="col" className="px-5 py-3.5 font-medium">
                     <span className="inline-flex items-center gap-1.5">
-                      <AlertTriangle className="h-3.5 w-3.5" />
+                      <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
                       Naive 24/7 Script
                     </span>
                   </th>
-                  <th className="px-5 py-3.5 font-medium text-fg">
+                  <th scope="col" className="px-5 py-3.5 font-medium text-fg">
                     <span className="inline-flex items-center gap-1.5">
-                      <ShieldCheck className="h-3.5 w-3.5" />
+                      <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                       Temper Gated Pipeline
                     </span>
                   </th>
@@ -181,7 +189,9 @@ can_trade = is_us_session and vol_ok`}
               <tbody className="divide-y divide-line">
                 {COMPARISON_ROWS.map((row) => (
                   <tr key={row.dimension} className="align-top">
-                    <td className="px-5 py-4 font-medium text-fg">{row.dimension}</td>
+                    <th scope="row" className="px-5 py-4 font-medium text-fg">
+                      {row.dimension}
+                    </th>
                     <td className="px-5 py-4 text-xs leading-relaxed text-muted">
                       {row.naive}
                     </td>

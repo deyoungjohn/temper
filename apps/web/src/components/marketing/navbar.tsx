@@ -32,7 +32,7 @@ export function MarketingNavbar() {
           </span>
         </Link>
 
-        <nav aria-label="Primary navigation" className="hidden md:block">
+        <nav aria-label="Primary" className="hidden md:block">
           <Tabs
             sound
             variant="pill"

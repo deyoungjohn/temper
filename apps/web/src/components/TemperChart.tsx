@@ -69,7 +69,7 @@ function IndicatorSwitch({
         playTabTick();
         onToggle();
       }}
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+      className={`inline-flex min-h-6 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors ${
         checked
           ? "border-line bg-surface-2 text-fg"
           : "border-line bg-bg-soft/70 text-muted hover:text-fg"
@@ -415,7 +415,11 @@ export function TemperChart({
         />
       </div>
 
-      <div ref={mainContainerRef} className="w-full" />
+      <div
+        ref={mainContainerRef}
+        className="w-full"
+        style={{ minHeight: showBasisPane ? 330 : 450 }}
+      />
 
       {showBasisPane && (
         <>
@@ -423,7 +427,7 @@ export function TemperChart({
             <span>Cross-Venue Basis Spread (bps vs. ±75 bps Firewall)</span>
             <span className="normal-case tracking-normal">Solana Onchain Telemetry</span>
           </div>
-          <div ref={basisContainerRef} className="w-full" />
+          <div ref={basisContainerRef} className="w-full" style={{ minHeight: 120 }} />
         </>
       )}
     </div>

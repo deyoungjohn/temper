@@ -77,7 +77,7 @@ export function CopyableHash({
         onClick={handleCopy}
         aria-label={copied ? "Copied" : label}
         title={copied ? "Copied!" : `Copy ${value}`}
-        className="inline-flex size-5 shrink-0 items-center justify-center rounded border border-line bg-surface-2/80 text-muted transition-colors hover:border-line-strong hover:text-fg"
+        className="inline-flex size-6 shrink-0 items-center justify-center rounded border border-line bg-surface-2/80 text-muted transition-colors hover:border-line-strong hover:text-fg"
       >
         {copied ? (
           <Check className="size-3 text-success" aria-hidden="true" />

@@ -105,8 +105,9 @@ export function StrategiesTable({ rows }: { rows: StrategyRegistryRow[] }) {
               <div className="w-16 shrink-0 text-right">
                 <Link
                   href="/app/backtester"
+                  aria-label={`Load ${row.name}`}
                   onClick={(e) => e.stopPropagation()}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-fg underline-offset-4 transition-colors hover:text-accent hover:underline"
+                  className="inline-flex min-h-6 items-center gap-1 px-1.5 text-xs font-medium text-fg underline-offset-4 transition-colors hover:text-accent hover:underline"
                 >
                   Load
                 </Link>
