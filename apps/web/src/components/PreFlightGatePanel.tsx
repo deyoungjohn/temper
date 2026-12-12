@@ -29,9 +29,9 @@ export function PreFlightGatePanel({
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
         <div>
           <div className="flex items-center gap-2.5">
-            <h3 className="text-sm font-semibold text-fg">
+            <h2 className="text-sm font-semibold text-fg">
               Dual-Window Preflight Gate (70% Dev / 30% Unseen Holdout)
-            </h3>
+            </h2>
             {evaluation || scriptEditedSincePass ? (
               <span
                 className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
@@ -123,14 +123,20 @@ export function PreFlightGatePanel({
           </div>
 
           {/* 7-Criteria Scorecard */}
-          <div className="overflow-x-auto rounded-lg border border-line">
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label="Preflight gate 7-criteria scorecard"
+            className="overflow-x-auto rounded-lg border border-line"
+          >
             <table className="w-full text-left text-xs">
+              <caption className="sr-only">Preflight gate 7-criteria scorecard</caption>
               <thead className="border-b border-line bg-bg/70 text-[11px] uppercase text-muted">
                 <tr>
-                  <th className="px-3 py-2">Criterion</th>
-                  <th className="px-3 py-2 text-right">Actual</th>
-                  <th className="px-3 py-2 text-right">Limit</th>
-                  <th className="px-3 py-2 text-right">Status</th>
+                  <th scope="col" className="px-3 py-2">Criterion</th>
+                  <th scope="col" className="px-3 py-2 text-right">Actual</th>
+                  <th scope="col" className="px-3 py-2 text-right">Limit</th>
+                  <th scope="col" className="px-3 py-2 text-right">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">

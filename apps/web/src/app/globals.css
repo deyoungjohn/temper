@@ -5,6 +5,7 @@
 @tailwind utilities;
 
 :root {
+  color-scheme: light;
   /* TradingView Light Theme — Crisp Porcelain + Electric Blue + Bull/Bear Accents */
   --bg: #ffffff;
   --bg-soft: #f0f3fa;
@@ -48,9 +49,15 @@
   --control-radius: 8px;
   --card-radius: 12px;
   --card-shadow: 0 2px 10px rgba(19, 23, 34, 0.05);
+  --scrollbar-thumb: #b2b5be;
+  --scrollbar-track: #f0f3fa;
+
+  accent-color: var(--accent);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
 :root[data-theme="dark"] {
+  color-scheme: dark;
   /* True Obsidian Dark Theme — Carbon #09090B canvas + Elevated #121215 cards */
   --bg: #09090b;
   --bg-soft: #0e0e11;
@@ -91,6 +98,8 @@
   --scrim: rgba(0, 0, 0, 0.8);
 
   --card-shadow: 0 8px 28px rgba(0, 0, 0, 0.48);
+  --scrollbar-thumb: #3a3a44;
+  --scrollbar-track: #0e0e11;
 }
 
 html {

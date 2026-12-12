@@ -329,7 +329,7 @@ export function GlassSearch({
             }}
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
-            className="min-w-0 flex-1 bg-transparent text-xs text-fg placeholder:text-muted/80 focus:outline-none"
+            className="h-full min-w-0 flex-1 bg-transparent text-xs text-fg placeholder:text-muted/80 focus:outline-none"
           />
 
           {hasQuery && (
@@ -341,7 +341,7 @@ export function GlassSearch({
                 innerInputRef.current?.focus();
               }}
               aria-label="Clear search"
-              className="grid size-5 shrink-0 place-items-center rounded-full bg-white/10 text-muted transition hover:bg-white/20 hover:text-fg"
+              className="grid size-6 shrink-0 place-items-center rounded-full bg-white/10 text-muted transition hover:bg-white/20 hover:text-fg"
             >
               <X className="size-3" />
             </button>

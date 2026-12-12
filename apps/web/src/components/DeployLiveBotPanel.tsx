@@ -297,10 +297,10 @@ export function DeployLiveBotPanel({
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <Bot className="size-4 text-accent" />
-              <h3 className="text-sm font-semibold text-fg">
+              <Bot className="size-4 text-accent" aria-hidden="true" />
+              <h2 className="text-sm font-semibold text-fg">
                 Automated Trading &amp; Onchain Risk Firewall
-              </h3>
+              </h2>
               <span
                 className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                   preflightUnlocked
@@ -530,9 +530,9 @@ export function DeployLiveBotPanel({
       {/* Active Automated Bots & Execution Receipts */}
       <div className="rounded-xl border border-line bg-surface p-4">
         <div className="mb-3 flex items-center justify-between">
-          <h4 className="text-xs font-semibold uppercase tracking-wide text-muted">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
             Deployed Bots &amp; Live Executions ({bots.length})
-          </h4>
+          </h3>
         </div>
 
         {loadingBots ? (

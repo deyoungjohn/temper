@@ -182,6 +182,7 @@ export function TerminalWorkspace({
                   ref={fileInputRef}
                   type="file"
                   accept=".pine"
+                  aria-label="Upload Pine Script file"
                   className="hidden"
                   onChange={(e) => {
                     const f = e.target.files?.[0] ?? null;

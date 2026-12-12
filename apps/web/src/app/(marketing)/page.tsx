@@ -364,7 +364,7 @@ export default function LandingPage() {
               {/* Expo inline blue link (#0d74ce) — never a blue button */}
               <Link
                 href="/for-traders"
-                className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-link underline-offset-4 hover:underline"
+                className="mt-6 inline-flex min-h-6 items-center gap-1.5 text-sm font-medium text-link underline-offset-4 hover:underline"
               >
                 Read the trader breakdown
               </Link>
@@ -433,7 +433,7 @@ export default function LandingPage() {
             </div>
             <Link
               href="/app/markets"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-link underline-offset-4 hover:underline"
+              className="inline-flex min-h-6 items-center gap-1.5 text-xs font-medium text-link underline-offset-4 hover:underline"
             >
               Inspect live CLMM depth
             </Link>
