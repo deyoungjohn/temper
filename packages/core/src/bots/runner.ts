@@ -246,7 +246,13 @@ export async function executeBotTick(
     const policyPda = new PublicKey(bot.policyPda);
     const inputMintPk = new PublicKey(bot.inputMint);
     const outputMintPk = new PublicKey(bot.outputMint);
-    const attestedAtUnix = BigInt(Math.floor(Date.now() / 1000));
+    const slot = await connection.getSlot("confirmed");
+    const clusterTime = await connection.getBlockTime(slot).catch(() => null);
+    const attestedAtUnix = BigInt(
+      typeof clusterTime === "number" && clusterTime > 0
+        ? clusterTime
+        : Math.floor(Date.now() / 1000)
+    );
 
     const ed25519Ix = createCoinGeckoAttestationInstruction({
       oracleKeypair,
