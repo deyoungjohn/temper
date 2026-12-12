@@ -17,6 +17,8 @@ function finite(v: number | undefined | null): number {
 
 function toPineTimeframe(tf: string | undefined): string {
   switch (tf) {
+    case "5m":
+      return "5";
     case "15m":
       return "15";
     case "1h":

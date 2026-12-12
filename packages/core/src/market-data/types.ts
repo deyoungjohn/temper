@@ -1,4 +1,4 @@
-export type OhlcvTimeframe = "15m" | "1h" | "1d";
+export type OhlcvTimeframe = "5m" | "15m" | "1h" | "1d";
 
 export type MarketRegime = "US_MARKET_HOURS" | "EXTENDED_HOURS" | "WEEKEND_CLOSED";
 

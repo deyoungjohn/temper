@@ -244,7 +244,7 @@ export function recordPassportAnchorSignature(
 
 export async function mintPassportFromGate(params: {
   name: string;
-  timeframe: "15m" | "1h" | "1d";
+  timeframe: "5m" | "15m" | "1h" | "1d";
   evaluation: GateEvaluationResult;
   signalPriceUsd: number;
   basisBps: number;

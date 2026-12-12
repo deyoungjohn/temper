@@ -25,7 +25,7 @@ const createBotSchema = z.object({
   name: z.string().trim().min(2).max(80),
   ownerWallet: z.string().trim().regex(SOLANA_PUBKEY_RE),
   poolAddress: z.string().trim().regex(SOLANA_PUBKEY_RE),
-  timeframe: z.enum(["15m", "1h", "1d"]).default("1h"),
+  timeframe: z.enum(["5m", "15m", "1h", "1d"]).default("1h"),
   fundingAsset: z.enum(["SOL", "USDC"]).default("SOL"),
   orderUsd: z.number().min(1).max(10_000),
   maxOrderUsd: z.number().min(1).max(25_000),

@@ -399,6 +399,7 @@ export function PineTerminal({
                 onValueChange={(tf) => handleMarketChange(selectedPoolAddress, tf as OhlcvTimeframe)}
               >
                 <TabsList>
+                  <TabsTrigger value="5m" className="px-2.5 py-1 text-xs">5m</TabsTrigger>
                   <TabsTrigger value="15m" className="px-2.5 py-1 text-xs">15m</TabsTrigger>
                   <TabsTrigger value="1h" className="px-2.5 py-1 text-xs">1h</TabsTrigger>
                   <TabsTrigger value="1d" className="px-2.5 py-1 text-xs">1d</TabsTrigger>

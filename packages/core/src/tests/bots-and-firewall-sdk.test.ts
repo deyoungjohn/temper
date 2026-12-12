@@ -27,6 +27,15 @@ import {
 const NVDAX_MINT = new PublicKey("Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh");
 const FAKE_BLOCKHASH = "11111111111111111111111111111111";
 
+test("NVDAx 5m DCA (Live Test) preset passes static linter cleanly and recommends 5m timeframe", () => {
+  const preset = getPinePresetById("nvdax-5m-dca-test");
+  assert.ok(preset, "nvdax-5m-dca-test preset must exist");
+  assert.equal(preset.recommendedTimeframe, "5m");
+  const report = lintPineScript(preset.source);
+  assert.equal(report.blocksLiveGate, false);
+  assert.equal(report.errorCount, 0);
+});
+
 test("NVDAx Hourly DCA preset passes static linter cleanly", () => {
   const preset = getPinePresetById("nvdax-hourly-dca");
   assert.ok(preset, "nvdax-hourly-dca preset must exist");

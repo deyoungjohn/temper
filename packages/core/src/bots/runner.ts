@@ -189,6 +189,14 @@ export async function executeBotTick(
   });
 
   const latestBarTime = candles[candles.length - 1]?.time ?? 0;
+  if (!options.force && bot.lastBarTimeSec && latestBarTime > 0 && latestBarTime <= bot.lastBarTimeSec) {
+    return makeRecord({
+      status: "SKIPPED",
+      basisBps: absBasisBps,
+      reason: "Waiting for next candle close before evaluating again.",
+    });
+  }
+
   const hasNewOpenEntry =
     Boolean(evalRes.openPosition) ||
     (evalRes.trades.length > 0 &&
@@ -330,6 +338,7 @@ export async function executeBotTick(
     basisBps: absBasisBps,
     reason: `Simulated ${bot.fundingAsset} -> ${bot.ticker} DCA fill within ±${bot.maxBasisBps} bps CoinGecko attestation.`,
   });
+  updateBotStatus(bot.id, { lastEvaluatedAt: nowIso, lastBarTimeSec: latestBarTime }, options.storePath);
   appendBotExecution(bot.id, simRec, options.storePath);
   return simRec;
 }

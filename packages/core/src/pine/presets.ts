@@ -45,6 +45,22 @@ if ta.crossunder(fast, slow)
 `,
   },
   {
+    id: "nvdax-5m-dca-test",
+    name: "NVDAx 5m DCA (Live Test)",
+    description:
+      "Fast 5-minute continuous accumulation preset for live onchain firewall testing — enters on every 5m bar close with a 6% protective stop and 6% take-profit.",
+    expectedLintStatus: "CLEAN",
+    recommendedTimeframe: "5m",
+    source: `//@version=5
+strategy("NVDAx 5m DCA (Live Test)", overlay=true, initial_capital=1000, default_qty_type=strategy.percent_of_equity, default_qty_value=25)
+refMa = ta.ema(close, 5)
+plot(refMa, "5 EMA Reference", color=color.new(#2962ff, 0))
+if close > 0 and strategy.position_size == 0
+    strategy.entry("DCA_5m", strategy.long)
+    strategy.exit("DCA_5m_Exit", from_entry="DCA_5m", stop=close * 0.94, limit=close * 1.06)
+`,
+  },
+  {
     id: "nvdax-hourly-dca",
     name: "NVDAx Hourly DCA (US Market Hours)",
     description:
