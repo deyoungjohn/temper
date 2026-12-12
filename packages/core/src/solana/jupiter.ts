@@ -84,6 +84,7 @@ export async function fetchJupiterQuote(params: {
   outputMint: string;
   amountBaseUnits: number;
   slippageBps?: number;
+  maxAccounts?: number;
   jupiterBaseUrl?: string;
   fetchFn?: typeof fetch;
 }): Promise<JupiterQuoteResponse> {
@@ -99,6 +100,7 @@ export async function fetchJupiterQuote(params: {
     outputMint: params.outputMint,
     amount: String(Math.max(1, Math.round(params.amountBaseUnits))),
     slippageBps: String(slippage),
+    ...(params.maxAccounts ? { maxAccounts: String(params.maxAccounts) } : {}),
   });
   const url = `${endpoint}?${qs.toString()}`;
 
@@ -115,6 +117,7 @@ export async function fetchJupiterQuote(params: {
 export async function fetchJupiterSwapInstructions(params: {
   quoteResponse: JupiterQuoteResponse;
   userPublicKey: string;
+  wrapAndUnwrapSol?: boolean;
   jupiterBaseUrl?: string;
   fetchFn?: typeof fetch;
 }): Promise<JupiterSwapInstructionsResponse> {
@@ -128,7 +131,7 @@ export async function fetchJupiterSwapInstructions(params: {
     body: JSON.stringify({
       quoteResponse: params.quoteResponse,
       userPublicKey: params.userPublicKey,
-      wrapAndUnwrapSol: true,
+      wrapAndUnwrapSol: params.wrapAndUnwrapSol ?? true,
       dynamicComputeUnitLimit: true,
     }),
   });

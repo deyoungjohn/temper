@@ -433,7 +433,7 @@ export async function buildAtomicFirewallSwapTransaction(params: {
   ed25519AttestationIx: TransactionInstruction;
   firewallVerifyIx: TransactionInstruction;
   swapInstructions: JupiterSwapInstructionsResponse;
-  receipt: TemperMemoReceipt;
+  receipt?: TemperMemoReceipt | null;
 }): Promise<VersionedTransaction> {
   const instructions: TransactionInstruction[] = [];
 
@@ -452,7 +452,9 @@ export async function buildAtomicFirewallSwapTransaction(params: {
     instructions.push(deserializeJupIx(params.swapInstructions.cleanupInstruction));
   }
 
-  instructions.push(buildMemoInstruction(params.receipt, params.payer));
+  if (params.receipt) {
+    instructions.push(buildMemoInstruction(params.receipt, params.payer));
+  }
 
   const lookupTables: AddressLookupTableAccount[] = [];
   for (const addr of params.swapInstructions.addressLookupTableAddresses ?? []) {

@@ -3,7 +3,6 @@ import { Connection, Keypair, PublicKey, TransactionMessage, VersionedTransactio
 import { ALLOWLISTED_ALL_MINTS } from "../firewall/guard.js";
 import { MarketDataClient } from "../market-data/client.js";
 import { findVerifiedPool } from "../market-data/registry.js";
-import { createCompactMemoReceipt } from "../solana/memo.js";
 import { runPineBacktest } from "../pine/runner.js";
 import {
   buildAtomicFirewallSwapTransaction,
@@ -227,6 +226,7 @@ export async function executeBotTick(
       outputMint: bot.outputMint,
       amountBaseUnits: Number(inputAmountBase),
       slippageBps: Math.min(100, bot.maxBasisBps),
+      maxAccounts: 24,
     });
     estimatedOutputUi = Number(quote.outAmount) / Math.pow(10, outputDecimals);
   } catch {
@@ -277,6 +277,7 @@ export async function executeBotTick(
     const swapIxs = await fetchJupiterSwapInstructions({
       quoteResponse: quote,
       userPublicKey: delegateKeypair.publicKey.toBase58(),
+      wrapAndUnwrapSol: false,
     });
 
     const tx = await buildAtomicFirewallSwapTransaction({
@@ -285,18 +286,7 @@ export async function executeBotTick(
       ed25519AttestationIx: ed25519Ix,
       firewallVerifyIx: firewallIx,
       swapInstructions: swapIxs,
-      receipt: createCompactMemoReceipt({
-        pool: bot.poolAddress,
-        scriptSha256: bot.scriptSha256,
-        gatePassId: bot.id,
-        thresholdsFingerprint: bot.policyPda,
-        signalPriceUsd: outputSpotUsd,
-        simPriceUsd: basis.solanaPoolPriceUsd > 0 ? basis.solanaPoolPriceUsd : outputSpotUsd,
-        jupPriceUsd: estimatedOutputUi > 0 ? bot.orderUsd / estimatedOutputUi : outputSpotUsd,
-        dragBps: absBasisBps,
-        basisBps: absBasisBps,
-        mode: "auto",
-      }),
+      receipt: null,
     });
 
     tx.sign([delegateKeypair]);
