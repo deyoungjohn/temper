@@ -7,7 +7,7 @@ import type {
   StrategyPassportRecord,
   XStockPoolConfig,
 } from "@temper/core";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/motion/tabs";
+import { MorphingTabs, type MorphingTabsItem } from "@/components/motion/morphing-tabs";
 import { PineTerminal } from "@/components/PineTerminal";
 import { SectionCard } from "@/components/shell/section-card";
 import {
@@ -39,32 +39,14 @@ export function BacktesterWorkspace({
   strategyRows,
   passports,
 }: BacktesterWorkspaceProps) {
-  return (
-    <Tabs defaultValue={initialTab} sound variant="segment" className="space-y-4">
-      <div className="flex justify-center">
-        <TabsList className="inline-flex flex-wrap rounded-2xl p-1">
-          <TabsTrigger value="ide" className="gap-1.5 px-4 py-1.5 text-xs">
-            <FlaskConical className="size-3.5" aria-hidden="true" />
-            Pine IDE &amp; Replay
-          </TabsTrigger>
-          <TabsTrigger value="strategies" className="gap-1.5 px-4 py-1.5 text-xs">
-            <Code2 className="size-3.5" aria-hidden="true" />
-            Strategies
-            <span className="rounded-full bg-surface-2 px-1.5 py-0.5 text-[10px] font-medium text-muted">
-              {strategyRows.length}
-            </span>
-          </TabsTrigger>
-          <TabsTrigger value="passports" className="gap-1.5 px-4 py-1.5 text-xs">
-            <BadgeCheck className="size-3.5" aria-hidden="true" />
-            Passports
-            <span className="rounded-full bg-surface-2 px-1.5 py-0.5 text-[10px] font-medium text-muted">
-              {passports.length}
-            </span>
-          </TabsTrigger>
-        </TabsList>
-      </div>
+  const userPassportsCount = passports.filter((p) => !p.seeded).length;
 
-      <TabsContent value="ide">
+  const tabItems: MorphingTabsItem[] = [
+    {
+      id: "ide",
+      label: "Pine IDE & Replay",
+      icon: <FlaskConical className="size-3.5" aria-hidden="true" />,
+      content: (
         <PineTerminal
           pools={pools}
           initialPoolAddress={initialPoolAddress}
@@ -72,9 +54,14 @@ export function BacktesterWorkspace({
           initialBasis={initialBasis}
           headerKpis={{ verifiedPoolCount }}
         />
-      </TabsContent>
-
-      <TabsContent value="strategies">
+      ),
+    },
+    {
+      id: "strategies",
+      label: "Strategies",
+      icon: <Code2 className="size-3.5" aria-hidden="true" />,
+      badge: strategyRows.length,
+      content: (
         <SectionCard
           icon={Code2}
           title="Preset Strategy Registry"
@@ -82,9 +69,14 @@ export function BacktesterWorkspace({
         >
           <StrategiesTable rows={strategyRows} />
         </SectionCard>
-      </TabsContent>
-
-      <TabsContent value="passports">
+      ),
+    },
+    {
+      id: "passports",
+      label: "Passports",
+      icon: <BadgeCheck className="size-3.5" aria-hidden="true" />,
+      badge: userPassportsCount,
+      content: (
         <SectionCard
           icon={BadgeCheck}
           title="Verified Strategy Passports & Solana Blinks"
@@ -92,7 +84,16 @@ export function BacktesterWorkspace({
         >
           <PassportsTable passports={passports} />
         </SectionCard>
-      </TabsContent>
-    </Tabs>
+      ),
+    },
+  ];
+
+  return (
+    <MorphingTabs
+      items={tabItems}
+      defaultValue={initialTab}
+      ariaLabel="Backtester sections"
+      sound
+    />
   );
 }

@@ -27,6 +27,7 @@ export default async function AppOverviewPage() {
   const bots = listPublicBots();
   const passports = listPassports();
   const activeBotsCount = bots.filter((b) => b.status === "ACTIVE").length;
+  const userPassportsCount = passports.filter((p) => !p.seeded).length;
   const curatedEquitiesCount = CURATED_EQUITY_POOLS.length;
   const presetsCount = PINE_PRESETS.length;
 
@@ -158,20 +159,20 @@ export default async function AppOverviewPage() {
         {/* Card 1: Terminal */}
         <section className="flex h-[288px] flex-col justify-between rounded-card border border-line bg-surface p-6 shadow-card transition-colors hover:border-accent/40">
           <div className="space-y-3">
-            <div className="flex items-center justify-between gap-3">
-              <span className="inline-flex items-center gap-2 rounded-full border border-accent/25 bg-accent/10 px-2.5 py-1 text-[11px] font-medium text-accent">
-                <Activity className="size-3.5" aria-hidden="true" />
-                Live Execution · Risk Firewall · Markets
-              </span>
-              <span className="text-xs font-medium text-muted tabular-nums">
-                {activeBotsCount} Active
-              </span>
-            </div>
-
             <div>
-              <h2 className="text-xl font-semibold tracking-[-0.02em] text-fg">
-                Terminal
-              </h2>
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-control border border-line bg-surface-2 text-accent">
+                    <Activity className="size-4" aria-hidden="true" />
+                  </span>
+                  <h2 className="text-xl font-semibold tracking-[-0.02em] text-fg">
+                    Terminal
+                  </h2>
+                </div>
+                <span className="text-xs font-medium text-muted tabular-nums">
+                  {activeBotsCount} Active
+                </span>
+              </div>
               <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-muted">
                 Deploy automated Pine Script bots funded in SOL or USDC, stress-test the onchain Risk Firewall, and inspect live CLMM equity depth.
               </p>
@@ -226,20 +227,20 @@ export default async function AppOverviewPage() {
         {/* Card 2: Backtester */}
         <section className="flex h-[288px] flex-col justify-between rounded-card border border-line bg-surface p-6 shadow-card transition-colors hover:border-accent/40">
           <div className="space-y-3">
-            <div className="flex items-center justify-between gap-3">
-              <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2 px-2.5 py-1 text-[11px] font-medium text-fg">
-                <Code2 className="size-3.5 text-accent" aria-hidden="true" />
-                Pine Script IDE · Preflight Gate · Passports
-              </span>
-              <span className="text-xs font-medium text-muted tabular-nums">
-                {passports.length} Passports
-              </span>
-            </div>
-
             <div>
-              <h2 className="text-xl font-semibold tracking-[-0.02em] text-fg">
-                Backtester
-              </h2>
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-control border border-line bg-surface-2 text-accent">
+                    <Code2 className="size-4" aria-hidden="true" />
+                  </span>
+                  <h2 className="text-xl font-semibold tracking-[-0.02em] text-fg">
+                    Backtester
+                  </h2>
+                </div>
+                <span className="text-xs font-medium text-muted tabular-nums">
+                  {userPassportsCount} Passports
+                </span>
+              </div>
               <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-muted">
                 Write or upload .pine scripts, replay 70/30 out-of-sample Solana candles in a Web Worker, pass the 7-Point Preflight Gate, and mint Passports.
               </p>
@@ -257,7 +258,7 @@ export default async function AppOverviewPage() {
               <div>
                 <div className="text-[11px] font-caption text-muted">Passports</div>
                 <div className="mt-0.5 text-sm font-semibold text-fg tabular-nums">
-                  {passports.length}
+                  {userPassportsCount}
                 </div>
               </div>
               <div>

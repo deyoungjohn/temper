@@ -115,8 +115,10 @@ export function DeployLiveBotPanel({
     return pubkey;
   };
 
+  const hasScript = source.trim().length > 0;
+
   const handleDeployBot = async () => {
-    if (deploying || lintBlocked) return;
+    if (deploying || lintBlocked || !hasScript) return;
     setErrorNotice(null);
     setStatusNotice(null);
     playTabTick();

@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Play, ShieldAlert, ShieldCheck, SlidersHorizontal, Trash2 } from "lucide-react";
+import { Fragment, useState } from "react";
+import { ChevronRight, Play, ShieldAlert, ShieldCheck, SlidersHorizontal, Trash2 } from "lucide-react";
 import type { FirewallDecision, GatePass, XStockPoolConfig } from "@temper/core";
 import { PINE_PRESETS } from "@temper/core/pine";
 import { formatFirewallReason } from "@/lib/ui-labels";
@@ -22,6 +22,7 @@ interface FirewallAuditEntry {
   tvlUsd: number;
   allowed: boolean;
   reason: string;
+  details: Array<{ label: string; detail: string }>;
   violationCount: number;
   memoBytes: number;
 }
@@ -103,6 +104,7 @@ export function FirewallWorkbench({
   const [latestMemo, setLatestMemo] = useState<{ json: string; bytes: number } | null>(null);
   const [auditLog, setAuditLog] = useState<FirewallAuditEntry[]>([]);
   const [logPage, setLogPage] = useState(1);
+  const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
 
   const selectedPool = pools.find((p) => p.poolAddress === poolAddress) ?? pools[0]!;
   const guardedSource = PINE_PRESETS[1]?.source ?? PINE_PRESETS[0]!.source;
@@ -165,11 +167,34 @@ export function FirewallWorkbench({
       );
 
       const violations = json.decision.violations ?? [];
+      const detailItems: Array<{ label: string; detail: string }> = json.decision.allowed
+        ? [
+            {
+              label: "Policy Check Passed",
+              detail:
+                json.memoBytes > 0
+                  ? `All pre-trade policy invariants cleared. Compact SPL Memo v2 receipt (${json.memoBytes} bytes) ready.`
+                  : "All pre-trade policy invariants cleared.",
+            },
+          ]
+        : violations.length > 0
+        ? violations.map((v) => ({
+            label: formatFirewallReason(v.reason),
+            detail: v.detail,
+          }))
+        : [
+            {
+              label: formatFirewallReason(json.decision.reason),
+              detail: json.decision.detail ?? "Blocked by Risk Firewall.",
+            },
+          ];
+
+      const blockedCount = Math.max(1, detailItems.length);
       const reasonSummary = json.decision.allowed
         ? "Allowed"
-        : violations.length > 1
-        ? `${violations.length} checks blocked (${violations.map((v) => formatFirewallReason(v.reason)).join(", ")})`
-        : formatFirewallReason(json.decision.reason);
+        : blockedCount === 1
+        ? "1 check blocked"
+        : `${blockedCount} checks blocked`;
 
       const entry: FirewallAuditEntry = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -186,7 +211,8 @@ export function FirewallWorkbench({
         tvlUsd: nextTvl,
         allowed: json.decision.allowed,
         reason: reasonSummary,
-        violationCount: violations.length,
+        details: detailItems,
+        violationCount: blockedCount,
         memoBytes: json.memoBytes,
       };
       setAuditLog((prev) => [entry, ...prev]);
@@ -507,42 +533,103 @@ export function FirewallWorkbench({
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-line text-[10px] uppercase tracking-wider text-muted">
                   <tr>
-                    <th className="py-2 pr-3">UTC</th>
-                    <th className="px-3 py-2">Pool</th>
-                    <th className="px-3 py-2 text-right">Notional</th>
-                    <th className="px-3 py-2 text-right">Basis</th>
-                    <th className="px-3 py-2 text-right">TVL</th>
-                    <th className="py-2 pl-3">Verdict</th>
+                    <th className="w-7 py-2 pr-1" aria-label="Expand row" />
+                    <th className="whitespace-nowrap py-2 pr-3">UTC</th>
+                    <th className="whitespace-nowrap px-3 py-2">Pool</th>
+                    <th className="whitespace-nowrap px-3 py-2 text-right">Notional</th>
+                    <th className="whitespace-nowrap px-3 py-2 text-right">Basis</th>
+                    <th className="whitespace-nowrap px-3 py-2 text-right">TVL</th>
+                    <th className="whitespace-nowrap py-2 pl-3 text-right">Verdict</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {visibleLog.map((row) => (
-                    <tr key={row.id} className="hover:bg-surface/60">
-                      <td className="py-2 pr-3 tabular-nums text-muted">{row.timeUtc}</td>
-                      <td className="px-3 py-2 font-semibold text-fg">{row.ticker}</td>
-                      <td className="px-3 py-2 text-right tabular-nums text-fg">
-                        ${row.notionalUsd.toLocaleString()}
-                      </td>
-                      <td className="px-3 py-2 text-right tabular-nums text-fg">
-                        {row.basisBps >= 0 ? "+" : ""}
-                        {row.basisBps} bps
-                      </td>
-                      <td className="px-3 py-2 text-right tabular-nums text-muted">
-                        ${(row.tvlUsd / 1000).toFixed(0)}K
-                      </td>
-                      <td className="py-2 pl-3">
-                        <span
-                          className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                            row.allowed
-                              ? "bg-success-bg text-success"
-                              : "bg-danger-bg text-danger"
-                          }`}
+                  {visibleLog.map((row) => {
+                    const isExpanded = expandedLogId === row.id;
+                    return (
+                      <Fragment key={row.id}>
+                        <tr
+                          role="button"
+                          tabIndex={0}
+                          aria-expanded={isExpanded}
+                          onClick={() => {
+                            playTabTick();
+                            setExpandedLogId((prev) => (prev === row.id ? null : row.id));
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              playTabTick();
+                              setExpandedLogId((prev) => (prev === row.id ? null : row.id));
+                            }
+                          }}
+                          className="cursor-pointer transition-colors hover:bg-surface/60"
                         >
-                          {row.reason}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
+                          <td className="py-2.5 pr-1 text-muted">
+                            <ChevronRight
+                              className={`size-3.5 transition-transform duration-150 ${
+                                isExpanded ? "rotate-90 text-fg" : ""
+                              }`}
+                              aria-hidden="true"
+                            />
+                          </td>
+                          <td className="whitespace-nowrap py-2.5 pr-3 tabular-nums text-muted">
+                            {row.timeUtc}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2.5 font-semibold text-fg">
+                            {row.ticker}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-fg">
+                            ${row.notionalUsd.toLocaleString()}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-fg">
+                            {row.basisBps >= 0 ? "+" : ""}
+                            {row.basisBps} bps
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-muted">
+                            ${(row.tvlUsd / 1000).toFixed(0)}K
+                          </td>
+                          <td className="whitespace-nowrap py-2.5 pl-3 text-right">
+                            <span
+                              className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                                row.allowed
+                                  ? "bg-success-bg text-success"
+                                  : "bg-danger-bg text-danger"
+                              }`}
+                            >
+                              {row.reason}
+                            </span>
+                          </td>
+                        </tr>
+                        {isExpanded ? (
+                          <tr className="bg-surface/40">
+                            <td colSpan={7} className="px-4 py-3">
+                              <ul className="space-y-1.5 text-xs">
+                                {row.details.map((item, idx) => (
+                                  <li
+                                    key={`${row.id}-detail-${idx}`}
+                                    className="flex items-start gap-2"
+                                  >
+                                    <span
+                                      className={`mt-1.5 size-1.5 shrink-0 rounded-full ${
+                                        row.allowed ? "bg-success" : "bg-danger"
+                                      }`}
+                                      aria-hidden="true"
+                                    />
+                                    <span className="leading-relaxed text-fg">
+                                      <strong className={row.allowed ? "text-success" : "text-danger"}>
+                                        {item.label}:
+                                      </strong>{" "}
+                                      <span className="text-muted">{item.detail}</span>
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </td>
+                          </tr>
+                        ) : null}
+                      </Fragment>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
