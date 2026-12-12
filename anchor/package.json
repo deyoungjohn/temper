@@ -1,0 +1,20 @@
+{
+  "name": "temper-firewall-anchor",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "test": "anchor test",
+    "build": "anchor build"
+  },
+  "dependencies": {
+    "@coral-xyz/anchor": "^0.31.0",
+    "@solana/web3.js": "^1.98.0"
+  },
+  "devDependencies": {
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^22.0.0",
+    "mocha": "^11.0.0",
+    "ts-mocha": "^10.0.0",
+    "typescript": "^5.7.0"
+  }
+}
