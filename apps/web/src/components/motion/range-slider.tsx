@@ -80,9 +80,9 @@ export function RangeSlider({
   // dots at the last whole step instead of drawing one past max.
   // Keep dot spacing spacious (~15-25 dots) on dense ranges so dots never crowd.
   const steps = Math.floor(Number(((max - min) / step).toFixed(6)));
-  const tickStride = steps > 24 ? Math.ceil(steps / 20) : 1;
+  const tickStride = steps > 20 ? Math.ceil(steps / 18) : 1;
   const ticks =
-    showTicks && steps > 0 && steps <= 50
+    showTicks && steps > 0
       ? Array.from({ length: steps + 1 }, (_, i) =>
           Number((min + i * step).toFixed(6))
         ).filter((_, i, arr) => i % tickStride === 0 || i === arr.length - 1)

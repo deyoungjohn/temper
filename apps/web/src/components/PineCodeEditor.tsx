@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import type { LintReport } from "@temper/core";
 import type { PineExecutionResult } from "@temper/core/pine";
+import { validatePineUploadFile } from "@/lib/pine-file-validation";
 import { playTabTick } from "@/lib/sound";
 
 interface PineCodeEditorProps {
@@ -126,6 +127,7 @@ export function PineCodeEditor({
   const [copied, setCopied] = useState(false);
   const [cursor, setCursor] = useState({ line: 1, col: 1 });
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
 
   const lines = useMemo(() => source.split("\n"), [source]);
   const highlightedLines = useMemo(
@@ -207,14 +209,17 @@ export function PineCodeEditor({
   }, [source]);
 
   const handleFileImport = async (file: File | null | undefined) => {
-    if (!file) return;
-    const text = await file.text();
-    if (!text.trim()) return;
+    setImportError(null);
+    const result = await validatePineUploadFile(file);
+    if (!result.ok || !result.content || !result.fileName) {
+      setImportError(result.error ?? "Invalid .pine file.");
+      return;
+    }
     playTabTick();
     if (onImportFile) {
-      onImportFile(text, file.name);
+      onImportFile(result.content, result.fileName);
     } else {
-      onChange(text);
+      onChange(result.content);
     }
   };
 
@@ -233,7 +238,7 @@ export function PineCodeEditor({
         const file = e.dataTransfer.files?.[0];
         if (file) void handleFileImport(file);
       }}
-      className="flex h-full min-h-[480px] flex-col overflow-hidden rounded-card border border-line bg-surface shadow-card"
+      className="flex h-[520px] max-h-[520px] min-h-0 flex-col overflow-hidden rounded-card border border-line bg-surface shadow-card lg:absolute lg:inset-0 lg:h-auto lg:max-h-none"
     >
       {/* IDE Tab Header */}
       <div className="flex items-center justify-between gap-2 border-b border-line bg-bg-soft/80 px-3 py-2">
@@ -256,7 +261,7 @@ export function PineCodeEditor({
           <input
             ref={fileInputRef}
             type="file"
-            accept=".pine,.txt"
+            accept=".pine"
             className="hidden"
             onChange={(e) => {
               const file = e.target.files?.[0];
@@ -310,6 +315,23 @@ export function PineCodeEditor({
           </span>
         </div>
       </div>
+
+      {importError ? (
+        <div className="flex items-center justify-between gap-2 border-b border-danger/30 bg-danger-bg px-3 py-2 text-[11px] text-danger">
+          <span className="flex items-center gap-1.5">
+            <ShieldAlert className="size-3.5 shrink-0" aria-hidden="true" />
+            <span>{importError}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setImportError(null)}
+            aria-label="Dismiss import error"
+            className="shrink-0 rounded p-0.5 text-danger/80 hover:text-danger"
+          >
+            <X className="size-3" />
+          </button>
+        </div>
+      ) : null}
 
       {/* Synchronized Gutter + Syntax-Highlighted Code Viewport (flex-1 stretches to match right column) */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden bg-bg">

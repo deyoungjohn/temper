@@ -2,8 +2,13 @@
 
 import { useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { Briefcase, Globe, Layers, Sparkles } from "lucide-react";
+import { Globe } from "lucide-react";
 import type { PoolSearchResult, XStockPoolConfig } from "@temper/core";
+import {
+  BackpackLogo,
+  PreStocksLogo,
+  XStocksLogo,
+} from "@/components/brand/issuer-logos";
 import { GlassSearch, type GlassSearchLayer } from "./ui/glass-search";
 
 export function MarketsGlassSearch({ pools }: { pools: readonly XStockPoolConfig[] }) {
@@ -17,7 +22,7 @@ export function MarketsGlassSearch({ pools }: { pools: readonly XStockPoolConfig
       {
         value: "xstocks",
         label: "xStocks",
-        icon: <Layers className="size-3.5 text-accent" />,
+        icon: <XStocksLogo className="size-3.5" />,
         items: xStocksPools.map((p) => ({
           value: p.poolAddress,
           label: `${p.ticker} · ${p.pairLabel}`,
@@ -29,7 +34,7 @@ export function MarketsGlassSearch({ pools }: { pools: readonly XStockPoolConfig
       {
         value: "backpack",
         label: "Backpack",
-        icon: <Briefcase className="size-3.5 text-preview" />,
+        icon: <BackpackLogo className="size-3.5" />,
         items: backpackPools.map((p) => ({
           value: p.poolAddress,
           label: `${p.ticker} · ${p.pairLabel}`,
@@ -41,7 +46,7 @@ export function MarketsGlassSearch({ pools }: { pools: readonly XStockPoolConfig
       {
         value: "prestocks",
         label: "PreStocks",
-        icon: <Sparkles className="size-3.5 text-warn" />,
+        icon: <PreStocksLogo className="size-3.5" />,
         items: preStocksPools.map((p) => ({
           value: p.poolAddress,
           label: `${p.ticker} · ${p.pairLabel}`,

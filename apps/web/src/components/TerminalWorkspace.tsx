@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   Activity,
   Bot,
+  FileCode2,
   Layers,
   Lock,
   ShieldAlert,
@@ -14,12 +15,13 @@ import {
 import type { GatePass, OhlcvTimeframe, XStockPoolConfig } from "@temper/core";
 import { lintPineScript } from "@temper/core/linter";
 import { PINE_PRESETS } from "@temper/core/pine";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/motion/tabs";
+import { MorphingTabs, type MorphingTabsItem } from "@/components/motion/morphing-tabs";
 import { MorphSelect } from "@/components/motion/morph-select";
 import { DeployLiveBotPanel } from "@/components/DeployLiveBotPanel";
 import { MarketsWorkspaceTabs } from "@/components/MarketsWorkspaceTabs";
 import { FirewallWorkbench } from "@/components/shell/firewall-workbench";
 import { SectionCard } from "@/components/shell/section-card";
+import { validatePineUploadFile } from "@/lib/pine-file-validation";
 import { playTabTick } from "@/lib/sound";
 
 export type TerminalTabKey = "trading" | "markets" | "firewall";
@@ -36,6 +38,7 @@ interface TerminalWorkspaceProps {
 }
 
 const TIMEFRAMES: OhlcvTimeframe[] = ["15m", "1h", "1d"];
+const EMPTY_PRESET_VALUE = "__none__";
 
 export function TerminalWorkspace({
   initialTab,
@@ -50,17 +53,13 @@ export function TerminalWorkspace({
   const [selectedPoolAddress, setSelectedPoolAddress] = useState(
     defaultPool.poolAddress
   );
-  const [selectedPresetId, setSelectedPresetId] = useState(
-    PINE_PRESETS[1]?.id ?? PINE_PRESETS[0]!.id
-  );
-  const [source, setSource] = useState(
-    PINE_PRESETS[1]?.source ?? PINE_PRESETS[0]!.source
-  );
-  const [strategyName, setStrategyName] = useState(
-    PINE_PRESETS[1]?.name ?? PINE_PRESETS[0]!.name
-  );
+  // Start with no strategy loaded so the user explicitly uploads a .pine file or selects a preset
+  const [selectedPresetId, setSelectedPresetId] = useState<string>(EMPTY_PRESET_VALUE);
+  const [source, setSource] = useState<string>("");
+  const [strategyName, setStrategyName] = useState<string>("");
   const [timeframe, setTimeframe] = useState<OhlcvTimeframe>("1h");
   const [uploadedName, setUploadedName] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const selectedPool = useMemo(
@@ -69,9 +68,21 @@ export function TerminalWorkspace({
     [pools, selectedPoolAddress, defaultPool]
   );
 
-  const lintReport = useMemo(() => lintPineScript(source), [source]);
+  const hasScript = source.trim().length > 0;
+  const lintReport = useMemo(
+    () => (hasScript ? lintPineScript(source) : null),
+    [hasScript, source]
+  );
 
   const handlePresetChange = (presetId: string) => {
+    setUploadError(null);
+    if (presetId === EMPTY_PRESET_VALUE) {
+      setSelectedPresetId(EMPTY_PRESET_VALUE);
+      setSource("");
+      setStrategyName("");
+      setUploadedName(null);
+      return;
+    }
     const match = PINE_PRESETS.find((p) => p.id === presetId);
     if (!match) return;
     setSelectedPresetId(match.id);
@@ -81,169 +92,189 @@ export function TerminalWorkspace({
   };
 
   const handleImportPine = async (file: File | null) => {
-    if (!file) return;
-    const text = await file.text();
-    if (!text.trim()) return;
-    setSource(text);
-    setStrategyName(file.name.replace(/\.(pine|txt)$/i, ""));
-    setUploadedName(file.name);
+    setUploadError(null);
+    const result = await validatePineUploadFile(file);
+    if (!result.ok || !result.content || !result.fileName) {
+      setUploadError(result.error ?? "Invalid .pine file.");
+      return;
+    }
+    playTabTick();
+    setSource(result.content);
+    setStrategyName(result.fileName.replace(/\.pine$/i, ""));
+    setUploadedName(result.fileName);
+    setSelectedPresetId(EMPTY_PRESET_VALUE);
   };
 
-  return (
-    <Tabs defaultValue={initialTab} sound variant="segment" className="space-y-4">
-      <div className="flex justify-center">
-        <TabsList className="inline-flex flex-wrap rounded-2xl p-1">
-          <TabsTrigger value="trading" className="gap-1.5 px-4 py-1.5 text-xs">
-            <Bot className="size-3.5" aria-hidden="true" />
-            Automated Trading
-          </TabsTrigger>
-          <TabsTrigger value="markets" className="gap-1.5 px-4 py-1.5 text-xs">
-            <Layers className="size-3.5" aria-hidden="true" />
-            Equity Markets
-            <span className="rounded-full bg-surface-2 px-1.5 py-0.5 text-[10px] font-medium text-muted">
-              {pools.length}
-            </span>
-          </TabsTrigger>
-          <TabsTrigger value="firewall" className="gap-1.5 px-4 py-1.5 text-xs">
-            <Lock className="size-3.5" aria-hidden="true" />
-            Risk Firewall
-          </TabsTrigger>
-        </TabsList>
-      </div>
+  const tabItems: MorphingTabsItem[] = [
+    {
+      id: "trading",
+      label: "Automated Trading",
+      icon: <Bot className="size-3.5" aria-hidden="true" />,
+      content: (
+        <div className="space-y-4">
+          <div className="rounded-card border border-line bg-bg-soft/60 p-4 sm:p-5">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+              <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-muted">
+                    Target Equity Pool
+                  </label>
+                  <MorphSelect
+                    value={selectedPool.poolAddress}
+                    onValueChange={setSelectedPoolAddress}
+                    options={pools.map((p) => ({
+                      value: p.poolAddress,
+                      label: `${p.pairLabel} (${p.issuer ?? "xStocks"})`,
+                    }))}
+                  />
+                </div>
 
-      {/* Tab 1: Automated Trading */}
-      <TabsContent value="trading" className="space-y-4">
-        <div className="rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-            <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
-              <div>
-                <label className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-muted">
-                  Target Equity Pool
-                </label>
-                <MorphSelect
-                  value={selectedPool.poolAddress}
-                  onValueChange={setSelectedPoolAddress}
-                  options={pools.map((p) => ({
-                    value: p.poolAddress,
-                    label: `${p.pairLabel} (${p.issuer ?? "xStocks"})`,
-                  }))}
-                />
-              </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-muted">
+                    Pine Strategy Preset
+                  </label>
+                  <MorphSelect
+                    value={selectedPresetId}
+                    onValueChange={handlePresetChange}
+                    options={[
+                      {
+                        value: EMPTY_PRESET_VALUE,
+                        label: uploadedName
+                          ? `Uploaded: ${uploadedName}`
+                          : "Select preset or upload .pine",
+                      },
+                      ...PINE_PRESETS.map((p) => ({
+                        value: p.id,
+                        label: p.name,
+                      })),
+                    ]}
+                  />
+                </div>
 
-              <div>
-                <label className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-muted">
-                  Pine Strategy Preset
-                </label>
-                <MorphSelect
-                  value={selectedPresetId}
-                  onValueChange={handlePresetChange}
-                  options={PINE_PRESETS.map((p) => ({
-                    value: p.id,
-                    label: p.name,
-                  }))}
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-muted">
-                  Candle Timeframe
-                </label>
-                <div className="inline-flex h-9 w-full rounded-control border border-line bg-surface-2/60 p-0.5">
-                  {TIMEFRAMES.map((tf) => (
-                    <button
-                      key={tf}
-                      type="button"
-                      onClick={() => {
-                        playTabTick();
-                        setTimeframe(tf);
-                      }}
-                      className={`flex-1 rounded-[7px] text-xs font-medium transition-colors ${
-                        timeframe === tf
-                          ? "bg-surface text-fg shadow-sm"
-                          : "text-muted hover:text-fg"
-                      }`}
-                    >
-                      {tf}
-                    </button>
-                  ))}
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-muted">
+                    Candle Timeframe
+                  </label>
+                  <div className="inline-flex h-9 w-full rounded-control border border-line bg-surface-2/60 p-0.5">
+                    {TIMEFRAMES.map((tf) => (
+                      <button
+                        key={tf}
+                        type="button"
+                        onClick={() => {
+                          playTabTick();
+                          setTimeframe(tf);
+                        }}
+                        className={`flex-1 rounded-[7px] text-xs font-medium transition-colors ${
+                          timeframe === tf
+                            ? "bg-surface text-fg shadow-sm"
+                            : "text-muted hover:text-fg"
+                        }`}
+                      >
+                        {tf}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".pine"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0] ?? null;
+                    void handleImportPine(f);
+                    e.target.value = "";
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className={`inline-flex h-9 items-center gap-1.5 rounded-control px-3 text-xs font-medium transition-colors ${
+                    hasScript
+                      ? "border border-line bg-surface-2 text-fg hover:bg-surface"
+                      : "bg-accent text-accent-ink hover:bg-accent-hover"
+                  }`}
+                >
+                  <Upload className="size-3.5" aria-hidden="true" />
+                  {uploadedName ? uploadedName : "Upload .pine"}
+                </button>
+
+                <Link
+                  href={`/app/backtester?pool=${encodeURIComponent(selectedPool.poolAddress)}`}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-control border border-line bg-surface-2 px-3 text-xs font-medium text-fg transition-colors hover:bg-surface"
+                >
+                  <Activity className="size-3.5 text-accent" aria-hidden="true" />
+                  Replay in Backtester
+                </Link>
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".pine,.txt"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0] ?? null;
-                  void handleImportPine(f);
-                  e.target.value = "";
-                }}
-              />
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="inline-flex h-9 items-center gap-1.5 rounded-control border border-line bg-surface-2 px-3 text-xs font-medium text-fg transition-colors hover:bg-surface"
-              >
-                <Upload className="size-3.5 text-muted" aria-hidden="true" />
-                {uploadedName ? uploadedName : "Upload .pine"}
-              </button>
+            {uploadError ? (
+              <div className="mt-3 flex items-center gap-2 rounded-control border border-danger/30 bg-danger-bg px-3 py-2 text-xs text-danger">
+                <ShieldAlert className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>{uploadError}</span>
+              </div>
+            ) : null}
 
-              <Link
-                href={`/app/backtester?pool=${encodeURIComponent(selectedPool.poolAddress)}`}
-                className="inline-flex h-9 items-center gap-1.5 rounded-control border border-line bg-surface-2 px-3 text-xs font-medium text-fg transition-colors hover:bg-surface"
-              >
-                <Activity className="size-3.5 text-accent" aria-hidden="true" />
-                Replay in Backtester
-              </Link>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-xs">
+              <span className="inline-flex items-center gap-1.5 text-muted">
+                {!hasScript ? (
+                  <>
+                    <FileCode2 className="size-3.5 text-warn" aria-hidden="true" />
+                    <span className="text-warn">
+                      Upload a valid .pine script or choose a strategy preset above before deploying a bot.
+                    </span>
+                  </>
+                ) : lintReport && lintReport.errorCount > 0 ? (
+                  <>
+                    <ShieldAlert className="size-3.5 text-danger" aria-hidden="true" />
+                    <span className="text-danger">
+                      {lintReport.errorCount} static risk error detected — fix in Backtester before deploying.
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck className="size-3.5 text-success" aria-hidden="true" />
+                    <span>
+                      Static risk audit passed for <strong className="text-fg">{strategyName}</strong> ({selectedPool.pairLabel}).
+                    </span>
+                  </>
+                )}
+              </span>
+              <span className="text-[11px] text-muted">
+                Non-custodial onchain Policy PDA · SOL or USDC funding
+              </span>
             </div>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-xs">
-            <span className="inline-flex items-center gap-1.5 text-muted">
-              {lintReport.errorCount > 0 ? (
-                <>
-                  <ShieldAlert className="size-3.5 text-danger" aria-hidden="true" />
-                  <span className="text-danger">
-                    {lintReport.errorCount} static risk error detected — fix in Backtester before deploying.
-                  </span>
-                </>
-              ) : (
-                <>
-                  <ShieldCheck className="size-3.5 text-success" aria-hidden="true" />
-                  <span>
-                    Static risk audit passed for <strong className="text-fg">{strategyName}</strong> ({selectedPool.pairLabel}).
-                  </span>
-                </>
-              )}
-            </span>
-            <span className="text-[11px] text-muted">
-              Non-custodial onchain Policy PDA · SOL or USDC funding
-            </span>
-          </div>
+          <DeployLiveBotPanel
+            source={source}
+            strategyName={strategyName}
+            ticker={selectedPool.ticker}
+            poolAddress={selectedPool.poolAddress}
+            timeframe={timeframe}
+            gateEval={null}
+            scriptEditedSincePass={false}
+            lintBlocked={!hasScript || Boolean(lintReport && lintReport.errorCount > 0)}
+          />
         </div>
-
-        <DeployLiveBotPanel
-          source={source}
-          strategyName={strategyName}
-          ticker={selectedPool.ticker}
-          poolAddress={selectedPool.poolAddress}
-          timeframe={timeframe}
-          gateEval={null}
-          scriptEditedSincePass={false}
-          lintBlocked={lintReport.errorCount > 0}
-        />
-      </TabsContent>
-
-      {/* Tab 2: Equity Markets */}
-      <TabsContent value="markets">
-        <MarketsWorkspaceTabs pools={pools} defaultPool={defaultPool} />
-      </TabsContent>
-
-      {/* Tab 3: Risk Firewall */}
-      <TabsContent value="firewall">
+      ),
+    },
+    {
+      id: "markets",
+      label: "Equity Markets",
+      icon: <Layers className="size-3.5" aria-hidden="true" />,
+      badge: pools.length,
+      content: <MarketsWorkspaceTabs pools={pools} defaultPool={defaultPool} />,
+    },
+    {
+      id: "firewall",
+      label: "Risk Firewall",
+      icon: <Lock className="size-3.5" aria-hidden="true" />,
+      content: (
         <SectionCard
           icon={Lock}
           title="Interactive Pre-Trade Risk Firewall Workbench"
@@ -258,7 +289,16 @@ export function TerminalWorkspace({
             signedEditedShaGatePasses={signedEditedShaGatePasses}
           />
         </SectionCard>
-      </TabsContent>
-    </Tabs>
+      ),
+    },
+  ];
+
+  return (
+    <MorphingTabs
+      items={tabItems}
+      defaultValue={initialTab}
+      ariaLabel="Terminal sections"
+      sound
+    />
   );
 }

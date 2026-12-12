@@ -8,7 +8,6 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
-  type MouseEvent,
   type ReactNode,
 } from "react";
 import { AnimatePresence, motion } from "motion/react";
@@ -112,7 +111,6 @@ export function GlassSearch({
   const [activeIndex, setActiveIndex] = useState(0);
   const [asyncResults, setAsyncResults] = useState<Record<string, GlassSearchItem[]>>({});
   const [loadingLayers, setLoadingLayers] = useState<Record<string, boolean>>({});
-  const [rimPos, setRimPos] = useState({ x: 50, y: 50 });
 
   const openDuration = tempo === "quick" ? 0.25 : 0.36;
   const closeDuration = tempo === "quick" ? 0.2 : 0.3;
@@ -268,13 +266,6 @@ export function GlassSearch({
     }
   };
 
-  const handlePointerMove = (e: MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 100;
-    const y = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 100;
-    setRimPos({ x, y });
-  };
-
   return (
     <div
       ref={rootRef}
@@ -285,10 +276,6 @@ export function GlassSearch({
       <div className="flex items-center gap-1.5">
         {/* Single Liquid Glass Body */}
         <div
-          onMouseMove={handlePointerMove}
-          style={{
-            backgroundImage: `radial-gradient(120px circle at ${rimPos.x}% ${rimPos.y}%, rgba(255,255,255,0.14), transparent 65%)`,
-          }}
           className={cn(
             "relative flex min-w-0 flex-1 items-center gap-2 rounded-[22px] border border-black/25 bg-surface/75 px-3 shadow-[0_8px_28px_-10px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-md backdrop-saturate-150 transition-colors dark:border-white/15 dark:bg-[#1e222d]/80",
             compact ? "h-10" : "h-11"

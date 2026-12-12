@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect } from "react";
 import { retainAudioContext } from "@/lib/audio-context";
+import { isUiSoundEnabled } from "@/lib/preferences";
 import type { PlayOptions, Sound } from "@/lib/sounds/engine";
 import { tickSound } from "@/lib/sounds/tick";
 
@@ -12,6 +13,7 @@ export interface UseSoundOptions extends PlayOptions {
 /**
  * BeUI-compatible hook for playing a synthesized Sound recipe while
  * automatically retaining/releasing the shared AudioContext.
+ * Respects the persistent UI sound preference saved in Settings.
  */
 export function useSound(sound: Sound, options?: UseSoundOptions) {
   const enabled = options?.enabled ?? true;
@@ -25,7 +27,7 @@ export function useSound(sound: Sound, options?: UseSoundOptions) {
 
   return useCallback(
     (overrides?: PlayOptions) => {
-      if (!enabled) return;
+      if (!enabled || !isUiSoundEnabled()) return;
       try {
         sound.play({
           volume: overrides?.volume ?? volume,
@@ -41,9 +43,10 @@ export function useSound(sound: Sound, options?: UseSoundOptions) {
 
 /**
  * Imperative helper backed directly by BeUI's exact dry metal `tickSound`.
+ * Respects the persistent UI sound preference saved in Settings.
  */
 export function playSelectTick(enabled = true): void {
-  if (!enabled || typeof window === "undefined") return;
+  if (!enabled || typeof window === "undefined" || !isUiSoundEnabled()) return;
   try {
     tickSound.play();
   } catch {

@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BasisSnapshot, GateEvaluationResult, OhlcvBar, OhlcvTimeframe, PoolSearchResult, XStockPoolConfig } from "@temper/core";
-import { Activity, Briefcase, Globe, Layers, ShieldCheck, Sparkles } from "lucide-react";
+import { Activity, Globe, Layers, ShieldCheck } from "lucide-react";
+import { BackpackLogo, PreStocksLogo, XStocksLogo } from "@/components/brand/issuer-logos";
 import { GlassSearch, type GlassSearchLayer } from "./ui/glass-search";
 import { lintPineScript, type LintReport } from "@temper/core/linter";
 import {
@@ -225,7 +226,7 @@ export function PineTerminal({
       {
         value: "xstocks",
         label: "xStocks",
-        icon: <Layers className="size-3.5 text-accent" />,
+        icon: <XStocksLogo className="size-3.5" />,
         items: xStocksPools.map((pool) => ({
           value: pool.poolAddress,
           label: `${pool.ticker} · ${pool.pairLabel}`,
@@ -237,7 +238,7 @@ export function PineTerminal({
       {
         value: "backpack",
         label: "Backpack",
-        icon: <Briefcase className="size-3.5 text-preview" />,
+        icon: <BackpackLogo className="size-3.5" />,
         items: backpackPools.map((pool) => ({
           value: pool.poolAddress,
           label: `${pool.ticker} · ${pool.pairLabel}`,
@@ -249,7 +250,7 @@ export function PineTerminal({
       {
         value: "prestocks",
         label: "PreStocks",
-        icon: <Sparkles className="size-3.5 text-warn" />,
+        icon: <PreStocksLogo className="size-3.5" />,
         items: preStocksPools.map((pool) => ({
           value: pool.poolAddress,
           label: `${pool.ticker} · ${pool.pairLabel}`,
@@ -450,7 +451,13 @@ export function PineTerminal({
                   {headerKpis.verifiedPoolCount}
                 </div>
                 <div className="mt-0.5 truncate text-[11px] text-muted">
-                  {xStocksCount} xStocks · {backpackCount} Backpack · {preStocksCount} PreStocks
+                  {[
+                    xStocksCount > 0 ? `${xStocksCount} xStocks` : null,
+                    backpackCount > 0 ? `${backpackCount} Backpack` : null,
+                    preStocksCount > 0 ? `${preStocksCount} PreStocks` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </div>
               </div>
 
@@ -521,7 +528,7 @@ export function PineTerminal({
 
       {/* Main Workspace Grid: Equal-Height IDE Editor (left) & Chart + Stats (right) */}
       <div className="grid min-w-0 gap-4 lg:grid-cols-12 lg:items-stretch">
-        <div className="flex min-w-0 flex-col lg:col-span-5">
+        <div className="relative flex min-w-0 flex-col lg:col-span-5">
           <PineCodeEditor
             source={source}
             onChange={setSource}
