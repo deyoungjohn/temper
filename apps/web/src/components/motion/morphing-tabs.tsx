@@ -42,7 +42,7 @@ export interface MorphingTabsProps {
   className?: string;
 }
 
-const RAIL_HEIGHT = 56;
+const RAIL_HEIGHT = 48;
 const TAB_HEIGHT = 48;
 const TAB_RADIUS = 16;
 const LIQUID_JOIN = 18;
@@ -108,19 +108,7 @@ function LiquidMorphSurface({
       viewBox={`0 0 ${surfaceWidth} ${RAIL_HEIGHT + PANEL_RADIUS}`}
       className="pointer-events-none absolute left-0 top-0 block overflow-visible"
     >
-      <motion.path
-        d={d}
-        className="fill-surface stroke-line"
-        strokeWidth={1}
-      />
-      {/* Seamless cover over the bottom seam so the active tab merges into the panel */}
-      <rect
-        x={1}
-        y={RAIL_HEIGHT}
-        width={Math.max(0, surfaceWidth - 2)}
-        height={PANEL_RADIUS + 2}
-        className="fill-surface"
-      />
+      <motion.path d={d} className="fill-surface" />
     </svg>
   );
 }
@@ -194,12 +182,21 @@ export function MorphingTabs({
     onValueChange?.(id);
   };
 
+  const isFirstTab = activeIndex === 0;
+  const isLastTab = activeIndex === tabCount - 1;
+
   return (
-    <div className={cn("w-full min-w-0", className)}>
+    /* Outer rounded tray wrapping both the tab rail and content panel so middle-tab curves sit cleanly with zero rough edges */
+    <div
+      className={cn(
+        "w-full min-w-0 rounded-[24px] border border-line/80 bg-surface-2 p-2.5 sm:p-3",
+        className
+      )}
+    >
       {/* Full-width Morphing Tab Rail (each tab takes exactly 1/N width) */}
       <div
         ref={railRef}
-        className="relative w-full rounded-t-[20px] bg-surface-2/70"
+        className="relative w-full"
         style={{ height: RAIL_HEIGHT }}
       >
         {/* Continuous Liquid Morphing Surface */}
@@ -217,7 +214,6 @@ export function MorphingTabs({
           className="relative z-10 grid h-full w-full"
           style={{
             gridTemplateColumns: `repeat(${tabCount}, minmax(0, 1fr))`,
-            paddingTop: RAIL_HEIGHT - TAB_HEIGHT,
           }}
         >
           {items.map((item) => {
@@ -269,8 +265,14 @@ export function MorphingTabs({
         </div>
       </div>
 
-      {/* Connected Morphing Panel */}
-      <div className="relative z-10 rounded-b-card border border-t-0 border-line bg-surface p-4 shadow-card sm:p-5">
+      {/* Connected Morphing Panel — top corners dynamically match the active tab position so curves stay crisp */}
+      <div
+        className={cn(
+          "relative z-10 rounded-b-[16px] bg-surface p-4 sm:p-5",
+          !isFirstTab && "rounded-tl-[18px]",
+          !isLastTab && "rounded-tr-[18px]"
+        )}
+      >
         <AnimatePresence mode="wait" initial={false}>
           {activeItem ? (
             <motion.div

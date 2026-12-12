@@ -103,7 +103,7 @@ function highlightPineLine(line: string): Array<{ text: string; className: strin
   }
 
   if (commentPart) {
-    tokens.push({ text: commentPart, className: "text-muted italic" });
+    tokens.push({ text: commentPart, className: "text-muted" });
   }
   if (tokens.length === 0) {
     tokens.push({ text: " ", className: "" });

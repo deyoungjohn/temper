@@ -82,21 +82,32 @@ export function ShellNav({
               aria-current={active ? "page" : undefined}
               title={collapsed ? item.label : undefined}
               className={cn(
-                "relative flex h-10 items-center gap-3 rounded-[10px] text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                "relative flex h-9 items-center gap-2.5 rounded-control text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
                 collapsed ? "justify-center" : "px-3",
                 active
-                  ? "text-accent-ink"
-                  : "text-muted hover:bg-surface-2 hover:text-fg"
+                  ? "text-fg"
+                  : "text-muted hover:bg-surface-2/60 hover:text-fg"
               )}
             >
               {active ? (
                 <m.span
                   layoutId="temper-sidebar-active-pill"
-                  transition={{ type: "spring", stiffness: 460, damping: 36 }}
-                  className="pointer-events-none absolute inset-0 rounded-[10px] bg-accent shadow-[0_2px_10px_rgba(41,98,255,0.35)]"
-                />
+                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                  className="pointer-events-none absolute inset-0 rounded-control border border-line bg-surface-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-accent"
+                  />
+                </m.span>
               ) : null}
-              <IconComp className="relative z-10 size-[18px] shrink-0" />
+              <IconComp
+                className={cn(
+                  "relative z-10 size-4 shrink-0",
+                  active ? "text-fg" : "text-muted"
+                )}
+                aria-hidden="true"
+              />
               {collapsed ? (
                 <span className="sr-only">{item.label}</span>
               ) : (

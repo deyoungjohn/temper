@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import { useLocalStorageState } from "@/lib/use-local-state";
 import { useTheme } from "next-themes";
 import {
   CandlestickSeries,
@@ -106,11 +107,27 @@ export function TemperChart({
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme !== "light";
 
-  // Individual switches so the user can turn off/on any indicator or overlay
-  const [hiddenIndicators, setHiddenIndicators] = useState<Record<string, boolean>>({});
-  const [showSessions, setShowSessions] = useState(true);
-  const [showBasisPane, setShowBasisPane] = useState(true);
-  const [showMarkers, setShowMarkers] = useState(false);
+  // Persisted locally so chart overlay switches survive tab switches and reloads
+  const [hiddenIndicators, setHiddenIndicators] = useLocalStorageState<Record<string, boolean>>(
+    "temper:ui:chart:hiddenIndicators",
+    {},
+    (v): v is Record<string, boolean> => Boolean(v) && typeof v === "object" && !Array.isArray(v)
+  );
+  const [showSessions, setShowSessions] = useLocalStorageState<boolean>(
+    "temper:ui:chart:showSessions",
+    true,
+    (v): v is boolean => typeof v === "boolean"
+  );
+  const [showBasisPane, setShowBasisPane] = useLocalStorageState<boolean>(
+    "temper:ui:chart:showBasisPane",
+    true,
+    (v): v is boolean => typeof v === "boolean"
+  );
+  const [showMarkers, setShowMarkers] = useLocalStorageState<boolean>(
+    "temper:ui:chart:showMarkers",
+    false,
+    (v): v is boolean => typeof v === "boolean"
+  );
 
   const mainContainerRef = useRef<HTMLDivElement | null>(null);
   const basisContainerRef = useRef<HTMLDivElement | null>(null);
@@ -383,7 +400,7 @@ export function TemperChart({
 
       {/* Indicator & Overlay Switches Bar */}
       <div className="flex flex-wrap items-center gap-1.5 border-b border-line bg-surface px-3 py-2">
-        <span className="mr-1 text-[10px] font-semibold uppercase tracking-wider text-muted">
+        <span className="mr-1 text-xs font-medium text-muted">
           Overlays
         </span>
         {series.map((s, idx) => (
@@ -423,9 +440,9 @@ export function TemperChart({
 
       {showBasisPane && (
         <>
-          <div className="flex items-center justify-between border-t border-line bg-bg-soft/60 px-4 py-1.5 text-[11px] font-medium uppercase tracking-wider text-muted">
-            <span>Cross-Venue Basis Spread (bps vs. ±75 bps Firewall)</span>
-            <span className="normal-case tracking-normal">Solana Onchain Telemetry</span>
+          <div className="flex items-center justify-between border-t border-line bg-bg-soft/60 px-4 py-1.5 text-xs font-medium text-muted">
+            <span>Cross-venue basis spread (bps vs. ±75 bps firewall)</span>
+            <span className="font-normal">Solana onchain telemetry</span>
           </div>
           <div ref={basisContainerRef} className="w-full" style={{ minHeight: 120 }} />
         </>

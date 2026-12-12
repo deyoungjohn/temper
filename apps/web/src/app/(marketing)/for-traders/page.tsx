@@ -49,11 +49,11 @@ export default function ForTradersPage() {
       {/* Header */}
       <section className="border-b border-line py-16 sm:py-20">
         <div className="mx-auto max-w-5xl px-4 sm:px-6">
-          <p className="text-xs font-medium uppercase tracking-widest text-muted">
-            For Traders
+          <p className="text-xs font-medium text-muted">
+            For traders
           </p>
-          <h1 className="mt-3 max-w-3xl text-3xl font-semibold tracking-tight text-fg sm:text-5xl sm:leading-[1.08]">
-            Why 24/7 Solana equity strategies bleed — and how Temper stops it.
+          <h1 className="mt-3 max-w-3xl text-3xl font-medium tracking-tight text-fg sm:text-5xl sm:leading-[1.08]">
+            Why 24/7 Solana equity strategies bleed — and how Temper stops it
           </h1>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-muted">
             Tokenized stocks trade continuously on Raydium CLMM pools while Nasdaq and NYSE
@@ -151,9 +151,9 @@ can_trade = is_us_session and vol_ok`}
       {/* Side-by-Side Comparison Table */}
       <section className="border-b border-line py-16">
         <div className="mx-auto max-w-5xl px-4 sm:px-6">
-          <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-widest text-muted">
-            <Scale className="h-3.5 w-3.5" />
-            Workflow Comparison
+          <div className="flex items-center gap-2 text-xs font-medium text-muted">
+            <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+            Workflow comparison
           </div>
           <h2 id="workflow-comparison-heading" className="mt-2 text-2xl font-semibold tracking-tight text-fg">
             Naive Backtest vs. Temper Gate
@@ -169,7 +169,7 @@ can_trade = is_us_session and vol_ok`}
               <caption className="sr-only">
                 Comparison between a naive 24/7 Pine Script backtest and the Temper gated pipeline
               </caption>
-              <thead className="border-b border-line bg-bg/60 text-xs uppercase tracking-wider text-muted">
+              <thead className="border-b border-line bg-bg/60 text-xs text-muted">
                 <tr>
                   <th scope="col" className="px-5 py-3.5 font-medium">Dimension</th>
                   <th scope="col" className="px-5 py-3.5 font-medium">

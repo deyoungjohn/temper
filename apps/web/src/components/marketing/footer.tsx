@@ -23,7 +23,7 @@ export function MarketingFooter() {
           </div>
 
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-fg">Product</h3>
+            <h3 className="text-xs font-medium text-fg">Product</h3>
             <ul className="mt-3 space-y-1 text-xs text-muted">
               <li><Link href="/app" className="inline-flex min-h-6 items-center hover:text-fg">Terminal</Link></li>
               <li><Link href="/demo" className="inline-flex min-h-6 items-center hover:text-fg">Interactive Demo</Link></li>
@@ -33,7 +33,7 @@ export function MarketingFooter() {
           </div>
 
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-fg">Traders</h3>
+            <h3 className="text-xs font-medium text-fg">Traders</h3>
             <ul className="mt-3 space-y-1 text-xs text-muted">
               <li><Link href="/for-traders" className="inline-flex min-h-6 items-center hover:text-fg">Why Temper</Link></li>
               <li><Link href="/app/strategies" className="inline-flex min-h-6 items-center hover:text-fg">Pine Presets</Link></li>
@@ -42,7 +42,7 @@ export function MarketingFooter() {
           </div>
 
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-fg">Docs</h3>
+            <h3 className="text-xs font-medium text-fg">Docs</h3>
             <ul className="mt-3 space-y-1 text-xs text-muted">
               <li><Link href="/docs" className="inline-flex min-h-6 items-center hover:text-fg">Architecture</Link></li>
               <li><Link href="/docs#gate" className="inline-flex min-h-6 items-center hover:text-fg">Preflight Gate</Link></li>

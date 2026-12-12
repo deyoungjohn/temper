@@ -6,7 +6,6 @@ import {
   Menu,
   PanelLeft,
   Search,
-  Sparkles,
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
@@ -250,7 +249,7 @@ function SidebarBody({
           compact
           layers={sidebarSearchLayers}
           label="Search pages and tokenized equity pools"
-          placeholder="Search pages or equities…"
+          placeholder="Search"
           onQueryChange={setQuery}
           onAction={(item, layer) => {
             if (layer.value === "pools") {

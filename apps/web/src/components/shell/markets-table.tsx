@@ -20,7 +20,7 @@ export function MarketsTable({ pools }: { pools: XStockPoolConfig[] }) {
     <div className="space-y-3">
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
+          <thead className="border-b border-line text-xs text-muted">
             <tr>
               <th className="py-3 pr-4 font-semibold">Ticker</th>
               <th className="px-4 py-3 font-semibold">Pair</th>

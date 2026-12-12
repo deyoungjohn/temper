@@ -31,7 +31,7 @@ export function PassportsTable({
     <div className="space-y-3">
       <div className="divide-y divide-line">
         {/* Table Header */}
-        <div className="grid grid-cols-[minmax(0,1.5fr)_minmax(90px,0.7fr)_minmax(120px,0.8fr)_auto] items-center gap-4 pb-3 text-[11px] font-medium uppercase tracking-wider text-muted">
+        <div className="grid grid-cols-[minmax(0,1.5fr)_minmax(90px,0.7fr)_minmax(120px,0.8fr)_auto] items-center gap-4 pb-3 text-xs font-medium text-muted">
           <div className="pl-7">Passport</div>
           <div>Pool / TF</div>
           <div>SHA-256</div>

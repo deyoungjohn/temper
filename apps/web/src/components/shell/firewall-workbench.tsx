@@ -10,6 +10,7 @@ import { MorphSelect } from "@/components/motion/morph-select";
 import { MotionPagination } from "@/components/motion/pagination";
 import { SteppedRangeSlider } from "@/components/motion/stepped-range-slider";
 import { playTabTick } from "@/lib/sound";
+import { useLocalStorageState } from "@/lib/use-local-state";
 
 type GatePassMode = "valid" | "missing" | "expired" | "tampered";
 
@@ -92,12 +93,37 @@ export function FirewallWorkbench({
   signedExpiredGatePasses: Record<string, GatePass>;
   signedEditedShaGatePasses: Record<string, GatePass>;
 }) {
-  const [poolAddress, setPoolAddress] = useState(pools[0]!.poolAddress);
-  const [notionalUsd, setNotionalUsd] = useState(250);
-  const [basisBps, setBasisBps] = useState(14);
-  const [tvlUsd, setTvlUsd] = useState(1_800_000);
-  const [dailyLossUsd, setDailyLossUsd] = useState(0);
-  const [gateMode, setGateMode] = useState<GatePassMode>("valid");
+  const [poolAddress, setPoolAddress] = useLocalStorageState<string>(
+    "temper:ui:firewall:pool",
+    pools[0]!.poolAddress,
+    (v): v is string => typeof v === "string" && pools.some((p) => p.poolAddress === v)
+  );
+  const [notionalUsd, setNotionalUsd] = useLocalStorageState<number>(
+    "temper:ui:firewall:notionalUsd",
+    250,
+    (v): v is number => typeof v === "number" && Number.isFinite(v)
+  );
+  const [basisBps, setBasisBps] = useLocalStorageState<number>(
+    "temper:ui:firewall:basisBps",
+    14,
+    (v): v is number => typeof v === "number" && Number.isFinite(v)
+  );
+  const [tvlUsd, setTvlUsd] = useLocalStorageState<number>(
+    "temper:ui:firewall:tvlUsd",
+    1_800_000,
+    (v): v is number => typeof v === "number" && Number.isFinite(v)
+  );
+  const [dailyLossUsd, setDailyLossUsd] = useLocalStorageState<number>(
+    "temper:ui:firewall:dailyLossUsd",
+    0,
+    (v): v is number => typeof v === "number" && Number.isFinite(v)
+  );
+  const [gateMode, setGateMode] = useLocalStorageState<GatePassMode>(
+    "temper:ui:firewall:gateMode",
+    "valid",
+    (v): v is GatePassMode =>
+      v === "valid" || v === "missing" || v === "expired" || v === "tampered"
+  );
 
   const [running, setRunning] = useState(false);
   const [latestDecision, setLatestDecision] = useState<FirewallDecision | null>(null);

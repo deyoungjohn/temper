@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocalStorageState } from "@/lib/use-local-state";
+import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import Link from "next/link";
 import {
   Activity,
@@ -50,14 +52,36 @@ export function TerminalWorkspace({
   signedExpiredGatePasses,
   signedEditedShaGatePasses,
 }: TerminalWorkspaceProps) {
-  const [selectedPoolAddress, setSelectedPoolAddress] = useState(
-    defaultPool.poolAddress
+  const [selectedPoolAddress, setSelectedPoolAddress] = useLocalStorageState<string>(
+    "temper:ui:terminal:pool",
+    defaultPool.poolAddress,
+    (v): v is string => typeof v === "string" && pools.some((p) => p.poolAddress === v)
   );
-  // Start with no strategy loaded so the user explicitly uploads a .pine file or selects a preset
-  const [selectedPresetId, setSelectedPresetId] = useState<string>(EMPTY_PRESET_VALUE);
+  // Start with no strategy loaded until the user picks a preset or uploads a .pine file
+  const [selectedPresetId, setSelectedPresetId] = useLocalStorageState<string>(
+    "temper:ui:terminal:preset",
+    EMPTY_PRESET_VALUE,
+    (v): v is string =>
+      v === EMPTY_PRESET_VALUE || PINE_PRESETS.some((p) => p.id === v)
+  );
   const [source, setSource] = useState<string>("");
   const [strategyName, setStrategyName] = useState<string>("");
-  const [timeframe, setTimeframe] = useState<OhlcvTimeframe>("1h");
+  const [timeframe, setTimeframe] = useLocalStorageState<OhlcvTimeframe>(
+    "temper:ui:terminal:timeframe",
+    "1h",
+    (v): v is OhlcvTimeframe =>
+      v === "5m" || v === "15m" || v === "1h" || v === "1d"
+  );
+
+  // Restore preset source when selectedPresetId hydrates from localStorage
+  useEffect(() => {
+    if (selectedPresetId === EMPTY_PRESET_VALUE) return;
+    const match = PINE_PRESETS.find((p) => p.id === selectedPresetId);
+    if (match && !source) {
+      setSource(match.source);
+      setStrategyName(match.name);
+    }
+  }, [selectedPresetId, source]);
   const [uploadedName, setUploadedName] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -119,8 +143,8 @@ export function TerminalWorkspace({
             <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
               <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
-                  <label className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-muted">
-                    Target Equity Pool
+                  <label className="mb-1 block text-xs font-medium text-muted">
+                    Target equity pool
                   </label>
                   <MorphSelect
                     value={selectedPool.poolAddress}
@@ -133,8 +157,8 @@ export function TerminalWorkspace({
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-muted">
-                    Pine Strategy Preset
+                  <label className="mb-1 block text-xs font-medium text-muted">
+                    Pine strategy preset
                   </label>
                   <MorphSelect
                     value={selectedPresetId}
@@ -155,28 +179,28 @@ export function TerminalWorkspace({
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-muted">
-                    Candle Timeframe
+                  <label className="mb-1 block text-xs font-medium text-muted">
+                    Candle timeframe
                   </label>
-                  <div className="inline-flex h-9 w-full rounded-control border border-line bg-surface-2/60 p-0.5">
-                    {TIMEFRAMES.map((tf) => (
-                      <button
-                        key={tf}
-                        type="button"
-                        onClick={() => {
-                          playTabTick();
-                          setTimeframe(tf);
-                        }}
-                        className={`flex-1 rounded-[7px] text-xs font-medium transition-colors ${
-                          timeframe === tf
-                            ? "bg-surface text-fg shadow-sm"
-                            : "text-muted hover:text-fg"
-                        }`}
-                      >
-                        {tf}
-                      </button>
-                    ))}
-                  </div>
+                  <Tabs
+                    sound
+                    variant="segment"
+                    value={timeframe}
+                    onValueChange={(tf) => setTimeframe(tf as OhlcvTimeframe)}
+                    className="w-full"
+                  >
+                    <TabsList className="flex h-9 w-full items-center">
+                      {TIMEFRAMES.map((tf) => (
+                        <TabsTrigger
+                          key={tf}
+                          value={tf}
+                          className="h-full flex-1 px-2 text-xs"
+                        >
+                          {tf}
+                        </TabsTrigger>
+                      ))}
+                    </TabsList>
+                  </Tabs>
                 </div>
               </div>
 
