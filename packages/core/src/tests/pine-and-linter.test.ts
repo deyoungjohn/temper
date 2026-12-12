@@ -57,7 +57,7 @@ test("Static linter passes both naive and US-session guarded presets with zero e
     assert.equal(report.errorCount, 0, `${id} should have 0 lint errors`);
     assert.equal(report.blocksLiveGate, false);
   }
-  assert.equal(PINE_PRESETS.length, 3);
+  assert.equal(PINE_PRESETS.length, 4);
 });
 
 test("OpenPineScript executes deterministically on NVDAx 1h fixture candles", () => {

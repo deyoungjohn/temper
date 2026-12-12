@@ -15,6 +15,7 @@ import { TemperChart } from "./TemperChart";
 import { PineCodeEditor } from "./PineCodeEditor";
 import { PreFlightGatePanel } from "./PreFlightGatePanel";
 import { ShadowWebhookPanel } from "./ShadowWebhookPanel";
+import { DeployLiveBotPanel } from "./DeployLiveBotPanel";
 import { MorphSelect } from "./motion/morph-select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./motion/tabs";
 import { MotionPagination } from "./motion/pagination";
@@ -51,6 +52,7 @@ export function PineTerminal({
   const [timeframe, setTimeframe] = useState<OhlcvTimeframe>("1h");
   const [fillsPage, setFillsPage] = useState(1);
   const [selectedPresetId, setSelectedPresetId] = useState(PINE_PRESETS[0]!.id);
+  const [importedFileName, setImportedFileName] = useState<string | null>(null);
   const [source, setSource] = useState(PINE_PRESETS[0]!.source);
 
   const [bars, setBars] = useState<OhlcvBar[]>(initialBars);
@@ -525,7 +527,18 @@ export function PineTerminal({
             onChange={setSource}
             lintReport={lintReport}
             compileErrors={execResult?.compileErrors ?? []}
-            presetName={PINE_PRESETS.find((p) => p.id === selectedPresetId)?.name}
+            presetName={
+              importedFileName ??
+              PINE_PRESETS.find((p) => p.id === selectedPresetId)?.name
+            }
+            onImportFile={(content, fileName) => {
+              setImportedFileName(fileName.replace(/\.(pine|txt)$/i, ""));
+              setSource(content);
+              setGateEval(null);
+              setGateError(null);
+              setLastEvaluatedSource(null);
+              runInWorker(content, bars, selectedPool, timeframe);
+            }}
           />
         </div>
 
@@ -603,6 +616,10 @@ export function PineTerminal({
               <span className="rounded-full bg-surface-2 px-1.5 py-0.5 text-[10px] text-muted">
                 {execResult?.trades.length ?? 0}
               </span>
+            </TabsTrigger>
+            <TabsTrigger value="automate" className="gap-1.5 px-3 py-1.5 text-xs">
+              <span className="h-2 w-2 rounded-full bg-accent" />
+              Automated Trading
             </TabsTrigger>
             <TabsTrigger value="shadow" className="gap-1.5 px-3 py-1.5 text-xs">
               <span className="h-2 w-2 rounded-full bg-preview" />
@@ -688,6 +705,23 @@ export function PineTerminal({
                 );
               })()
             )}
+          </TabsContent>
+
+          <TabsContent value="automate">
+            <DeployLiveBotPanel
+              source={source}
+              strategyName={
+                importedFileName ??
+                PINE_PRESETS.find((p) => p.id === selectedPresetId)?.name ??
+                "Custom Pine Strategy"
+              }
+              ticker={selectedPool.ticker}
+              poolAddress={selectedPoolAddress}
+              timeframe={timeframe}
+              gateEval={gateEval}
+              scriptEditedSincePass={scriptEditedSincePass}
+              lintBlocked={lintReport.blocksLiveGate}
+            />
           </TabsContent>
 
           <TabsContent value="shadow">

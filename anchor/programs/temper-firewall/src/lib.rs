@@ -1,11 +1,11 @@
 use anchor_lang::prelude::*;
-use anchor_lang::solana_program::{
-    ed25519_program,
-    sysvar::instructions::{load_current_index_checked, load_instruction_at_checked, ID as SYSVAR_IX_ID},
-};
 
-// Replaced automatically via `anchor keys sync` on first local/devnet/mainnet build
-declare_id!("TmprFw1111111111111111111111111111111111111");
+declare_id!("CepDtkCzjkvJxqYqU4djbYaUG3auV8gdwjAWeZWSuwL4");
+
+/// Native Solana Ed25519 signature verification program ID.
+pub const ED25519_PROGRAM_ID: Pubkey = pubkey!("Ed25519SigVerify111111111111111111111111111");
+/// Native Solana Instructions sysvar ID.
+pub const SYSVAR_INSTRUCTIONS_ID: Pubkey = pubkey!("Sysvar1nstructions1111111111111111111111111");
 
 /// Maximum allowlisted funding mints per policy (e.g. USDC + WSOL).
 pub const MAX_INPUT_MINTS: usize = 2;
@@ -363,33 +363,69 @@ pub fn build_attestation_message(
     buf
 }
 
-/// Scans earlier instructions in the same transaction for a valid native `Ed25519SigVerify`
-/// instruction signed by `expected_signer` over `expected_msg` (embedded inline in that instruction).
+fn read_u16_le(slice: &[u8], offset: usize) -> Option<u16> {
+    let bytes: [u8; 2] = slice.get(offset..offset + 2)?.try_into().ok()?;
+    Some(u16::from_le_bytes(bytes))
+}
+
+/// Scans earlier instructions in Solana's consensus `Instructions` sysvar account for a valid native
+/// `Ed25519SigVerify` instruction signed by `expected_signer` over `expected_msg` (inline payload).
 fn verify_ed25519_attestation(
     ix_sysvar: &AccountInfo,
     expected_signer: &Pubkey,
     expected_msg: &[u8; ATTESTATION_MSG_LEN],
 ) -> Result<()> {
-    let current_idx = load_current_index_checked(ix_sysvar)
+    let sysvar_data = ix_sysvar
+        .try_borrow_data()
         .map_err(|_| FirewallError::MissingOracleAttestation)?;
 
-    for idx in 0..current_idx {
-        let ix = load_instruction_at_checked(idx as usize, ix_sysvar)
-            .map_err(|_| FirewallError::MissingOracleAttestation)?;
-        if ix.program_id != ed25519_program::ID {
+    if sysvar_data.len() < 4 {
+        return err!(FirewallError::MissingOracleAttestation);
+    }
+
+    let num_ixs = read_u16_le(&sysvar_data, 0).ok_or(FirewallError::MissingOracleAttestation)? as usize;
+    let current_idx = read_u16_le(&sysvar_data, sysvar_data.len() - 2)
+        .ok_or(FirewallError::MissingOracleAttestation)? as usize;
+
+    let scan_end = current_idx.min(num_ixs);
+    for idx in 0..scan_end {
+        let offset = match read_u16_le(&sysvar_data, 2 + idx * 2) {
+            Some(off) => off as usize,
+            None => continue,
+        };
+        let num_accounts = match read_u16_le(&sysvar_data, offset) {
+            Some(n) => n as usize,
+            None => continue,
+        };
+        let prog_offset = match offset
+            .checked_add(2)
+            .and_then(|v| v.checked_add(num_accounts.saturating_mul(33)))
+        {
+            Some(v) => v,
+            None => continue,
+        };
+        let prog_bytes = match sysvar_data.get(prog_offset..prog_offset + 32) {
+            Some(b) => b,
+            None => continue,
+        };
+        if prog_bytes != ED25519_PROGRAM_ID.as_ref() {
             continue;
         }
+        let data_len = match read_u16_le(&sysvar_data, prog_offset + 32) {
+            Some(l) => l as usize,
+            None => continue,
+        };
+        let data_start = prog_offset + 34;
+        let data = match sysvar_data.get(data_start..data_start + data_len) {
+            Some(d) => d,
+            None => continue,
+        };
+
         // Native Ed25519 instruction header layout (16 bytes for 1 signature):
-        // [0]: num_signatures (u8) == 1
-        // [1]: padding (u8)
-        // [2..4]: signature_offset (u16 LE)
-        // [4..6]: signature_ix_index (u16 LE) == 0xFFFF (inline)
-        // [6..8]: pubkey_offset (u16 LE)
-        // [8..10]: pubkey_ix_index (u16 LE) == 0xFFFF (inline)
-        // [10..12]: message_offset (u16 LE)
-        // [12..14]: message_size (u16 LE) == ATTESTATION_MSG_LEN
-        // [14..16]: message_ix_index (u16 LE) == 0xFFFF (inline)
-        let data = ix.data.as_slice();
+        // [0]: num_signatures == 1
+        // [4..6]: signature_ix_index == 0xFFFF (inline)
+        // [6..8]: pubkey_offset, [8..10]: pubkey_ix_index == 0xFFFF
+        // [10..12]: message_offset, [12..14]: message_size, [14..16]: message_ix_index == 0xFFFF
         if data.len() < 16 || data[0] != 1 {
             continue;
         }
@@ -496,8 +532,8 @@ pub struct VerifyAndRecordExecution<'info> {
         bump = policy.bump
     )]
     pub policy: Account<'info, PolicyAccount>,
-    /// CHECK: Verified strictly against the Solana Instructions sysvar ID.
-    #[account(address = SYSVAR_IX_ID)]
+    /// CHECK: Verified strictly against Solana's native Instructions sysvar ID.
+    #[account(address = SYSVAR_INSTRUCTIONS_ID)]
     pub instructions_sysvar: AccountInfo<'info>,
 }
 
