@@ -15,7 +15,7 @@ export function PassportAnchorActions({
   passportId,
   initialSignature,
 }: PassportAnchorActionsProps) {
-  const { publicKey, connect, signAndSendBase64Transaction } = useSolanaWallet();
+  const { publicKey, openWalletSheet, signAndSendBase64Transaction } = useSolanaWallet();
   const [signature, setSignature] = useState<string | null>(initialSignature);
   const [anchoring, setAnchoring] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -32,15 +32,14 @@ export function PassportAnchorActions({
     setErrorMsg(null);
     setStatusMsg(null);
 
+    if (!publicKey) {
+      openWalletSheet();
+      return;
+    }
+
     setAnchoring(true);
     try {
-      const account = publicKey ?? (await connect());
-      if (!account) {
-        setErrorMsg(
-          "Connect Phantom or Solflare to sign the onchain SPL Memo v2 receipt."
-        );
-        return;
-      }
+      const account = publicKey;
 
       setStatusMsg("Preparing memo");
       const res = await fetch(

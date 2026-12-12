@@ -200,3 +200,303 @@ label {
     ),
     var(--bg);
 }
+
+/* --------------------------------------------------------------------------
+ * Standard Solana Wallet Connect Sheet (adapted from github.com/deyoungjohn/codkit)
+ * Mapped onto Temper's Obsidian Dark & Light theme variables.
+ * -------------------------------------------------------------------------- */
+:root {
+  --ck-bg: var(--surface);
+  --ck-fg: var(--text);
+  --ck-muted: var(--muted);
+  --ck-border: var(--border);
+  --ck-surface: var(--surface-2);
+  --ck-raised: var(--bg-soft);
+  --ck-accent: var(--accent);
+  --ck-accent-fg: var(--accent-ink);
+  --ck-success: var(--success);
+  --ck-danger: var(--danger);
+  --ck-radius: 10px;
+  --ck-radius-lg: 16px;
+  --ck-shadow: 0 20px 48px rgb(0 0 0 / 0.22), 0 2px 6px rgb(0 0 0 / 0.12);
+  --ck-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ck-option-height: 44px;
+  --ck-option-gap: 8px;
+}
+:root[data-theme="dark"] {
+  --ck-raised: #222229;
+  --ck-shadow: 0 24px 56px rgb(0 0 0 / 0.62);
+}
+
+.ck-dialog {
+  margin: auto;
+  width: min(400px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 20px;
+  box-sizing: border-box;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  border: 1px solid var(--ck-border);
+  border-radius: var(--ck-radius-lg);
+  background: var(--ck-bg);
+  color: var(--ck-fg);
+  box-shadow: var(--ck-shadow);
+  opacity: 0;
+  transition-property: opacity, translate, display, overlay;
+  transition-duration: 200ms;
+  transition-timing-function: var(--ck-ease);
+  transition-behavior: allow-discrete;
+}
+.ck-dialog[open] {
+  display: flex;
+  opacity: 1;
+}
+@starting-style {
+  .ck-dialog[open] {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ck-dialog {
+    translate: 0 8px;
+  }
+  .ck-dialog[open] {
+    translate: 0 0;
+  }
+  @starting-style {
+    .ck-dialog[open] {
+      translate: 0 8px;
+    }
+  }
+}
+.ck-dialog::backdrop {
+  background: rgb(0 0 0 / 0);
+  backdrop-filter: blur(2px);
+  overscroll-behavior: contain;
+  transition-property: background-color, display, overlay;
+  transition-duration: 200ms;
+  transition-timing-function: var(--ck-ease);
+  transition-behavior: allow-discrete;
+}
+.ck-dialog[open]::backdrop {
+  background: rgb(0 0 0 / 0.56);
+}
+@starting-style {
+  .ck-dialog[open]::backdrop {
+    background: rgb(0 0 0 / 0);
+  }
+}
+.ck-dialog-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.ck-dialog-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.ck-muted {
+  color: var(--ck-muted);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+.ck-error {
+  color: var(--ck-danger);
+  font-size: 0.8125rem;
+  margin: 4px 0 0;
+}
+.ck-ghost {
+  font: inherit;
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0 8px;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  color: var(--ck-muted);
+  cursor: pointer;
+  transition: color 150ms var(--ck-ease), background-color 150ms var(--ck-ease);
+}
+.ck-ghost:hover:not(:disabled) {
+  color: var(--ck-fg);
+  background: var(--ck-surface);
+}
+.ck-disconnect-btn {
+  font-size: 0.75rem;
+  font-weight: 550;
+  color: var(--ck-danger);
+}
+.ck-disconnect-btn:hover:not(:disabled) {
+  color: var(--ck-danger);
+  background: var(--danger-bg);
+}
+.ck-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  gap: 12px;
+  min-height: 0;
+}
+.ck-panel > .ck-muted {
+  margin: 0;
+  text-wrap: pretty;
+}
+.ck-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--ck-option-gap);
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ck-list-heading {
+  font-size: 0.75rem;
+  font-weight: 550;
+  color: var(--ck-muted);
+  padding: 6px 2px 0;
+}
+.ck-list-heading:empty {
+  display: none;
+}
+.ck-option {
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 550;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--ck-option-height);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  border: 1px solid var(--ck-border);
+  border-radius: var(--ck-radius);
+  background: var(--ck-surface);
+  color: var(--ck-fg);
+  cursor: pointer;
+  text-align: left;
+  text-decoration: none;
+  transition: background-color 150ms var(--ck-ease), transform 150ms var(--ck-ease);
+}
+.ck-option:hover:not(:disabled) {
+  background: var(--ck-raised);
+}
+.ck-option:active:not(:disabled) {
+  transform: scale(0.99);
+}
+.ck-option:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.ck-option-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ck-option-meta {
+  font-size: 0.75rem;
+  font-weight: 450;
+}
+.ck-suggestion-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.ck-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  flex: none;
+  object-fit: contain;
+}
+.ck-letter {
+  display: inline-grid;
+  place-items: center;
+  background: var(--ck-raised);
+  border: 1px solid var(--ck-border);
+  color: var(--ck-fg);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.ck-current {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--ck-border);
+  border-radius: var(--ck-radius);
+  background: var(--ck-surface);
+}
+.ck-current-meta {
+  display: grid;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  justify-items: start;
+}
+.ck-current-name {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.ck-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 4px 0 10px;
+  border: 1px solid var(--ck-border);
+  border-radius: 999px;
+  background: var(--ck-bg);
+  color: var(--ck-fg);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.ck-pill-copy {
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  background: none;
+  border: 0;
+  border-radius: 999px;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+}
+.ck-pill-link {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: var(--ck-muted);
+  transition: color 150ms var(--ck-ease), background-color 150ms var(--ck-ease);
+}
+.ck-pill-link:hover {
+  color: var(--ck-fg);
+  background: var(--ck-surface);
+}
+.ck-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--ck-radius);
+  background: var(--ck-surface);
+  color: var(--ck-muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}

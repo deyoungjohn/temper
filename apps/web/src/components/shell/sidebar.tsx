@@ -1,21 +1,14 @@
 "use client";
 
 import {
-  Check,
-  ChevronUp,
   Compass,
-  Copy,
-  ExternalLink,
   Globe,
-  LogOut,
   Menu,
   PanelLeft,
   Search,
   Sparkles,
   Wallet,
 } from "lucide-react";
-import { AnimatePresence } from "motion/react";
-import * as m from "motion/react-m";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -24,7 +17,6 @@ import { ThemeToggle } from "@/components/motion/theme-toggle";
 import { FOOTER_NAV, MAIN_NAV, ShellNav } from "@/components/shell/nav";
 import { SIDEBAR_COOKIE } from "@/components/shell/sidebar-cookie";
 import { Drawer } from "@/components/ui/drawer";
-import { POPOVER_UP_MOTION } from "@/components/ui/motion";
 import { GlassSearch, type GlassSearchLayer } from "@/components/ui/glass-search";
 import {
   shortenSolanaAddress,
@@ -43,238 +35,65 @@ function SolanaWalletMenu({
   const {
     publicKey,
     walletName,
+    walletIcon,
     walletShortCode,
     connected,
     connecting,
-    detectedWallets,
-    error,
-    clearError,
-    connect,
-    disconnect,
+    openWalletSheet,
   } = useSolanaWallet();
 
-  const [open, setOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const containerRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const handleOutside = (event: MouseEvent) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(event.target as Node)
-      ) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
-  }, [open]);
-
-  const handleCopyAddress = async () => {
-    if (!publicKey) return;
-    try {
-      await navigator.clipboard.writeText(publicKey);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // Ignore clipboard permission errors
-    }
-  };
-
   return (
-    <div ref={containerRef} className="relative">
-      <button
-        type="button"
-        onClick={() => {
-          playTabTick();
-          clearError();
-          setOpen((v) => !v);
-        }}
-        aria-expanded={open}
-        aria-label={connected ? "Solana wallet menu" : "Connect Solana wallet"}
-        className={cn(
-          "flex w-full items-center gap-2.5 rounded-[14px] border border-line bg-surface-2/60 p-2 text-left transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
-          collapsed ? "justify-center" : "justify-between"
-        )}
-      >
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="relative grid size-7 shrink-0 place-items-center rounded-full bg-accent text-[11px] font-semibold text-accent-ink">
-            {connected ? (
-              walletShortCode ?? "SL"
-            ) : (
-              <Wallet className="size-3.5" aria-hidden="true" />
-            )}
-            {connected ? (
-              <span
-                className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-surface bg-success"
-                aria-hidden="true"
-              />
-            ) : null}
-          </span>
-          {collapsed ? null : (
-            <span className="flex min-w-0 flex-col leading-tight">
-              <span className="truncate text-xs font-semibold text-fg">
-                {connecting
-                  ? "Connecting…"
-                  : connected && publicKey
-                  ? shortenSolanaAddress(publicKey, 4, 4)
-                  : "Connect Wallet"}
-              </span>
-              <span className="truncate text-[11px] text-muted">
-                {connected
-                  ? `${walletName ?? "Solana"} · Mainnet`
-                  : "Solana Mainnet"}
-              </span>
-            </span>
+    <button
+      type="button"
+      onClick={() => {
+        playTabTick();
+        onNavigate?.();
+        openWalletSheet();
+      }}
+      aria-label={connected ? "Manage Solana wallet" : "Connect Solana wallet"}
+      className={cn(
+        "flex w-full items-center gap-2.5 rounded-[14px] border border-line bg-surface-2/60 p-2 text-left transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
+        collapsed ? "justify-center" : "justify-between"
+      )}
+    >
+      <div className="flex min-w-0 items-center gap-2.5">
+        <span className="relative grid size-7 shrink-0 place-items-center rounded-full bg-accent text-[11px] font-semibold text-accent-ink">
+          {connected && walletIcon ? (
+            <img
+              src={walletIcon}
+              alt=""
+              className="size-7 rounded-full object-contain bg-surface p-0.5"
+            />
+          ) : connected ? (
+            walletShortCode ?? "SL"
+          ) : (
+            <Wallet className="size-3.5" aria-hidden="true" />
           )}
-        </div>
+          {connected ? (
+            <span
+              className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-surface bg-success"
+              aria-hidden="true"
+            />
+          ) : null}
+        </span>
         {collapsed ? null : (
-          <ChevronUp
-            className={cn(
-              "size-4 shrink-0 text-muted transition-transform",
-              open && "rotate-180"
-            )}
-          />
+          <span className="flex min-w-0 flex-col leading-tight">
+            <span className="truncate text-xs font-semibold text-fg">
+              {connecting
+                ? "Connecting…"
+                : connected && publicKey
+                ? shortenSolanaAddress(publicKey, 4, 4)
+                : "Connect Wallet"}
+            </span>
+            <span className="truncate text-[11px] text-muted">
+              {connected
+                ? `${walletName ?? "Solana"} · Mainnet`
+                : "Solana Mainnet"}
+            </span>
+          </span>
         )}
-      </button>
-
-      <AnimatePresence>
-        {open ? (
-          <m.div
-            {...POPOVER_UP_MOTION}
-            style={{ transformOrigin: "bottom left" }}
-            className="absolute bottom-full left-0 z-40 mb-2 w-60 rounded-[16px] border border-line bg-surface p-1.5 shadow-[0_12px_36px_-10px_rgb(0_0_0/0.35)]"
-          >
-            {connected && publicKey ? (
-              <>
-                <div className="px-2.5 py-1.5">
-                  <div className="text-[11px] font-medium uppercase tracking-wider text-muted">
-                    {walletName ?? "Solana Wallet"}
-                  </div>
-                  <div className="mt-0.5 truncate text-xs font-semibold text-fg">
-                    {shortenSolanaAddress(publicKey, 6, 6)}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void handleCopyAddress()}
-                  className="flex w-full items-center gap-2 rounded-[10px] px-2.5 py-2 text-xs font-medium text-fg transition-colors hover:bg-surface-2"
-                >
-                  {copied ? (
-                    <Check className="size-3.5 text-success" />
-                  ) : (
-                    <Copy className="size-3.5 text-muted" />
-                  )}
-                  {copied ? "Address Copied" : "Copy Address"}
-                </button>
-                <a
-                  href={`https://solscan.io/account/${encodeURIComponent(publicKey)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => setOpen(false)}
-                  className="flex w-full items-center gap-2 rounded-[10px] px-2.5 py-2 text-xs font-medium text-fg transition-colors hover:bg-surface-2"
-                >
-                  <ExternalLink className="size-3.5 text-muted" />
-                  View on Solscan
-                </a>
-                <button
-                  type="button"
-                  onClick={() => {
-                    void disconnect();
-                    setOpen(false);
-                  }}
-                  className="flex w-full items-center gap-2 rounded-[10px] px-2.5 py-2 text-xs font-medium text-danger transition-colors hover:bg-danger-bg"
-                >
-                  <LogOut className="size-3.5" />
-                  Disconnect Wallet
-                </button>
-              </>
-            ) : (
-              <>
-                <div className="px-2.5 py-1.5 text-[11px] font-medium uppercase tracking-wider text-muted">
-                  Solana Wallets
-                </div>
-                {detectedWallets.length > 0 ? (
-                  detectedWallets.map((w) => (
-                    <button
-                      key={w.id}
-                      type="button"
-                      disabled={connecting}
-                      onClick={async () => {
-                        const pk = await connect(w.id);
-                        if (pk) setOpen(false);
-                      }}
-                      className="flex w-full items-center justify-between rounded-[10px] px-2.5 py-2 text-xs font-medium text-fg transition-colors hover:bg-surface-2 disabled:opacity-50"
-                    >
-                      <span className="flex items-center gap-2">
-                        <span className="grid size-5 place-items-center rounded-full bg-accent/15 text-[10px] font-semibold text-accent">
-                          {w.shortCode}
-                        </span>
-                        {w.name}
-                      </span>
-                      <span className="text-[11px] text-muted">Detected</span>
-                    </button>
-                  ))
-                ) : (
-                  <div className="space-y-1 px-2 py-1">
-                    <p className="px-0.5 text-[11px] leading-relaxed text-muted">
-                      No Solana browser extension detected. Install a wallet to sign onchain policies and memos.
-                    </p>
-                    <a
-                      href="https://phantom.app"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center justify-between rounded-[10px] px-2 py-1.5 text-xs font-medium text-fg transition-colors hover:bg-surface-2"
-                    >
-                      <span>Install Phantom</span>
-                      <ExternalLink className="size-3 text-muted" />
-                    </a>
-                    <a
-                      href="https://solflare.com"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center justify-between rounded-[10px] px-2 py-1.5 text-xs font-medium text-fg transition-colors hover:bg-surface-2"
-                    >
-                      <span>Install Solflare</span>
-                      <ExternalLink className="size-3 text-muted" />
-                    </a>
-                  </div>
-                )}
-                {error ? (
-                  <p className="mt-1 rounded-[10px] bg-danger-bg px-2.5 py-1.5 text-[11px] text-danger">
-                    {error}
-                  </p>
-                ) : null}
-              </>
-            )}
-
-            <div className="my-1.5 border-t border-line" />
-            <Link
-              href="/demo"
-              onClick={() => {
-                setOpen(false);
-                onNavigate?.();
-              }}
-              className="flex items-center gap-2 rounded-[10px] px-2.5 py-2 text-xs font-medium text-fg hover:bg-surface-2"
-            >
-              <Sparkles className="size-3.5 text-muted" />
-              Interactive Demo
-            </Link>
-            <Link
-              href="/"
-              onClick={() => {
-                setOpen(false);
-                onNavigate?.();
-              }}
-              className="flex items-center gap-2 rounded-[10px] px-2.5 py-2 text-xs font-medium text-muted hover:bg-surface-2 hover:text-fg"
-            >
-              Back to Landing Page
-            </Link>
-          </m.div>
-        ) : null}
-      </AnimatePresence>
-    </div>
+      </div>
+    </button>
   );
 }
 
