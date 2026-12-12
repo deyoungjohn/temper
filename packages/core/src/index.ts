@@ -13,3 +13,4 @@ export * from "./gate/index.js";
 export * from "./firewall/index.js";
 export * from "./solana/index.js";
 export * from "./shadow/index.js";
+export * from "./bots/index.js";

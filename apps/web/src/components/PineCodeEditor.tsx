@@ -9,6 +9,7 @@ import {
   FileCode2,
   ShieldAlert,
   ShieldCheck,
+  Upload,
   X,
 } from "lucide-react";
 import type { LintReport } from "@temper/core";
@@ -21,6 +22,7 @@ interface PineCodeEditorProps {
   lintReport: LintReport;
   compileErrors: PineExecutionResult["compileErrors"];
   presetName?: string;
+  onImportFile?: (content: string, fileName: string) => void;
 }
 
 const KEYWORDS = new Set([
@@ -114,7 +116,9 @@ export function PineCodeEditor({
   lintReport,
   compileErrors,
   presetName,
+  onImportFile,
 }: PineCodeEditorProps) {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const preRef = useRef<HTMLPreElement | null>(null);
   const gutterRef = useRef<HTMLDivElement | null>(null);
@@ -202,6 +206,18 @@ export function PineCodeEditor({
     return match?.[1]?.trim() || "";
   }, [source]);
 
+  const handleFileImport = async (file: File | null | undefined) => {
+    if (!file) return;
+    const text = await file.text();
+    if (!text.trim()) return;
+    playTabTick();
+    if (onImportFile) {
+      onImportFile(text, file.name);
+    } else {
+      onChange(text);
+    }
+  };
+
   const effectiveTitle = parsedScriptTitle || presetName || "custom-strategy";
   const fileSlug = `${effectiveTitle
     .toLowerCase()
@@ -210,7 +226,15 @@ export function PineCodeEditor({
     .slice(0, 32) || "custom-strategy"}.pine`;
 
   return (
-    <div className="flex h-full min-h-[480px] flex-col overflow-hidden rounded-card border border-line bg-surface shadow-card">
+    <div
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        const file = e.dataTransfer.files?.[0];
+        if (file) void handleFileImport(file);
+      }}
+      className="flex h-full min-h-[480px] flex-col overflow-hidden rounded-card border border-line bg-surface shadow-card"
+    >
       {/* IDE Tab Header */}
       <div className="flex items-center justify-between gap-2 border-b border-line bg-bg-soft/80 px-3 py-2">
         <div className="flex min-w-0 items-center gap-2">
@@ -229,6 +253,27 @@ export function PineCodeEditor({
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".pine,.txt"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              void handleFileImport(file);
+              e.target.value = "";
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            title="Import TradingView .pine script"
+            className="inline-flex h-7 items-center gap-1 rounded-[7px] border border-line bg-surface px-2 text-[11px] font-medium text-muted transition-colors hover:text-fg"
+          >
+            <Upload className="size-3" />
+            <span>Import .pine</span>
+          </button>
+
           <button
             type="button"
             onClick={handleCopy}

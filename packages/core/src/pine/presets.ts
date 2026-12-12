@@ -45,6 +45,25 @@ if ta.crossunder(fast, slow)
 `,
   },
   {
+    id: "nvdax-hourly-dca",
+    name: "NVDAx Hourly DCA (US Market Hours)",
+    description:
+      "Automated hourly accumulation of tokenized NVDA during liquid US market hours (14:00–21:00 UTC Mon–Fri) with volume floor and 6% protective stop.",
+    expectedLintStatus: "CLEAN",
+    source: `//@version=5
+strategy("NVDAx Hourly DCA (US Hours)", overlay=true, initial_capital=1000, default_qty_type=strategy.percent_of_equity, default_qty_value=25)
+basisMa = ta.ema(close, 20)
+volFloor = ta.sma(volume, 20) * 0.25
+utcHour = hour(time, "UTC")
+isWeekday = dayofweek(time, "UTC") != dayofweek.saturday and dayofweek(time, "UTC") != dayofweek.sunday
+inUsSession = isWeekday and (timeframe.isdaily or (utcHour >= 14 and utcHour < 21))
+plot(basisMa, "20 EMA Reference", color=color.new(#2962ff, 0))
+if inUsSession and volume > volFloor and close <= basisMa * 1.03 and strategy.position_size == 0
+    strategy.entry("DCA_Long", strategy.long)
+    strategy.exit("DCA_Stop", from_entry="DCA_Long", stop=close * 0.94, limit=close * 1.08)
+`,
+  },
+  {
     id: "lookahead-trap",
     name: "Flawed Lookahead Trap (Blocked)",
     description:
