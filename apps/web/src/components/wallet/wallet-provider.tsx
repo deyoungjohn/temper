@@ -1,16 +1,21 @@
 "use client";
 
+// Solana Wallet Standard discovery & session state adapted from github.com/deyoungjohn/codkit/packages/wallet/src/solana.ts
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
+import { SolanaWalletSheet } from "@/components/wallet/wallet-connect-sheet";
+import { sameWallet } from "@/components/wallet/wallets";
 
-const BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+const BASE58_ALPHABET =
+  "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 
 export function bytesToBase58(bytes: Uint8Array): string {
   const digits = [0];
@@ -42,20 +47,66 @@ export function base64ToBytes(b64: string): Uint8Array {
   return out;
 }
 
-export type SolanaWalletId = "phantom" | "solflare" | "injected";
-
-export interface DetectedSolanaWallet {
-  id: SolanaWalletId;
-  name: string;
-  shortCode: string;
+/* --------------------------------------------------------------------------
+ * Minimal W3C Wallet Standard + Solana Wallet Standard interfaces
+ * -------------------------------------------------------------------------- */
+interface StandardWalletAccount {
+  address: string;
+  publicKey: Uint8Array;
+  chains: readonly string[];
+  features: readonly string[];
 }
 
-interface SolanaInjectedProvider {
+interface StandardConnectFeature {
+  connect: (input?: { silent?: boolean }) => Promise<{
+    accounts: readonly StandardWalletAccount[];
+  }>;
+}
+
+interface StandardDisconnectFeature {
+  disconnect: () => Promise<void>;
+}
+
+interface StandardEventsFeature {
+  on: (
+    event: "change",
+    listener: (properties: { accounts?: readonly StandardWalletAccount[] }) => void
+  ) => () => void;
+}
+
+interface SolanaSignAndSendTransactionFeature {
+  signAndSendTransaction: (
+    ...inputs: ReadonlyArray<{
+      account: StandardWalletAccount;
+      transaction: Uint8Array;
+      chain?: `${string}:${string}`;
+      options?: { preflightCommitment?: "processed" | "confirmed" | "finalized" };
+    }>
+  ) => Promise<ReadonlyArray<{ signature: Uint8Array }>>;
+}
+
+interface StandardWallet {
+  readonly version: string;
+  readonly name: string;
+  readonly icon?: string;
+  readonly chains: readonly string[];
+  readonly accounts: readonly StandardWalletAccount[];
+  readonly features: {
+    "standard:connect"?: StandardConnectFeature;
+    "standard:disconnect"?: StandardDisconnectFeature;
+    "standard:events"?: StandardEventsFeature;
+    "solana:signAndSendTransaction"?: SolanaSignAndSendTransactionFeature;
+  };
+}
+
+interface LegacySolanaProvider {
   isPhantom?: boolean;
   isSolflare?: boolean;
-  isConnected?: boolean;
+  isBackpack?: boolean;
   publicKey?: { toBase58(): string } | null;
-  connect: (opts?: { onlyIfTrusted?: boolean }) => Promise<{ publicKey?: { toBase58(): string } } | void>;
+  connect: (opts?: { onlyIfTrusted?: boolean }) => Promise<{
+    publicKey?: { toBase58(): string };
+  } | void>;
   disconnect?: () => Promise<void>;
   on?: (event: string, listener: (...args: unknown[]) => void) => void;
   off?: (event: string, listener: (...args: unknown[]) => void) => void;
@@ -67,59 +118,133 @@ interface SolanaInjectedProvider {
 }
 
 interface SolanaWindow {
-  phantom?: { solana?: SolanaInjectedProvider };
-  solana?: SolanaInjectedProvider;
-  solflare?: SolanaInjectedProvider;
+  phantom?: { solana?: LegacySolanaProvider };
+  solflare?: LegacySolanaProvider;
+  backpack?: { solana?: LegacySolanaProvider };
+  solana?: LegacySolanaProvider;
 }
 
-function getAvailableProviders(): Array<{
-  id: SolanaWalletId;
+type RegisteredWalletEntry =
+  | {
+      kind: "standard";
+      id: string;
+      name: string;
+      icon?: string;
+      shortCode: string;
+      wallet: StandardWallet;
+    }
+  | {
+      kind: "legacy";
+      id: string;
+      name: string;
+      icon?: string;
+      shortCode: string;
+      provider: LegacySolanaProvider;
+    };
+
+export interface DetectedSolanaWallet {
+  id: string;
   name: string;
+  icon?: string;
   shortCode: string;
-  provider: SolanaInjectedProvider;
-}> {
+}
+
+function makeShortCode(name: string): string {
+  const letters = name.replace(/[^A-Za-z]/g, "").toUpperCase();
+  return (letters.slice(0, 2) || "SL").padEnd(2, "L");
+}
+
+function isSolanaStandardWallet(w: unknown): w is StandardWallet {
+  if (!w || typeof w !== "object") return false;
+  const candidate = w as Partial<StandardWallet>;
+  return (
+    typeof candidate.name === "string" &&
+    Array.isArray(candidate.chains) &&
+    candidate.chains.some((c) => typeof c === "string" && c.startsWith("solana:")) &&
+    Boolean(candidate.features && "standard:connect" in candidate.features)
+  );
+}
+
+function getLegacyEntries(existingNames: string[]): RegisteredWalletEntry[] {
   if (typeof window === "undefined") return [];
   const win = window as unknown as SolanaWindow;
-  const list: Array<{
-    id: SolanaWalletId;
-    name: string;
-    shortCode: string;
-    provider: SolanaInjectedProvider;
-  }> = [];
+  const out: RegisteredWalletEntry[] = [];
+
+  const pushIfNew = (name: string, provider: LegacySolanaProvider | undefined) => {
+    if (!provider || typeof provider.connect !== "function") return;
+    if (existingNames.some((n) => sameWallet(n, name))) return;
+    if (out.some((e) => sameWallet(e.name, name))) return;
+    out.push({
+      kind: "legacy",
+      id: name,
+      name,
+      shortCode: makeShortCode(name),
+      provider,
+    });
+  };
 
   const phantom = win.phantom?.solana ?? (win.solana?.isPhantom ? win.solana : undefined);
-  if (phantom && typeof phantom.connect === "function") {
-    list.push({ id: "phantom", name: "Phantom", shortCode: "PH", provider: phantom });
-  }
+  pushIfNew("Phantom", phantom);
 
   const solflare = win.solflare ?? (win.solana?.isSolflare ? win.solana : undefined);
-  if (solflare && typeof solflare.connect === "function" && solflare !== phantom) {
-    list.push({ id: "solflare", name: "Solflare", shortCode: "SF", provider: solflare });
-  }
+  if (solflare !== phantom) pushIfNew("Solflare", solflare);
+
+  const backpack = win.backpack?.solana ?? (win.solana?.isBackpack ? win.solana : undefined);
+  if (backpack !== phantom && backpack !== solflare) pushIfNew("Backpack", backpack);
 
   if (
     win.solana &&
-    typeof win.solana.connect === "function" &&
     win.solana !== phantom &&
-    win.solana !== solflare
+    win.solana !== solflare &&
+    win.solana !== backpack
   ) {
-    list.push({ id: "injected", name: "Solana Wallet", shortCode: "SL", provider: win.solana });
+    pushIfNew("Solana Wallet", win.solana);
   }
 
-  return list;
+  return out;
+}
+
+function mapWalletErrorMessage(err: unknown, walletName: string, action: string): string {
+  const rec =
+    err && typeof err === "object"
+      ? (err as { code?: unknown; message?: unknown; cause?: { code?: unknown; message?: unknown } })
+      : null;
+  const code = typeof rec?.code === "number" ? rec.code : typeof rec?.cause?.code === "number" ? rec.cause.code : undefined;
+  const raw =
+    typeof rec?.message === "string"
+      ? rec.message
+      : typeof rec?.cause?.message === "string"
+      ? rec.cause.message
+      : "";
+
+  if (code === 4001 || /reject|denied|declin|cancel/i.test(raw)) {
+    return `You rejected the request in ${walletName}.`;
+  }
+  if (code === -32002) {
+    return `${walletName} already has a request open. Check your wallet extension.`;
+  }
+  if (code === 4200 || code === -32601 || code === 4902) {
+    return `${walletName} does not support ${action}.`;
+  }
+  return `${walletName} could not ${action}. Please try again.`;
 }
 
 export interface SolanaWalletContextValue {
   publicKey: string | null;
-  walletId: SolanaWalletId | null;
+  walletId: string | null;
   walletName: string | null;
+  walletIcon: string | null;
   walletShortCode: string | null;
   connected: boolean;
   connecting: boolean;
+  sheetOpen: boolean;
   detectedWallets: DetectedSolanaWallet[];
+  lastDisconnectWallet: string | null;
   error: string | null;
   clearError: () => void;
-  connect: (preferredId?: SolanaWalletId) => Promise<string | null>;
+  openWalletSheet: () => void;
+  closeWalletSheet: () => void;
+  connect: (preferredId?: string) => Promise<string | null>;
   disconnect: () => Promise<void>;
   signAndSendBase64Transaction: (txBase64: string) => Promise<string | null>;
 }
@@ -130,37 +255,175 @@ const LAST_WALLET_STORAGE_KEY = "temper_last_solana_wallet";
 
 export function SolanaWalletProvider({ children }: { children: ReactNode }) {
   const [publicKey, setPublicKey] = useState<string | null>(null);
-  const [walletId, setWalletId] = useState<SolanaWalletId | null>(null);
+  const [walletId, setWalletId] = useState<string | null>(null);
   const [walletName, setWalletName] = useState<string | null>(null);
+  const [walletIcon, setWalletIcon] = useState<string | null>(null);
   const [walletShortCode, setWalletShortCode] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lastDisconnectWallet, setLastDisconnectWallet] = useState<string | null>(null);
   const [detectedWallets, setDetectedWallets] = useState<DetectedSolanaWallet[]>([]);
-  const [activeProvider, setActiveProvider] = useState<SolanaInjectedProvider | null>(null);
+
+  const standardWalletsRef = useRef<StandardWallet[]>([]);
+  const entriesRef = useRef<RegisteredWalletEntry[]>([]);
+  const activeEntryRef = useRef<RegisteredWalletEntry | null>(null);
+  const activeAccountRef = useRef<StandardWalletAccount | null>(null);
+  const offEventsRef = useRef<(() => void) | null>(null);
+  const autoConnectTriedRef = useRef(false);
 
   const clearError = useCallback(() => setError(null), []);
+  const openWalletSheet = useCallback(() => {
+    setError(null);
+    setSheetOpen(true);
+  }, []);
+  const closeWalletSheet = useCallback(() => setSheetOpen(false), []);
 
-  // Detect injected wallets on mount & attempt silent trusted reconnect
+  const clearSession = useCallback(() => {
+    offEventsRef.current?.();
+    offEventsRef.current = null;
+    activeEntryRef.current = null;
+    activeAccountRef.current = null;
+    setPublicKey(null);
+    setWalletId(null);
+    setWalletName(null);
+    setWalletIcon(null);
+    setWalletShortCode(null);
+  }, []);
+
+  const attachStandard = useCallback(
+    (entry: Extract<RegisteredWalletEntry, { kind: "standard" }>, accounts: readonly StandardWalletAccount[]) => {
+      const account =
+        accounts.find((a) => a.chains.some((c) => c.startsWith("solana:"))) ??
+        accounts[0];
+      if (!account) return null;
+
+      offEventsRef.current?.();
+      const eventsFeature = entry.wallet.features["standard:events"];
+      if (eventsFeature) {
+        offEventsRef.current = eventsFeature.on("change", ({ accounts: next }) => {
+          if (!next) return;
+          if (next.length === 0) {
+            clearSession();
+          } else if (activeEntryRef.current?.id === entry.id) {
+            const nextAcct =
+              next.find((a) => a.chains.some((c) => c.startsWith("solana:"))) ??
+              next[0]!;
+            activeAccountRef.current = nextAcct;
+            setPublicKey(nextAcct.address);
+          }
+        });
+      }
+
+      activeEntryRef.current = entry;
+      activeAccountRef.current = account;
+      setPublicKey(account.address);
+      setWalletId(entry.id);
+      setWalletName(entry.name);
+      setWalletIcon(entry.icon ?? null);
+      setWalletShortCode(entry.shortCode);
+      setLastDisconnectWallet(null);
+      return account.address;
+    },
+    [clearSession]
+  );
+
+  const attachLegacy = useCallback(
+    (entry: Extract<RegisteredWalletEntry, { kind: "legacy" }>, pk: string) => {
+      offEventsRef.current?.();
+      const provider = entry.provider;
+      if (typeof provider.on === "function") {
+        const handleAccountChanged = (nextKey: unknown) => {
+          if (
+            nextKey &&
+            typeof nextKey === "object" &&
+            "toBase58" in nextKey &&
+            typeof (nextKey as { toBase58?: unknown }).toBase58 === "function"
+          ) {
+            setPublicKey((nextKey as { toBase58(): string }).toBase58());
+          } else {
+            clearSession();
+          }
+        };
+        const handleDisconnect = () => clearSession();
+        provider.on("accountChanged", handleAccountChanged);
+        provider.on("disconnect", handleDisconnect);
+        offEventsRef.current = () => {
+          provider.off?.("accountChanged", handleAccountChanged);
+          provider.off?.("disconnect", handleDisconnect);
+          provider.removeListener?.("accountChanged", handleAccountChanged);
+          provider.removeListener?.("disconnect", handleDisconnect);
+        };
+      }
+
+      activeEntryRef.current = entry;
+      activeAccountRef.current = null;
+      setPublicKey(pk);
+      setWalletId(entry.id);
+      setWalletName(entry.name);
+      setWalletIcon(entry.icon ?? null);
+      setWalletShortCode(entry.shortCode);
+      setLastDisconnectWallet(null);
+      return pk;
+    },
+    [clearSession]
+  );
+
+  const syncEntries = useCallback(() => {
+    const standardEntries: RegisteredWalletEntry[] = standardWalletsRef.current.map(
+      (w) => ({
+        kind: "standard",
+        id: w.name,
+        name: w.name,
+        icon: w.icon,
+        shortCode: makeShortCode(w.name),
+        wallet: w,
+      })
+    );
+    const legacyEntries = getLegacyEntries(standardEntries.map((e) => e.name));
+    const merged = [...standardEntries, ...legacyEntries];
+    entriesRef.current = merged;
+    setDetectedWallets(
+      merged.map(({ id, name, icon, shortCode }) => ({
+        id,
+        name,
+        icon,
+        shortCode,
+      }))
+    );
+    return merged;
+  }, []);
+
+  // Discover Solana Wallet Standard extensions + legacy injected providers, and attempt silent reconnect
   useEffect(() => {
-    const syncWallets = () => {
-      const providers = getAvailableProviders();
-      setDetectedWallets(
-        providers.map(({ id, name, shortCode }) => ({ id, name, shortCode }))
+    if (typeof window === "undefined") return;
+
+    const trySilentReconnect = (entries: RegisteredWalletEntry[]) => {
+      if (autoConnectTriedRef.current || activeEntryRef.current) return;
+      let savedName: string | null = null;
+      try {
+        savedName = window.localStorage.getItem(LAST_WALLET_STORAGE_KEY);
+      } catch {
+        return;
+      }
+      if (!savedName) return;
+      const match = entries.find(
+        (e) => e.id === savedName || sameWallet(e.name, savedName!)
       );
-      return providers;
-    };
+      if (!match) return;
+      autoConnectTriedRef.current = true;
 
-    const providers = syncWallets();
-    const timer = window.setTimeout(syncWallets, 600);
-
-    const savedId =
-      typeof window !== "undefined"
-        ? (window.localStorage.getItem(LAST_WALLET_STORAGE_KEY) as SolanaWalletId | null)
-        : null;
-
-    if (savedId && providers.length > 0) {
-      const match = providers.find((p) => p.id === savedId) ?? providers[0];
-      if (match) {
+      if (match.kind === "standard") {
+        const connectFeature = match.wallet.features["standard:connect"];
+        connectFeature
+          ?.connect({ silent: true })
+          .then(({ accounts }) => {
+            if (accounts.length > 0) attachStandard(match, accounts);
+          })
+          .catch(() => {
+            // Silent reconnect ignored when user has not pre-authorized
+          });
+      } else {
         match.provider
           .connect({ onlyIfTrusted: true })
           .then((res) => {
@@ -168,161 +431,205 @@ export function SolanaWalletProvider({ children }: { children: ReactNode }) {
               (res && "publicKey" in res ? res.publicKey?.toBase58() : undefined) ??
               match.provider.publicKey?.toBase58() ??
               null;
-            if (pk) {
-              setPublicKey(pk);
-              setWalletId(match.id);
-              setWalletName(match.name);
-              setWalletShortCode(match.shortCode);
-              setActiveProvider(match.provider);
-            }
+            if (pk) attachLegacy(match, pk);
           })
           .catch(() => {
-            // Silent auto-reconnect ignored if user has not pre-authorized
+            // Silent reconnect ignored
           });
       }
-    }
-
-    return () => {
-      window.clearTimeout(timer);
     };
-  }, []);
 
-  // Subscribe to accountChanged & disconnect events from the active wallet provider
-  useEffect(() => {
-    if (!activeProvider || typeof activeProvider.on !== "function") return;
+    const register = (...wallets: readonly unknown[]) => {
+      let changed = false;
+      for (const candidate of wallets) {
+        if (!isSolanaStandardWallet(candidate)) continue;
+        if (!standardWalletsRef.current.some((w) => w.name === candidate.name)) {
+          standardWalletsRef.current = [...standardWalletsRef.current, candidate];
+          changed = true;
+        }
+      }
+      if (changed) {
+        const next = syncEntries();
+        trySilentReconnect(next);
+      }
+      return () => {
+        standardWalletsRef.current = standardWalletsRef.current.filter(
+          (w) => !wallets.includes(w)
+        );
+        syncEntries();
+      };
+    };
 
-    const handleAccountChanged = (nextKey: unknown) => {
-      if (
-        nextKey &&
-        typeof nextKey === "object" &&
-        "toBase58" in nextKey &&
-        typeof (nextKey as { toBase58?: unknown }).toBase58 === "function"
-      ) {
-        setPublicKey((nextKey as { toBase58(): string }).toBase58());
-      } else {
-        setPublicKey(null);
-        setWalletId(null);
-        setWalletName(null);
-        setWalletShortCode(null);
-        setActiveProvider(null);
+    const onRegisterWallet = (event: Event) => {
+      const detail = (event as CustomEvent<(api: { register: typeof register }) => void>)
+        .detail;
+      if (typeof detail === "function") {
+        detail({ register });
       }
     };
 
-    const handleDisconnect = () => {
-      setPublicKey(null);
-      setWalletId(null);
-      setWalletName(null);
-      setWalletShortCode(null);
-      setActiveProvider(null);
-    };
-
-    activeProvider.on("accountChanged", handleAccountChanged);
-    activeProvider.on("disconnect", handleDisconnect);
-
-    return () => {
-      activeProvider.off?.("accountChanged", handleAccountChanged);
-      activeProvider.off?.("disconnect", handleDisconnect);
-      activeProvider.removeListener?.("accountChanged", handleAccountChanged);
-      activeProvider.removeListener?.("disconnect", handleDisconnect);
-    };
-  }, [activeProvider]);
-
-  const connect = useCallback(async (preferredId?: SolanaWalletId): Promise<string | null> => {
-    setError(null);
-    const providers = getAvailableProviders();
-    setDetectedWallets(
-      providers.map(({ id, name, shortCode }) => ({ id, name, shortCode }))
-    );
-
-    if (providers.length === 0) {
-      setError(
-        "No Solana browser wallet detected. Install Phantom or Solflare to connect."
+    window.addEventListener("wallet-standard:register-wallet", onRegisterWallet);
+    try {
+      window.dispatchEvent(
+        new CustomEvent("wallet-standard:app-ready", {
+          detail: { register },
+        })
       );
-      return null;
+    } catch {
+      // Ignore environments restricting CustomEvent dispatch
     }
 
-    const chosen =
-      (preferredId ? providers.find((p) => p.id === preferredId) : undefined) ??
-      providers[0]!;
+    const initial = syncEntries();
+    trySilentReconnect(initial);
 
-    setConnecting(true);
-    try {
-      const res = await chosen.provider.connect();
-      const pk =
-        (res && "publicKey" in res ? res.publicKey?.toBase58() : undefined) ??
-        chosen.provider.publicKey?.toBase58() ??
-        null;
+    const timer = window.setTimeout(() => {
+      const refreshed = syncEntries();
+      trySilentReconnect(refreshed);
+    }, 500);
 
-      if (!pk) {
-        setError("Wallet did not return a Solana public key. Please try again.");
+    return () => {
+      window.removeEventListener("wallet-standard:register-wallet", onRegisterWallet);
+      window.clearTimeout(timer);
+      offEventsRef.current?.();
+    };
+  }, [attachLegacy, attachStandard, syncEntries]);
+
+  const connect = useCallback(
+    async (preferredId?: string): Promise<string | null> => {
+      setError(null);
+      const entries = syncEntries();
+
+      if (entries.length === 0) {
+        setError(
+          "No Solana wallet found in this browser. Install Phantom, Solflare, or Backpack, then reload."
+        );
         return null;
       }
 
-      setPublicKey(pk);
-      setWalletId(chosen.id);
-      setWalletName(chosen.name);
-      setWalletShortCode(chosen.shortCode);
-      setActiveProvider(chosen.provider);
+      const chosen =
+        (preferredId
+          ? entries.find(
+              (e) => e.id === preferredId || sameWallet(e.name, preferredId)
+            )
+          : undefined) ?? entries[0]!;
+
+      setConnecting(true);
       try {
-        window.localStorage.setItem(LAST_WALLET_STORAGE_KEY, chosen.id);
-      } catch {
-        // Ignore storage quota / private mode issues
+        let pk: string | null = null;
+        if (chosen.kind === "standard") {
+          const connectFeature = chosen.wallet.features["standard:connect"];
+          if (!connectFeature) {
+            setError(`${chosen.name} does not support connecting.`);
+            return null;
+          }
+          const { accounts } = await connectFeature.connect();
+          pk = attachStandard(chosen, accounts);
+        } else {
+          const res = await chosen.provider.connect();
+          const addr =
+            (res && "publicKey" in res ? res.publicKey?.toBase58() : undefined) ??
+            chosen.provider.publicKey?.toBase58() ??
+            null;
+          if (addr) pk = attachLegacy(chosen, addr);
+        }
+
+        if (!pk) {
+          setError(`${chosen.name} did not return a Solana account. Please try again.`);
+          return null;
+        }
+
+        try {
+          window.localStorage.setItem(LAST_WALLET_STORAGE_KEY, chosen.id);
+        } catch {
+          // Ignore storage quota / private mode errors
+        }
+        return pk;
+      } catch (err) {
+        setError(mapWalletErrorMessage(err, chosen.name, "connect"));
+        return null;
+      } finally {
+        setConnecting(false);
       }
-      return pk;
-    } catch {
-      setError("Wallet connection was canceled.");
-      return null;
-    } finally {
-      setConnecting(false);
-    }
-  }, []);
+    },
+    [attachLegacy, attachStandard, syncEntries]
+  );
 
   const disconnect = useCallback(async () => {
     setError(null);
-    try {
-      await activeProvider?.disconnect?.();
-    } catch {
-      // Clear local state regardless of extension error
-    }
-    setPublicKey(null);
-    setWalletId(null);
-    setWalletName(null);
-    setWalletShortCode(null);
-    setActiveProvider(null);
+    const prev = activeEntryRef.current;
+    clearSession();
     try {
       window.localStorage.removeItem(LAST_WALLET_STORAGE_KEY);
     } catch {
       // Ignore storage errors
     }
-  }, [activeProvider]);
+    if (prev) {
+      let revoked = false;
+      try {
+        if (prev.kind === "standard") {
+          const f = prev.wallet.features["standard:disconnect"];
+          if (f) {
+            await f.disconnect();
+            revoked = true;
+          }
+        } else if (typeof prev.provider.disconnect === "function") {
+          await prev.provider.disconnect();
+          revoked = true;
+        }
+      } catch {
+        // Clear local state regardless of extension error
+      }
+      setLastDisconnectWallet(revoked ? null : prev.name);
+    }
+  }, [clearSession]);
 
   const signAndSendBase64Transaction = useCallback(
     async (txBase64: string): Promise<string | null> => {
       setError(null);
-      let provider = activeProvider;
-      if (!provider) {
-        const providers = getAvailableProviders();
-        provider = providers[0]?.provider ?? null;
-      }
-      if (!provider || typeof provider.request !== "function") {
-        setError("Connected wallet does not support Solana transaction signing.");
+      const entry = activeEntryRef.current;
+      if (!entry) {
+        setError("Connect a Solana wallet first to sign transactions.");
         return null;
       }
 
-      const base58Message = bytesToBase58(base64ToBytes(txBase64));
-      const sent = await provider.request({
-        method: "signAndSendTransaction",
-        params: { message: base58Message },
-      });
-      const sig =
-        typeof sent === "string"
+      const wire = base64ToBytes(txBase64);
+
+      try {
+        if (entry.kind === "standard") {
+          const account = activeAccountRef.current;
+          const sendFeature = entry.wallet.features["solana:signAndSendTransaction"];
+          if (!account || !sendFeature) {
+            setError(`${entry.name} does not support signing Solana transactions.`);
+            return null;
+          }
+          const [out] = await sendFeature.signAndSendTransaction({
+            account,
+            chain: "solana:mainnet",
+            transaction: wire,
+            options: { preflightCommitment: "confirmed" },
+          });
+          return out?.signature ? bytesToBase58(out.signature) : null;
+        }
+
+        if (typeof entry.provider.request !== "function") {
+          setError(`${entry.name} does not support signing Solana transactions.`);
+          return null;
+        }
+        const sent = await entry.provider.request({
+          method: "signAndSendTransaction",
+          params: { message: bytesToBase58(wire) },
+        });
+        return typeof sent === "string"
           ? sent
           : typeof sent?.signature === "string"
           ? sent.signature
           : null;
-      return sig;
+      } catch (err) {
+        setError(mapWalletErrorMessage(err, entry.name, "send the transaction"));
+        return null;
+      }
     },
-    [activeProvider]
+    []
   );
 
   const value = useMemo<SolanaWalletContextValue>(
@@ -330,12 +637,17 @@ export function SolanaWalletProvider({ children }: { children: ReactNode }) {
       publicKey,
       walletId,
       walletName,
+      walletIcon,
       walletShortCode,
       connected: Boolean(publicKey),
       connecting,
+      sheetOpen,
       detectedWallets,
+      lastDisconnectWallet,
       error,
       clearError,
+      openWalletSheet,
+      closeWalletSheet,
       connect,
       disconnect,
       signAndSendBase64Transaction,
@@ -344,11 +656,16 @@ export function SolanaWalletProvider({ children }: { children: ReactNode }) {
       publicKey,
       walletId,
       walletName,
+      walletIcon,
       walletShortCode,
       connecting,
+      sheetOpen,
       detectedWallets,
+      lastDisconnectWallet,
       error,
       clearError,
+      openWalletSheet,
+      closeWalletSheet,
       connect,
       disconnect,
       signAndSendBase64Transaction,
@@ -358,6 +675,7 @@ export function SolanaWalletProvider({ children }: { children: ReactNode }) {
   return (
     <SolanaWalletContext.Provider value={value}>
       {children}
+      <SolanaWalletSheet open={sheetOpen} onClose={closeWalletSheet} />
     </SolanaWalletContext.Provider>
   );
 }

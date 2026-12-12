@@ -57,7 +57,8 @@ export function DeployLiveBotPanel({
 
   const {
     publicKey: connectedWallet,
-    connect: connectGlobalWallet,
+    walletIcon,
+    openWalletSheet,
     signAndSendBase64Transaction,
   } = useSolanaWallet();
   const [walletAddress, setWalletAddress] = useState<string>("");
@@ -102,17 +103,9 @@ export function DeployLiveBotPanel({
     void fetchBots();
   }, [fetchBots]);
 
-  const handleConnectWallet = async (): Promise<string | null> => {
+  const handleConnectWallet = () => {
     setErrorNotice(null);
-    const pubkey = await connectGlobalWallet();
-    if (!pubkey) {
-      setErrorNotice(
-        "Connect Phantom or Solflare to sign onchain risk policies."
-      );
-      return null;
-    }
-    setWalletAddress(pubkey);
-    return pubkey;
+    openWalletSheet();
   };
 
   const hasScript = source.trim().length > 0;
@@ -123,11 +116,10 @@ export function DeployLiveBotPanel({
     setStatusNotice(null);
     playTabTick();
 
-    let owner = walletAddress.trim();
+    const owner = (connectedWallet ?? walletAddress).trim();
     if (!owner) {
-      const connected = await handleConnectWallet();
-      if (!connected) return;
-      owner = connected;
+      openWalletSheet();
+      return;
     }
 
     setDeploying(true);
@@ -327,9 +319,13 @@ export function DeployLiveBotPanel({
             onClick={handleConnectWallet}
             className="inline-flex h-9 items-center gap-2 rounded-control border border-line bg-bg-soft px-3 text-xs font-semibold text-fg transition hover:border-line-strong"
           >
-            <Wallet className="size-3.5 text-accent" />
-            {walletAddress
-              ? `${walletAddress.slice(0, 4)}…${walletAddress.slice(-4)}`
+            {walletIcon && connectedWallet ? (
+              <img src={walletIcon} alt="" className="size-4 rounded" />
+            ) : (
+              <Wallet className="size-3.5 text-accent" aria-hidden="true" />
+            )}
+            {connectedWallet
+              ? `${connectedWallet.slice(0, 4)}…${connectedWallet.slice(-4)}`
               : "Connect Wallet"}
           </button>
         </div>
