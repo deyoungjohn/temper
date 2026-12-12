@@ -101,6 +101,7 @@ export async function fetchJupiterQuote(params: {
     outputMint: params.outputMint,
     amount: String(Math.max(1, Math.round(params.amountBaseUnits))),
     slippageBps: String(slippage),
+    instructionVersion: "V2",
     ...(params.maxAccounts ? { maxAccounts: String(params.maxAccounts) } : {}),
     ...(params.dexes ? { dexes: params.dexes } : {}),
   });
