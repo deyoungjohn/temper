@@ -48,7 +48,7 @@ export interface StrategyPassportRecord {
   ticker: string;
   pairLabel: string;
   poolAddress: string;
-  timeframe: "15m" | "1h" | "1d";
+  timeframe: "5m" | "15m" | "1h" | "1d";
   scriptSha256: string;
   candleWindowHash: string;
   thresholdsFingerprint: string;
@@ -77,7 +77,7 @@ export interface TradingViewAlertPayload {
   action: "buy" | "sell";
   price: number;
   notionalUsd?: number;
-  timeframe?: "15m" | "1h" | "1d";
+  timeframe?: "5m" | "15m" | "1h" | "1d";
   strategyName?: string;
   scriptSha256?: string;
   passportId?: string;

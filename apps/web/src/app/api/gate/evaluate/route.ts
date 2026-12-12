@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   const source = typeof body?.source === "string" ? body.source : "";
   const poolAddress = typeof body?.poolAddress === "string" ? body.poolAddress.trim() : "";
   const timeframe: OhlcvTimeframe =
-    body?.timeframe === "15m" || body?.timeframe === "1d" ? body.timeframe : "1h";
+    body?.timeframe === "5m" || body?.timeframe === "15m" || body?.timeframe === "1d" ? body.timeframe : "1h";
 
   if (!source.trim() || !poolAddress) {
     return NextResponse.json(

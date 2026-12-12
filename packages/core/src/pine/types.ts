@@ -90,7 +90,7 @@ export interface PineExecutionResult {
 
 export interface PineRunOptions {
   symbol?: string;
-  timeframe?: "15m" | "1h" | "1d" | string;
+  timeframe?: "5m" | "15m" | "1h" | "1d" | string;
   timezone?: string;
   currency?: string;
 }
@@ -100,5 +100,6 @@ export interface PinePreset {
   name: string;
   description: string;
   expectedLintStatus: "CLEAN" | "WARN" | "BLOCKED";
+  recommendedTimeframe?: "5m" | "15m" | "1h" | "1d";
   source: string;
 }

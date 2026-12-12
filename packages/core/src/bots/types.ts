@@ -41,7 +41,7 @@ export interface LiveBotRecord {
   outputMint: string;
   ticker: string;
   poolAddress: string;
-  timeframe: "15m" | "1h" | "1d";
+  timeframe: "5m" | "15m" | "1h" | "1d";
   orderUsd: number;
   maxOrderUsd: number;
   dailySpendCapUsd: number;

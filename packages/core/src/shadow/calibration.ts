@@ -121,7 +121,7 @@ export function computeShadowRealityCheck(
 export function buildTradingViewAlertTemplate(params: {
   ticker: string;
   poolAddress: string;
-  timeframe: "15m" | "1h" | "1d";
+  timeframe: "5m" | "15m" | "1h" | "1d";
   strategyName: string;
   scriptSha256: string;
   passportId?: string;
@@ -192,7 +192,7 @@ export function validateTradingViewPayload(
   }
 
   const tf =
-    obj.timeframe === "15m" || obj.timeframe === "1h" || obj.timeframe === "1d"
+    obj.timeframe === "5m" || obj.timeframe === "15m" || obj.timeframe === "1h" || obj.timeframe === "1d"
       ? obj.timeframe
       : "1h";
 

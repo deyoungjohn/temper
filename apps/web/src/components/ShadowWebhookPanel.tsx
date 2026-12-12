@@ -25,7 +25,7 @@ import { playTabTick } from "@/lib/sound";
 function formatTradingViewAlertJson(params: {
   ticker: string;
   poolAddress: string;
-  timeframe: "15m" | "1h" | "1d";
+  timeframe: "5m" | "15m" | "1h" | "1d";
   strategyName: string;
   scriptSha256: string;
   passportId: string;
@@ -62,7 +62,7 @@ interface ShadowWebhookPanelProps {
   source: string;
   ticker: string;
   poolAddress: string;
-  timeframe: "15m" | "1h" | "1d";
+  timeframe: "5m" | "15m" | "1h" | "1d";
   strategyName: string;
   latestPriceUsd: number;
   basisBps: number;

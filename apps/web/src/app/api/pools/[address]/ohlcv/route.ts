@@ -3,7 +3,7 @@ import { MarketDataClient, type OhlcvTimeframe } from "@temper/core";
 import { checkRateLimit, rateLimitExceededResponse } from "@/lib/rate-limit";
 import { isValidSolanaAddress } from "@/lib/validation";
 
-const ALLOWED_TIMEFRAMES = new Set<OhlcvTimeframe>(["15m", "1h", "1d"]);
+const ALLOWED_TIMEFRAMES = new Set<OhlcvTimeframe>(["5m", "15m", "1h", "1d"]);
 
 export async function GET(
   request: Request,

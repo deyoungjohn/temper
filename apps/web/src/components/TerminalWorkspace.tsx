@@ -37,7 +37,7 @@ interface TerminalWorkspaceProps {
   signedEditedShaGatePasses: Record<string, GatePass>;
 }
 
-const TIMEFRAMES: OhlcvTimeframe[] = ["15m", "1h", "1d"];
+const TIMEFRAMES: OhlcvTimeframe[] = ["5m", "15m", "1h", "1d"];
 const EMPTY_PRESET_VALUE = "__none__";
 
 export function TerminalWorkspace({
@@ -89,6 +89,9 @@ export function TerminalWorkspace({
     setSource(match.source);
     setStrategyName(match.name);
     setUploadedName(null);
+    if (match.recommendedTimeframe) {
+      setTimeframe(match.recommendedTimeframe);
+    }
   };
 
   const handleImportPine = async (file: File | null) => {

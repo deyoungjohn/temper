@@ -77,6 +77,7 @@ function assertSupportedEndpoint(pathOrUrl: string): void {
 }
 
 const TIMEFRAME_MAP: Record<OhlcvTimeframe, { endpoint: string; aggregate: number }> = {
+  "5m": { endpoint: "minute", aggregate: 5 },
   "15m": { endpoint: "minute", aggregate: 15 },
   "1h": { endpoint: "hour", aggregate: 1 },
   "1d": { endpoint: "day", aggregate: 1 },
