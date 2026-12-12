@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BasisSnapshot, GateEvaluationResult, OhlcvBar, OhlcvTimeframe, PoolSearchResult, XStockPoolConfig } from "@temper/core";
-import { Activity, Globe, Layers, ShieldCheck } from "lucide-react";
+import { Globe } from "lucide-react";
 import { BackpackLogo, PreStocksLogo, XStocksLogo } from "@/components/brand/issuer-logos";
 import { GlassSearch, type GlassSearchLayer } from "./ui/glass-search";
 import { lintPineScript, type LintReport } from "@temper/core/linter";
@@ -362,8 +362,8 @@ export function PineTerminal({
             />
 
             <div className="min-w-0">
-              <span className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-muted">
-                Search Equity Pool
+              <span className="mb-1 block text-xs font-medium text-muted">
+                Search equity pool
               </span>
               <GlassSearch
                 compact
@@ -389,7 +389,7 @@ export function PineTerminal({
           {/* Bottom Row: Timeframe + Strategy Preset + Run Button */}
           <div className="flex flex-wrap items-end gap-2.5">
             <div className="shrink-0">
-              <span className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-muted">
+              <span className="mb-1 block text-xs font-medium text-muted">
                 Timeframe
               </span>
               <Tabs
@@ -438,19 +438,14 @@ export function PineTerminal({
 
         {/* Right 50% Card: Unified 3-Metric Strip (Curated Equities · Basis · Risk Floor) */}
         {headerKpis && (
-          <div className="flex flex-col justify-between rounded-card border border-line bg-surface p-3 shadow-card">
+          <div className="flex flex-col justify-between rounded-card border border-line bg-surface p-4">
             <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-line">
-              <div className="flex flex-col justify-center sm:pr-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-medium text-muted">Curated Equities</span>
-                  <span className="flex size-6 shrink-0 items-center justify-center rounded-control border border-line bg-surface-2 text-muted">
-                    <Layers className="size-3" aria-hidden="true" />
-                  </span>
-                </div>
-                <div className="mt-1.5 text-2xl font-semibold tracking-tight text-fg tabular-nums">
+              <div className="flex flex-col justify-center sm:pr-4">
+                <span className="text-xs font-medium text-muted">Curated equities</span>
+                <div className="mt-1.5 text-2xl font-medium tracking-tight text-fg tabular-nums">
                   {headerKpis.verifiedPoolCount}
                 </div>
-                <div className="mt-0.5 truncate text-[11px] text-muted">
+                <div className="mt-0.5 truncate text-xs text-muted">
                   {[
                     xStocksCount > 0 ? `${xStocksCount} xStocks` : null,
                     backpackCount > 0 ? `${backpackCount} Backpack` : null,
@@ -461,22 +456,17 @@ export function PineTerminal({
                 </div>
               </div>
 
-              <div className="flex flex-col justify-center sm:px-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-[11px] font-medium text-muted">
-                    {selectedPool.ticker} Basis
-                  </span>
-                  <span className="flex size-6 shrink-0 items-center justify-center rounded-control border border-line bg-surface-2 text-muted">
-                    <Activity className="size-3" aria-hidden="true" />
-                  </span>
-                </div>
+              <div className="flex flex-col justify-center sm:px-4">
+                <span className="truncate text-xs font-medium text-muted">
+                  {selectedPool.ticker} basis
+                </span>
                 {loadingMarket ? (
                   <div className="mt-2 flex h-8 items-center">
                     <AgentProgress label="Fetching" compact />
                   </div>
                 ) : (
                   <div
-                    className={`mt-1.5 text-2xl font-semibold tracking-tight tabular-nums ${
+                    className={`mt-1.5 text-2xl font-medium tracking-tight tabular-nums ${
                       basis && basis.basisBps !== null && Math.abs(basis.basisBps) > 75
                         ? "text-danger"
                         : "text-fg"
@@ -488,7 +478,7 @@ export function PineTerminal({
                   </div>
                 )}
                 <div
-                  className={`mt-0.5 truncate text-[11px] font-caption ${
+                  className={`mt-0.5 truncate text-xs font-caption ${
                     !loadingMarket && basis && basis.basisBps !== null && Math.abs(basis.basisBps) > 75
                       ? "font-medium text-danger"
                       : "text-muted"
@@ -502,17 +492,12 @@ export function PineTerminal({
                 </div>
               </div>
 
-              <div className="flex flex-col justify-center sm:pl-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-medium text-muted">Risk Floor</span>
-                  <span className="flex size-6 shrink-0 items-center justify-center rounded-control border border-line bg-surface-2 text-muted">
-                    <ShieldCheck className="size-3" aria-hidden="true" />
-                  </span>
-                </div>
-                <div className="mt-1.5 text-2xl font-semibold tracking-tight text-fg tabular-nums">
+              <div className="flex flex-col justify-center sm:pl-4">
+                <span className="text-xs font-medium text-muted">Risk floor</span>
+                <div className="mt-1.5 text-2xl font-medium tracking-tight text-fg tabular-nums">
                   $250K
                 </div>
-                <div className="mt-0.5 truncate text-[11px] text-muted">Min active CLMM depth</div>
+                <div className="mt-0.5 truncate text-xs text-muted">Min active CLMM depth</div>
               </div>
             </div>
 
@@ -668,7 +653,7 @@ export function PineTerminal({
                     >
                       <table className="w-full text-left text-xs">
                         <caption className="sr-only">Simulated trade fills</caption>
-                        <thead className="border-b border-line bg-bg-soft text-[11px] uppercase text-muted">
+                        <thead className="border-b border-line bg-bg-soft text-xs text-muted">
                           <tr>
                             <th scope="col" className="px-4 py-2.5">Side</th>
                             <th scope="col" className="px-4 py-2.5">Entry UTC</th>

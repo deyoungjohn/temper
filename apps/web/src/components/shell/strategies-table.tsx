@@ -38,7 +38,7 @@ export function StrategiesTable({ rows }: { rows: StrategyRegistryRow[] }) {
   return (
     <div className="divide-y divide-line">
       {/* Table Header */}
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-4 pb-3 text-[11px] font-medium uppercase tracking-wider text-muted">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-4 pb-3 text-xs font-medium text-muted">
         <div className="pl-7">Strategy</div>
         <div className="text-right sm:text-left">Forensic Status</div>
         <div className="w-16 text-right">Action</div>
@@ -131,7 +131,7 @@ export function StrategiesTable({ rows }: { rows: StrategyRegistryRow[] }) {
                     </p>
 
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-line bg-surface px-3 py-2">
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-muted">
+                      <span className="text-xs font-medium text-muted">
                         SHA-256 Digest
                       </span>
                       <CopyableHash

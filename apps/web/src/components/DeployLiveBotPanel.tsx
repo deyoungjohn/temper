@@ -522,8 +522,8 @@ export function DeployLiveBotPanel({
       {/* Active Automated Bots & Execution Receipts */}
       <div className="rounded-xl border border-line bg-surface p-4">
         <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
-            Deployed Bots &amp; Live Executions ({bots.length})
+          <h3 className="text-xs font-medium text-muted">
+            Deployed bots &amp; live executions ({bots.length})
           </h3>
         </div>
 

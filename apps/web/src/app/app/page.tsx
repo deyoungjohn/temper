@@ -157,15 +157,13 @@ export default async function AppOverviewPage() {
       {/* Two 50/50 Fixed Equal-Height Primary Workspace Cards */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Card 1: Terminal */}
-        <section className="flex h-[288px] flex-col justify-between rounded-card border border-line bg-surface p-6 shadow-card transition-colors hover:border-accent/40">
+        <section className="flex h-[288px] flex-col justify-between rounded-card border border-line bg-surface p-6 transition-colors hover:border-line-strong">
           <div className="space-y-3">
             <div>
               <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <span className="grid size-8 shrink-0 place-items-center rounded-control border border-line bg-surface-2 text-accent">
-                    <Activity className="size-4" aria-hidden="true" />
-                  </span>
-                  <h2 className="text-xl font-semibold tracking-[-0.02em] text-fg">
+                <div className="flex items-center gap-2">
+                  <Activity className="size-4 text-muted" aria-hidden="true" />
+                  <h2 className="text-xl font-medium tracking-[-0.02em] text-fg">
                     Terminal
                   </h2>
                 </div>
@@ -225,15 +223,13 @@ export default async function AppOverviewPage() {
         </section>
 
         {/* Card 2: Backtester */}
-        <section className="flex h-[288px] flex-col justify-between rounded-card border border-line bg-surface p-6 shadow-card transition-colors hover:border-accent/40">
+        <section className="flex h-[288px] flex-col justify-between rounded-card border border-line bg-surface p-6 transition-colors hover:border-line-strong">
           <div className="space-y-3">
             <div>
               <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <span className="grid size-8 shrink-0 place-items-center rounded-control border border-line bg-surface-2 text-accent">
-                    <Code2 className="size-4" aria-hidden="true" />
-                  </span>
-                  <h2 className="text-xl font-semibold tracking-[-0.02em] text-fg">
+                <div className="flex items-center gap-2">
+                  <Code2 className="size-4 text-muted" aria-hidden="true" />
+                  <h2 className="text-xl font-medium tracking-[-0.02em] text-fg">
                     Backtester
                   </h2>
                 </div>
@@ -272,7 +268,7 @@ export default async function AppOverviewPage() {
             <div className="flex items-center gap-2">
               <Link
                 href="/app/backtester"
-                className="inline-flex h-9 items-center justify-center rounded-control bg-accent px-4 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-hover"
+                className="inline-flex h-9 items-center justify-center rounded-control border border-line-strong bg-surface-2 px-4 text-xs font-medium text-fg transition-colors hover:bg-surface"
               >
                 Open Backtester
               </Link>

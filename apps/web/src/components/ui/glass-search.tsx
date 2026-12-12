@@ -277,8 +277,8 @@ export function GlassSearch({
         {/* Single Liquid Glass Body */}
         <div
           className={cn(
-            "relative flex min-w-0 flex-1 items-center gap-2 rounded-[22px] border border-black/25 bg-surface/75 px-3 shadow-[0_8px_28px_-10px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-md backdrop-saturate-150 transition-colors dark:border-white/15 dark:bg-[#1e222d]/80",
-            compact ? "h-10" : "h-11"
+            "relative flex min-w-0 flex-1 items-center gap-2 rounded-control border border-line bg-surface-2/80 px-3 transition-colors focus-within:border-line-strong",
+            compact ? "h-9" : "h-10"
           )}
         >
           {isLoading ? (
@@ -378,7 +378,7 @@ export function GlassSearch({
                     innerInputRef.current?.focus();
                   }}
                   className={cn(
-                    "grid shrink-0 place-items-center rounded-full border border-black/20 bg-surface/80 text-muted shadow-[0_6px_18px_-6px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.16)] backdrop-blur-md transition hover:scale-105 hover:text-fg dark:border-white/15 dark:bg-[#1e222d]/85",
+                    "grid shrink-0 place-items-center rounded-control border border-line bg-surface text-muted transition-colors hover:bg-surface-2 hover:text-fg",
                     compact ? "size-8" : "size-9"
                   )}
                 >
