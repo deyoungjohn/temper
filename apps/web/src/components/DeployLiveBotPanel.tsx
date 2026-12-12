@@ -19,6 +19,7 @@ import { AgentProgress } from "@/components/motion/agent-progress";
 import { CopyableHash } from "@/components/ui/copyable-hash";
 import { formatHumanDateTime } from "@/lib/ui-labels";
 import { playTabTick } from "@/lib/sound";
+import { useLocalStorageState } from "@/lib/use-local-state";
 import { useSolanaWallet } from "@/components/wallet/wallet-provider";
 
 interface WorkerPublicConfig {
@@ -68,12 +69,36 @@ export function DeployLiveBotPanel({
       setWalletAddress(connectedWallet);
     }
   }, [connectedWallet]);
-  const [fundingAsset, setFundingAsset] = useState<"SOL" | "USDC">("SOL");
-  const [executionMode, setExecutionMode] = useState<"LIVE" | "PAPER">("LIVE");
-  const [orderUsd, setOrderUsd] = useState<number>(10);
-  const [dailySpendCapUsd, setDailySpendCapUsd] = useState<number>(50);
-  const [maxBasisBps, setMaxBasisBps] = useState<number>(75);
-  const [maxDrawdownPct, setMaxDrawdownPct] = useState<number>(10);
+  const [fundingAsset, setFundingAsset] = useLocalStorageState<"SOL" | "USDC">(
+    "temper:ui:bot:fundingAsset",
+    "SOL",
+    (v): v is "SOL" | "USDC" => v === "SOL" || v === "USDC"
+  );
+  const [executionMode, setExecutionMode] = useLocalStorageState<"LIVE" | "PAPER">(
+    "temper:ui:bot:executionMode",
+    "LIVE",
+    (v): v is "LIVE" | "PAPER" => v === "LIVE" || v === "PAPER"
+  );
+  const [orderUsd, setOrderUsd] = useLocalStorageState<number>(
+    "temper:ui:bot:orderUsd",
+    10,
+    (v): v is number => typeof v === "number" && Number.isFinite(v) && v >= 5 && v <= 250
+  );
+  const [dailySpendCapUsd, setDailySpendCapUsd] = useLocalStorageState<number>(
+    "temper:ui:bot:dailySpendCapUsd",
+    50,
+    (v): v is number => typeof v === "number" && Number.isFinite(v) && v >= 10 && v <= 1000
+  );
+  const [maxBasisBps, setMaxBasisBps] = useLocalStorageState<number>(
+    "temper:ui:bot:maxBasisBps",
+    75,
+    (v): v is number => typeof v === "number" && Number.isFinite(v) && v >= 25 && v <= 250
+  );
+  const [maxDrawdownPct, setMaxDrawdownPct] = useLocalStorageState<number>(
+    "temper:ui:bot:maxDrawdownPct",
+    10,
+    (v): v is number => typeof v === "number" && Number.isFinite(v) && v >= 2 && v <= 25
+  );
 
   const [deploying, setDeploying] = useState(false);
   const [busyBotId, setBusyBotId] = useState<string | null>(null);

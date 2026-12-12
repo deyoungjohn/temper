@@ -21,6 +21,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "./motion/tabs";
 import { MotionPagination } from "./motion/pagination";
 import { AgentProgress } from "./motion/agent-progress";
 import { formatHumanDateTime } from "@/lib/ui-labels";
+import { useLocalStorageState } from "@/lib/use-local-state";
 
 export interface TerminalHeaderKpis {
   verifiedPoolCount: number;
@@ -51,6 +52,12 @@ export function PineTerminal({
   const searchCacheRef = useRef<Map<string, PoolSearchResult>>(new Map());
   const [timeframe, setTimeframe] = useState<OhlcvTimeframe>("1h");
   const [fillsPage, setFillsPage] = useState(1);
+  const [dockTab, setDockTab] = useLocalStorageState<"gate" | "fills" | "shadow">(
+    "temper:ui:backtester:dockTab",
+    "gate",
+    (v): v is "gate" | "fills" | "shadow" =>
+      v === "gate" || v === "fills" || v === "shadow"
+  );
   const [selectedPresetId, setSelectedPresetId] = useState(PINE_PRESETS[0]!.id);
   const [importedFileName, setImportedFileName] = useState<string | null>(null);
   const [source, setSource] = useState(PINE_PRESETS[0]!.source);
@@ -589,7 +596,7 @@ export function PineTerminal({
 
       {/* Unified Horizontal BeUI Tabs Analysis Dock (Eliminates scattered cards; <= 10 rows enforced) */}
       <div className="min-w-0 rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
-        <Tabs defaultValue="gate" sound variant="segment" className="space-y-4">
+        <Tabs value={dockTab} onValueChange={(v) => setDockTab(v as "gate" | "fills" | "shadow")} sound variant="segment" className="space-y-4">
           <TabsList className="flex w-full flex-wrap justify-start gap-1 rounded-2xl p-1">
             <TabsTrigger value="gate" className="gap-1.5 px-3 py-1.5 text-xs">
               <span

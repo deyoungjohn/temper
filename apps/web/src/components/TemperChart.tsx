@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import { useLocalStorageState } from "@/lib/use-local-state";
 import { useTheme } from "next-themes";
 import {
   CandlestickSeries,
@@ -106,11 +107,27 @@ export function TemperChart({
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme !== "light";
 
-  // Individual switches so the user can turn off/on any indicator or overlay
-  const [hiddenIndicators, setHiddenIndicators] = useState<Record<string, boolean>>({});
-  const [showSessions, setShowSessions] = useState(true);
-  const [showBasisPane, setShowBasisPane] = useState(true);
-  const [showMarkers, setShowMarkers] = useState(false);
+  // Persisted locally so chart overlay switches survive tab switches and reloads
+  const [hiddenIndicators, setHiddenIndicators] = useLocalStorageState<Record<string, boolean>>(
+    "temper:ui:chart:hiddenIndicators",
+    {},
+    (v): v is Record<string, boolean> => Boolean(v) && typeof v === "object" && !Array.isArray(v)
+  );
+  const [showSessions, setShowSessions] = useLocalStorageState<boolean>(
+    "temper:ui:chart:showSessions",
+    true,
+    (v): v is boolean => typeof v === "boolean"
+  );
+  const [showBasisPane, setShowBasisPane] = useLocalStorageState<boolean>(
+    "temper:ui:chart:showBasisPane",
+    true,
+    (v): v is boolean => typeof v === "boolean"
+  );
+  const [showMarkers, setShowMarkers] = useLocalStorageState<boolean>(
+    "temper:ui:chart:showMarkers",
+    false,
+    (v): v is boolean => typeof v === "boolean"
+  );
 
   const mainContainerRef = useRef<HTMLDivElement | null>(null);
   const basisContainerRef = useRef<HTMLDivElement | null>(null);
