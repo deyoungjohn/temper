@@ -85,6 +85,7 @@ export async function fetchJupiterQuote(params: {
   amountBaseUnits: number;
   slippageBps?: number;
   maxAccounts?: number;
+  dexes?: string;
   jupiterBaseUrl?: string;
   fetchFn?: typeof fetch;
 }): Promise<JupiterQuoteResponse> {
@@ -101,6 +102,7 @@ export async function fetchJupiterQuote(params: {
     amount: String(Math.max(1, Math.round(params.amountBaseUnits))),
     slippageBps: String(slippage),
     ...(params.maxAccounts ? { maxAccounts: String(params.maxAccounts) } : {}),
+    ...(params.dexes ? { dexes: params.dexes } : {}),
   });
   const url = `${endpoint}?${qs.toString()}`;
 

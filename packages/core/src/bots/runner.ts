@@ -221,12 +221,17 @@ export async function executeBotTick(
   let quote: Awaited<ReturnType<typeof fetchJupiterQuote>> | null = null;
   let estimatedOutputUi = bot.orderUsd / outputSpotUsd;
   try {
+    const rpcUrlCheck = (process.env.SOLANA_RPC_URL ?? "").trim();
+    const isLocalFork = rpcUrlCheck.includes("127.0.0.1") || rpcUrlCheck.includes("localhost");
     quote = await fetchJupiterQuote({
       inputMint: bot.inputMint,
       outputMint: bot.outputMint,
       amountBaseUnits: Number(inputAmountBase),
       slippageBps: Math.min(100, bot.maxBasisBps),
       maxAccounts: 24,
+      dexes: isLocalFork
+        ? "Raydium,Raydium CLMM,Whirlpool,Meteora,Meteora DLMM"
+        : undefined,
     });
     estimatedOutputUi = Number(quote.outAmount) / Math.pow(10, outputDecimals);
   } catch {
