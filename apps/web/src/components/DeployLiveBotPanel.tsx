@@ -397,7 +397,6 @@ export function DeployLiveBotPanel({
                   step={5}
                   value={orderUsd}
                   onValueChange={setOrderUsd}
-                  showTicks={false}
                 />
               </div>
 
@@ -414,7 +413,6 @@ export function DeployLiveBotPanel({
                   step={10}
                   value={dailySpendCapUsd}
                   onValueChange={setDailySpendCapUsd}
-                  showTicks={false}
                 />
               </div>
             </div>
@@ -436,7 +434,6 @@ export function DeployLiveBotPanel({
                   value={maxBasisBps}
                   onValueChange={setMaxBasisBps}
                   tone="warn"
-                  showTicks={false}
                 />
               </div>
 
@@ -454,7 +451,6 @@ export function DeployLiveBotPanel({
                   value={maxDrawdownPct}
                   onValueChange={setMaxDrawdownPct}
                   tone="danger"
-                  showTicks={false}
                 />
               </div>
             </div>

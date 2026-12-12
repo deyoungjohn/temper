@@ -16,7 +16,6 @@ import { TemperChart } from "./TemperChart";
 import { PineCodeEditor } from "./PineCodeEditor";
 import { PreFlightGatePanel } from "./PreFlightGatePanel";
 import { ShadowWebhookPanel } from "./ShadowWebhookPanel";
-import { DeployLiveBotPanel } from "./DeployLiveBotPanel";
 import { MorphSelect } from "./motion/morph-select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./motion/tabs";
 import { MotionPagination } from "./motion/pagination";
@@ -624,10 +623,6 @@ export function PineTerminal({
                 {execResult?.trades.length ?? 0}
               </span>
             </TabsTrigger>
-            <TabsTrigger value="automate" className="gap-1.5 px-3 py-1.5 text-xs">
-              <span className="h-2 w-2 rounded-full bg-accent" />
-              Automated Trading
-            </TabsTrigger>
             <TabsTrigger value="shadow" className="gap-1.5 px-3 py-1.5 text-xs">
               <span className="h-2 w-2 rounded-full bg-preview" />
               Shadow &amp; Webhook
@@ -718,23 +713,6 @@ export function PineTerminal({
                 );
               })()
             )}
-          </TabsContent>
-
-          <TabsContent value="automate">
-            <DeployLiveBotPanel
-              source={source}
-              strategyName={
-                importedFileName ??
-                PINE_PRESETS.find((p) => p.id === selectedPresetId)?.name ??
-                "Custom Pine Strategy"
-              }
-              ticker={selectedPool.ticker}
-              poolAddress={selectedPoolAddress}
-              timeframe={timeframe}
-              gateEval={gateEval}
-              scriptEditedSincePass={scriptEditedSincePass}
-              lintBlocked={lintReport.blocksLiveGate}
-            />
           </TabsContent>
 
           <TabsContent value="shadow">
