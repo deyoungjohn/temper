@@ -75,11 +75,11 @@ export function MarketsGlassSearch({ pools }: { pools: readonly XStockPoolConfig
       placeholder="Search NVDAx, SPCX, MU, OPENAI…"
       className="w-full sm:w-[320px] lg:w-[360px]"
       onAction={(item) => {
-        router.push(`/app?pool=${encodeURIComponent(item.value)}`);
+        router.push(`/app/backtester?pool=${encodeURIComponent(item.value)}`);
       }}
       onSubmitRaw={(q) => {
         if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(q)) {
-          router.push(`/app?pool=${encodeURIComponent(q)}`);
+          router.push(`/app/backtester?pool=${encodeURIComponent(q)}`);
         }
       }}
       empty="No matching equity pools. Paste a pool address and press Enter."

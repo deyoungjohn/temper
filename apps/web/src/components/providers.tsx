@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { ThemeProvider } from "next-themes";
 import { LazyMotion, MotionConfig, domAnimation } from "motion/react";
+import { SolanaWalletProvider } from "@/components/wallet/wallet-provider";
 
 export function Providers({ children }: { children: ReactNode }) {
   return (
@@ -13,7 +14,9 @@ export function Providers({ children }: { children: ReactNode }) {
       disableTransitionOnChange
     >
       <LazyMotion features={domAnimation}>
-        <MotionConfig reducedMotion="user">{children}</MotionConfig>
+        <MotionConfig reducedMotion="user">
+          <SolanaWalletProvider>{children}</SolanaWalletProvider>
+        </MotionConfig>
       </LazyMotion>
     </ThemeProvider>
   );

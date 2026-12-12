@@ -19,47 +19,7 @@ import { AgentProgress } from "@/components/motion/agent-progress";
 import { CopyableHash } from "@/components/ui/copyable-hash";
 import { formatHumanDateTime } from "@/lib/ui-labels";
 import { playTabTick } from "@/lib/sound";
-
-const BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
-
-function bytesToBase58(bytes: Uint8Array): string {
-  const digits = [0];
-  for (let i = 0; i < bytes.length; i++) {
-    let carry = bytes[i]!;
-    for (let j = 0; j < digits.length; j++) {
-      carry += digits[j]! << 8;
-      digits[j] = carry % 58;
-      carry = (carry / 58) | 0;
-    }
-    while (carry > 0) {
-      digits.push(carry % 58);
-      carry = (carry / 58) | 0;
-    }
-  }
-  let leadingZeros = "";
-  for (let i = 0; i < bytes.length && bytes[i] === 0; i++) {
-    leadingZeros += "1";
-  }
-  return leadingZeros + digits.reverse().map((d) => BASE58_ALPHABET[d]).join("");
-}
-
-function base64ToBytes(b64: string): Uint8Array {
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) {
-    out[i] = bin.charCodeAt(i);
-  }
-  return out;
-}
-
-interface SolanaInjectedProvider {
-  publicKey?: { toBase58(): string };
-  connect: () => Promise<{ publicKey: { toBase58(): string } }>;
-  request?: (args: {
-    method: string;
-    params?: Record<string, unknown>;
-  }) => Promise<{ signature?: string } | string>;
-}
+import { useSolanaWallet } from "@/components/wallet/wallet-provider";
 
 interface WorkerPublicConfig {
   programId: string;
@@ -95,7 +55,18 @@ export function DeployLiveBotPanel({
   const [loadingBots, setLoadingBots] = useState(true);
   const [botsPage, setBotsPage] = useState(1);
 
+  const {
+    publicKey: connectedWallet,
+    connect: connectGlobalWallet,
+    signAndSendBase64Transaction,
+  } = useSolanaWallet();
   const [walletAddress, setWalletAddress] = useState<string>("");
+
+  useEffect(() => {
+    if (connectedWallet) {
+      setWalletAddress(connectedWallet);
+    }
+  }, [connectedWallet]);
   const [fundingAsset, setFundingAsset] = useState<"SOL" | "USDC">("SOL");
   const [executionMode, setExecutionMode] = useState<"LIVE" | "PAPER">("LIVE");
   const [orderUsd, setOrderUsd] = useState<number>(10);
@@ -131,37 +102,17 @@ export function DeployLiveBotPanel({
     void fetchBots();
   }, [fetchBots]);
 
-  const getWalletProvider = (): SolanaInjectedProvider | null => {
-    if (typeof window === "undefined") return null;
-    const win = window as unknown as {
-      solana?: SolanaInjectedProvider;
-      solflare?: SolanaInjectedProvider;
-    };
-    return win.solana ?? win.solflare ?? null;
-  };
-
   const handleConnectWallet = async (): Promise<string | null> => {
     setErrorNotice(null);
-    const provider = getWalletProvider();
-    if (!provider || typeof provider.connect !== "function") {
+    const pubkey = await connectGlobalWallet();
+    if (!pubkey) {
       setErrorNotice(
-        "No Solana browser wallet detected. Install Phantom or Solflare to sign onchain risk policies."
+        "Connect Phantom or Solflare to sign onchain risk policies."
       );
       return null;
     }
-    try {
-      const res = await provider.connect();
-      const pubkey = res.publicKey?.toBase58() ?? provider.publicKey?.toBase58() ?? "";
-      if (!pubkey) {
-        setErrorNotice("Wallet did not return a Solana public key. Please reconnect.");
-        return null;
-      }
-      setWalletAddress(pubkey);
-      return pubkey;
-    } catch {
-      setErrorNotice("Wallet connection was canceled.");
-      return null;
-    }
+    setWalletAddress(pubkey);
+    return pubkey;
   };
 
   const handleDeployBot = async () => {
@@ -211,27 +162,15 @@ export function DeployLiveBotPanel({
         return;
       }
 
-      // Sign atomic initialize_policy + WSOL wrap / SPL Approve if Live mode and wallet supports request
-      const provider = getWalletProvider();
+      // Sign atomic initialize_policy + WSOL wrap / SPL Approve if Live mode and wallet is connected
       if (
         executionMode === "LIVE" &&
-        created.unsignedSetupTransaction &&
-        provider?.request
+        created.unsignedSetupTransaction
       ) {
         try {
-          const base58Message = bytesToBase58(
-            base64ToBytes(created.unsignedSetupTransaction)
+          const sig = await signAndSendBase64Transaction(
+            created.unsignedSetupTransaction
           );
-          const signed = await provider.request({
-            method: "signAndSendTransaction",
-            params: { message: base58Message },
-          });
-          const sig =
-            typeof signed === "string"
-              ? signed
-              : typeof signed?.signature === "string"
-              ? signed.signature
-              : null;
           if (sig) {
             await fetch(`/api/bots/${encodeURIComponent(created.bot.id)}`, {
               method: "PATCH",
@@ -288,8 +227,7 @@ export function DeployLiveBotPanel({
     playTabTick();
     try {
       let revokeSig: string | undefined;
-      const provider = getWalletProvider();
-      if (bot.setupSignature && provider?.request) {
+      if (bot.setupSignature) {
         const txRes = await fetch(`/api/bots/${encodeURIComponent(bot.id)}`, {
           method: "PATCH",
           headers: { "content-type": "application/json" },
@@ -299,18 +237,9 @@ export function DeployLiveBotPanel({
           const txJson = (await txRes.json()) as { unsignedRevokeTransaction?: string };
           if (txJson.unsignedRevokeTransaction) {
             try {
-              const signed = await provider.request({
-                method: "signAndSendTransaction",
-                params: {
-                  message: bytesToBase58(base64ToBytes(txJson.unsignedRevokeTransaction)),
-                },
-              });
               revokeSig =
-                typeof signed === "string"
-                  ? signed
-                  : typeof signed?.signature === "string"
-                  ? signed.signature
-                  : undefined;
+                (await signAndSendBase64Transaction(txJson.unsignedRevokeTransaction)) ??
+                undefined;
             } catch {
               // Still mark revoked locally even if wallet prompt is canceled
             }

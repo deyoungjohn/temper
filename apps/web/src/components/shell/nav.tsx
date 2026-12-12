@@ -2,12 +2,10 @@
 
 import {
   Activity,
-  BadgeCheck,
   BookOpen,
   Code2,
-  Layers,
+  LayoutGrid,
   Settings,
-  ShieldAlert,
   type LucideIcon,
 } from "lucide-react";
 import * as m from "motion/react-m";
@@ -23,11 +21,9 @@ export type ShellNavItem = {
 };
 
 export const MAIN_NAV: ShellNavItem[] = [
-  { href: "/app", label: "Terminal", icon: Activity },
-  { href: "/app/strategies", label: "Strategies", icon: Code2 },
-  { href: "/app/markets", label: "Equity Markets", icon: Layers },
-  { href: "/app/firewall", label: "Risk Firewall", icon: ShieldAlert },
-  { href: "/app/passports", label: "Passports", icon: BadgeCheck },
+  { href: "/app", label: "Overview", icon: LayoutGrid },
+  { href: "/app/terminal", label: "Terminal", icon: Activity },
+  { href: "/app/backtester", label: "Backtester", icon: Code2 },
 ];
 
 export const FOOTER_NAV: ShellNavItem[] = [
@@ -47,8 +43,24 @@ export function ShellNav({
   animate?: boolean;
 }) {
   const pathname = usePathname();
-  const isActive = (href: string) =>
-    href === "/app" ? pathname === "/app" : pathname.startsWith(href);
+  const isActive = (href: string) => {
+    if (href === "/app") return pathname === "/app";
+    if (href === "/app/terminal") {
+      return (
+        pathname.startsWith("/app/terminal") ||
+        pathname.startsWith("/app/markets") ||
+        pathname.startsWith("/app/firewall")
+      );
+    }
+    if (href === "/app/backtester") {
+      return (
+        pathname.startsWith("/app/backtester") ||
+        pathname.startsWith("/app/strategies") ||
+        pathname.startsWith("/app/passports")
+      );
+    }
+    return pathname.startsWith(href);
+  };
 
   return (
     <ul className="flex flex-col gap-1">
