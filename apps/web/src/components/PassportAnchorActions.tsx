@@ -4,49 +4,7 @@ import { useState } from "react";
 import { Anchor, CheckCircle2, ExternalLink } from "lucide-react";
 import { AgentProgress } from "@/components/motion/agent-progress";
 import { CopyableHash } from "@/components/ui/copyable-hash";
-
-const BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
-
-function bytesToBase58(bytes: Uint8Array): string {
-  const digits = [0];
-  for (let i = 0; i < bytes.length; i++) {
-    let carry = bytes[i]!;
-    for (let j = 0; j < digits.length; j++) {
-      carry += digits[j]! << 8;
-      digits[j] = carry % 58;
-      carry = (carry / 58) | 0;
-    }
-    while (carry > 0) {
-      digits.push(carry % 58);
-      carry = (carry / 58) | 0;
-    }
-  }
-  let leadingZeros = "";
-  for (let i = 0; i < bytes.length && bytes[i] === 0; i++) {
-    leadingZeros += "1";
-  }
-  return leadingZeros + digits.reverse().map((d) => BASE58_ALPHABET[d]).join("");
-}
-
-function base64ToBytes(b64: string): Uint8Array {
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) {
-    out[i] = bin.charCodeAt(i);
-  }
-  return out;
-}
-
-interface SolanaInjectedProvider {
-  isPhantom?: boolean;
-  isSolflare?: boolean;
-  publicKey?: { toBase58(): string };
-  connect: () => Promise<{ publicKey: { toBase58(): string } }>;
-  request?: (args: {
-    method: string;
-    params?: Record<string, unknown>;
-  }) => Promise<{ signature?: string } | string>;
-}
+import { useSolanaWallet } from "@/components/wallet/wallet-provider";
 
 interface PassportAnchorActionsProps {
   passportId: string;
@@ -57,6 +15,7 @@ export function PassportAnchorActions({
   passportId,
   initialSignature,
 }: PassportAnchorActionsProps) {
+  const { publicKey, connect, signAndSendBase64Transaction } = useSolanaWallet();
   const [signature, setSignature] = useState<string | null>(initialSignature);
   const [anchoring, setAnchoring] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -73,24 +32,13 @@ export function PassportAnchorActions({
     setErrorMsg(null);
     setStatusMsg(null);
 
-    const provider =
-      (window as unknown as { solana?: SolanaInjectedProvider; solflare?: SolanaInjectedProvider })
-        .solana ??
-      (window as unknown as { solflare?: SolanaInjectedProvider }).solflare;
-
-    if (!provider || typeof provider.connect !== "function") {
-      setErrorMsg(
-        "No Solana browser wallet detected. Install Phantom or Solflare to sign the onchain memo."
-      );
-      return;
-    }
-
     setAnchoring(true);
     try {
-      const connected = await provider.connect();
-      const account = connected.publicKey?.toBase58() ?? provider.publicKey?.toBase58();
+      const account = publicKey ?? (await connect());
       if (!account) {
-        setErrorMsg("Wallet did not return a Solana public key. Please reconnect and try again.");
+        setErrorMsg(
+          "Connect Phantom or Solflare to sign the onchain SPL Memo v2 receipt."
+        );
         return;
       }
 
@@ -112,19 +60,8 @@ export function PassportAnchorActions({
         return;
       }
 
-      const rawBytes = base64ToBytes(data.transaction);
-      const base58Message = bytesToBase58(rawBytes);
-
       setStatusMsg("Awaiting signature");
-      if (!provider.request) {
-        setErrorMsg("Your wallet does not support direct Solana transaction signing.");
-        return;
-      }
-      const sent = await provider.request({
-        method: "signAndSendTransaction",
-        params: { message: base58Message },
-      });
-      const txSig = typeof sent === "string" ? sent : sent?.signature;
+      const txSig = await signAndSendBase64Transaction(data.transaction);
       if (!txSig) {
         setErrorMsg("Wallet did not return a transaction signature.");
         return;

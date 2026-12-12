@@ -104,7 +104,7 @@ export function StrategiesTable({ rows }: { rows: StrategyRegistryRow[] }) {
               {/* Action Link (stops row toggle propagation) */}
               <div className="w-16 shrink-0 text-right">
                 <Link
-                  href="/app"
+                  href="/app/backtester"
                   onClick={(e) => e.stopPropagation()}
                   className="inline-flex items-center gap-1 text-xs font-medium text-fg underline-offset-4 transition-colors hover:text-accent hover:underline"
                 >
