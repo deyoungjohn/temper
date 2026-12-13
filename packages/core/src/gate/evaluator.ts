@@ -234,8 +234,68 @@ export function hasSessionVolumeFilter(source: string): boolean {
     (/\bhour\s*\(/.test(source) && /\bdayofweek\b/.test(source));
   const hasVolumeFloor =
     /\b(vol_floor|volFloor)\b/i.test(source) ||
-    /ta\.sma\s*\(\s*volume\b/.test(source);
+    /(?:ta\.)?sma\s*\(\s*volume\b/.test(source);
   return hasSessionGuard && hasVolumeFloor;
+}
+
+function detectPineMajorVersion(source: string): number {
+  const match = source.match(/\/\/@version\s*=\s*(\d+)/);
+  if (!match?.[1]) return 5;
+  const parsed = Number.parseInt(match[1], 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 5;
+}
+
+function splitTrailingLineComment(line: string): { code: string; comment: string } {
+  let inSingle = false;
+  let inDouble = false;
+  for (let i = 0; i < line.length - 1; i++) {
+    const ch = line[i];
+    if (ch === "'" && !inDouble && line[i - 1] !== "\\") inSingle = !inSingle;
+    else if (ch === '"' && !inSingle && line[i - 1] !== "\\") inDouble = !inDouble;
+    else if (!inSingle && !inDouble && ch === "/" && line[i + 1] === "/") {
+      return { code: line.slice(0, i).trimEnd(), comment: " " + line.slice(i) };
+    }
+  }
+  return { code: line.trimEnd(), comment: "" };
+}
+
+function patchIfConditionLine(line: string): string {
+  const { code, comment } = splitTrailingLineComment(line);
+
+  // Handle point-in-time crossover on `if` condition lines
+  // on both Pine v5/v6 (`ta.crossover`) and Pine v4 (`crossover`).
+  const crossoverMatch = code.match(
+    /^(\s*if\s+)(?:ta\.)?crossover\(\s*([^,]+?)\s*,\s*([^)]+?)\s*\)(.*)$/
+  );
+  if (crossoverMatch) {
+    return `${crossoverMatch[1]}${crossoverMatch[2]} > ${crossoverMatch[3]} and strategy.position_size == 0${crossoverMatch[4].trimEnd()} and in_us_session and volume > vol_floor${comment}`;
+  }
+
+  // Wrap compound `or` conditions in parentheses so `and` does not bind tighter than `or`.
+  const condMatch = code.match(/^(\s*if\s+)(.+)$/);
+  if (condMatch) {
+    const indentAndIf = condMatch[1]!;
+    const condExpr = condMatch[2]!.trim();
+    const wrapped = /\bor\b/.test(condExpr) ? `(${condExpr})` : condExpr;
+    return `${indentAndIf}${wrapped} and in_us_session and volume > vol_floor${comment}`;
+  }
+
+  return `${code} and in_us_session and volume > vol_floor${comment}`;
+}
+
+function patchWhenEntryLine(line: string): string | null {
+  const { code, comment } = splitTrailingLineComment(line);
+  // Match `when = <expr>` before a comma or closing paren of `strategy.entry(...)`
+  const whenMatch = code.match(/(\bwhen\s*=\s*)([^,)]+)([,)])/);
+  if (!whenMatch) return null;
+  const expr = whenMatch[2]!.trim();
+  const guardedExpr = `(${expr}) and in_us_session and volume > vol_floor`;
+  return (
+    code.slice(0, whenMatch.index!) +
+    `${whenMatch[1]}${guardedExpr}${whenMatch[3]}` +
+    code.slice(whenMatch.index! + whenMatch[0].length) +
+    comment
+  );
 }
 
 export function applySessionVolumeFilterDiff(source: string): PinePatchDiff | null {
@@ -243,52 +303,88 @@ export function applySessionVolumeFilterDiff(source: string): PinePatchDiff | nu
     return null;
   }
 
+  const pineVersion = detectPineMajorVersion(source);
   const lines = source.split(/\r?\n/);
-  let entryIfIdx = -1;
+
+  const patchedLines = [...lines];
+  const patchedIndices: number[] = [];
+  const patchedPreviewLines: string[] = [];
+
+  // 1. Patch ALL `if ...` blocks guarding a `strategy.entry(` (handles multi-entry Long + Short scripts)
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i] ?? "";
     if (/^\s*if\b/.test(line)) {
-      const nextLine = lines[i + 1] ?? "";
-      if (/\bstrategy\.entry\s*\(/.test(line) || /\bstrategy\.entry\s*\(/.test(nextLine)) {
-        entryIfIdx = i;
-        break;
+      const next1 = lines[i + 1] ?? "";
+      const next2 = lines[i + 2] ?? "";
+      // Only inspect indented body lines immediately following `if`
+      const ifIndent = line.match(/^(\s*)/)?.[1]?.length ?? 0;
+      const isIndentedBody = (candidate: string) => {
+        if (!candidate.trim()) return false;
+        const ind = candidate.match(/^(\s*)/)?.[1]?.length ?? 0;
+        return ind > ifIndent;
+      };
+      const hasEntryOnLine = /\bstrategy\.entry\s*\(/.test(line);
+      const hasEntryInBody =
+        (isIndentedBody(next1) && /\bstrategy\.entry\s*\(/.test(next1)) ||
+        (isIndentedBody(next1) && isIndentedBody(next2) && /\bstrategy\.entry\s*\(/.test(next2));
+
+      if (hasEntryOnLine || hasEntryInBody) {
+        // Avoid double-patching if the entry line itself is a single-line `if cond` + `strategy.entry`
+        const updated = hasEntryOnLine
+          ? patchWhenEntryLine(line) ?? patchIfConditionLine(line)
+          : patchIfConditionLine(line);
+        patchedLines[i] = updated;
+        patchedIndices.push(i);
+        patchedPreviewLines.push(`+ ${updated.trim()}`);
       }
     }
   }
 
-  if (entryIfIdx < 0) {
+  // 2. Also patch standalone `strategy.entry(..., when = <cond>)` calls not already inside a patched `if` block
+  const patchedIfSet = new Set(patchedIndices);
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? "";
+    if (!/\bstrategy\.entry\s*\(/.test(line)) continue;
+    if (/^\s*\/\//.test(line)) continue;
+    if (patchedIfSet.has(i) || patchedIfSet.has(i - 1) || patchedIfSet.has(i - 2)) continue;
+    const updated = patchWhenEntryLine(line);
+    if (updated) {
+      patchedLines[i] = updated;
+      patchedIndices.push(i);
+      patchedPreviewLines.push(`+ ${updated.trim()}`);
+    }
+  }
+
+  if (patchedIndices.length === 0) {
     return null;
   }
 
+  // Insert `vol_floor` and `in_us_session` once at top-level scope (0 indentation)
+  // immediately before the first entry block so all patched entries can reference them.
+  let insertIdx = Math.min(...patchedIndices);
+  while (insertIdx > 0 && /^\s+\S/.test(lines[insertIdx] ?? "")) {
+    insertIdx -= 1;
+  }
+
+  const volExpr = pineVersion < 5 ? "sma(volume, 20) * 0.35" : "ta.sma(volume, 20) * 0.35";
   const addedLines = [
-    "vol_floor = ta.sma(volume, 20) * 0.35",
+    `vol_floor = ${volExpr}`,
     'in_us_session = dayofweek(time, "UTC") != dayofweek.saturday and dayofweek(time, "UTC") != dayofweek.sunday and (timeframe.isdaily or (hour(time, "UTC") >= 14 and hour(time, "UTC") < 21))',
   ];
 
-  const targetIfLine = lines[entryIfIdx]!;
-  // If the entry trigger is a point-in-time ta.crossover(a, b), convert it to an active-trend check
-  // gated on flat position so overnight crossovers enter cleanly at US market open with volume confirmation.
-  const crossoverMatch = targetIfLine.match(
-    /^(\s*if\s+)ta\.crossover\(\s*([^,]+?)\s*,\s*([^)]+?)\s*\)(.*)$/
-  );
-  const patchedIfLine = crossoverMatch
-    ? `${crossoverMatch[1]}${crossoverMatch[2]} > ${crossoverMatch[3]} and strategy.position_size == 0${crossoverMatch[4].trimEnd()} and in_us_session and volume > vol_floor`
-    : `${targetIfLine.trimEnd()} and in_us_session and volume > vol_floor`;
-
   const nextLines = [
-    ...lines.slice(0, entryIfIdx),
+    ...patchedLines.slice(0, insertIdx),
     ...addedLines,
-    patchedIfLine,
-    ...lines.slice(entryIfIdx + 1),
+    ...patchedLines.slice(insertIdx),
   ];
 
   return {
     title: "3-Line US Session + Volume Floor Filter",
     summary:
-      "Restricts entries to active weekday US market hours (14:00–21:00 UTC Mon–Fri, or weekday daily bars) with volume above 35% of the 20-bar average.",
+      "Restricts all entries to active weekday US market hours (14:00–21:00 UTC Mon–Fri, or weekday daily bars) with volume above 35% of the 20-bar average.",
     addedLines: [
       ...addedLines,
-      `+ ${patchedIfLine.trim()}`,
+      ...patchedPreviewLines,
     ],
     patchedSource: nextLines.join("\n"),
   };

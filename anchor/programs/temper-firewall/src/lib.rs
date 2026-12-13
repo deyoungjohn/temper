@@ -317,7 +317,7 @@ pub mod temper_firewall {
     ///   - `0 < (pre_in - post_in) <= input_amount`
     ///   - `(post_out - pre_out) >= min_output_amount`
     pub fn execute_guarded_swap<'info>(
-        ctx: Context<'_, '_, '_, 'info, ExecuteGuardedSwap<'info>>,
+        ctx: Context<'info, ExecuteGuardedSwap<'info>>,
         input_mint: Pubkey,
         output_mint: Pubkey,
         input_amount: u64,
