@@ -290,6 +290,7 @@ export function buildExecuteGuardedSwapInstruction(params: {
   scriptSha256: Buffer;
   swapInstruction: JupiterSerializedInstruction;
   inputTokenProgramId?: PublicKey;
+  outputTokenProgramId?: PublicKey;
   programId?: PublicKey;
 }): TransactionInstruction {
   const programId = params.programId ?? getFirewallProgramId();
@@ -319,14 +320,25 @@ export function buildExecuteGuardedSwapInstruction(params: {
     params.inputMint,
     params.inputTokenProgramId
   ).toBase58();
+  const policyOutputAtaBase58 = deriveAssociatedTokenAddress(
+    params.policyPda,
+    params.outputMint,
+    params.outputTokenProgramId
+  ).toBase58();
   const remainingAccounts = params.swapInstruction.accounts.map((acc) => {
     const isPolicyInputAta = acc.pubkey === policyInputAtaBase58;
+    const isPolicyOutputAta = acc.pubkey === policyOutputAtaBase58;
     return {
-      // Rewrite Jupiter's default ATA(policyPda, inputMint) to ownerInputAta (which delegated SPL Approve to policyPda)
-      pubkey: isPolicyInputAta ? params.ownerInputAta : new PublicKey(acc.pubkey),
+      // Rewrite Jupiter's default ATA(policyPda, input/outputMint) to ownerInputAta/ownerOutputAta
+      // so Jupiter RouteV2 validates initialized owner token accounts directly without PDA ATAs.
+      pubkey: isPolicyInputAta
+        ? params.ownerInputAta
+        : isPolicyOutputAta
+        ? params.ownerOutputAta
+        : new PublicKey(acc.pubkey),
       // policyPda signs inside temper_firewall via invoke_signed, so it is non-signer in the outer tx.
       isSigner: acc.pubkey === policyBase58 ? false : acc.isSigner,
-      isWritable: isPolicyInputAta ? true : acc.isWritable,
+      isWritable: isPolicyInputAta || isPolicyOutputAta ? true : acc.isWritable,
     };
   });
 
