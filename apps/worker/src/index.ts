@@ -106,8 +106,8 @@ async function main() {
 
 const isDirectRun =
   typeof process !== "undefined" &&
-  Array.isArray(process.argv) &&
-  process.argv[1]?.endsWith("index.js");
+  (Boolean(process.env.pm_id) ||
+    (Array.isArray(process.argv) && process.argv[1]?.endsWith("index.js")));
 
 if (isDirectRun) {
   main().catch((err) => {

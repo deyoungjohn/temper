@@ -6,10 +6,12 @@ import { findVerifiedPool } from "../market-data/registry.js";
 import { runPineBacktestSandboxed } from "../pine/sandbox.js";
 import {
   buildAtomicFirewallSwapTransaction,
+  buildCreateAtaIdempotentInstruction,
   buildOwnerSetupTransaction,
   buildRevokePolicyInstruction,
   buildExecuteGuardedSwapInstruction,
   deriveAssociatedTokenAddress,
+  SPL_TOKEN_PROGRAM_ID,
   createCoinGeckoAttestationInstruction,
   derivePolicyPda,
   getFirewallProgramId,
@@ -27,10 +29,20 @@ import type { BotExecutionRecord, LiveBotRecord } from "./types.js";
 function loadOptionalKeypair(envVar: string): Keypair | null {
   const raw = (process.env[envVar] ?? "").trim();
   if (!raw) return null;
+  if (raw.startsWith("[")) {
+    try {
+      const arr = JSON.parse(raw) as unknown;
+      if (Array.isArray(arr) && arr.length === 64) {
+        return Keypair.fromSecretKey(Uint8Array.from(arr as number[]));
+      }
+    } catch {
+      return null;
+    }
+  }
   try {
-    const arr = JSON.parse(raw) as unknown;
-    if (Array.isArray(arr) && arr.length === 64) {
-      return Keypair.fromSecretKey(Uint8Array.from(arr as number[]));
+    const buf = Buffer.from(raw, "base64");
+    if (buf.length === 64) {
+      return Keypair.fromSecretKey(new Uint8Array(buf));
     }
   } catch {
     return null;
@@ -304,8 +316,20 @@ export async function executeBotTick(
     });
 
     const ownerPk = new PublicKey(bot.ownerWallet);
-    const ownerInputAta = deriveAssociatedTokenAddress(ownerPk, inputMintPk);
-    const ownerOutputAta = deriveAssociatedTokenAddress(ownerPk, outputMintPk);
+    const [inputMintInfo, outputMintInfo] = await Promise.all([
+      connection.getAccountInfo(inputMintPk, "confirmed"),
+      connection.getAccountInfo(outputMintPk, "confirmed"),
+    ]);
+    const inputTokenProgramId = inputMintInfo?.owner ?? SPL_TOKEN_PROGRAM_ID;
+    const outputTokenProgramId = outputMintInfo?.owner ?? SPL_TOKEN_PROGRAM_ID;
+    const ownerInputAta = deriveAssociatedTokenAddress(ownerPk, inputMintPk, inputTokenProgramId);
+    const ownerOutputAta = deriveAssociatedTokenAddress(ownerPk, outputMintPk, outputTokenProgramId);
+    const { instruction: ensureOutputAtaIx } = buildCreateAtaIdempotentInstruction({
+      payer: delegateKeypair.publicKey,
+      owner: ownerPk,
+      mint: outputMintPk,
+      tokenProgramId: outputTokenProgramId,
+    });
 
     const swapIxs = await fetchJupiterSwapInstructions({
       quoteResponse: quote,
@@ -330,6 +354,7 @@ export async function executeBotTick(
       attestedAtUnix,
       scriptSha256: sha256HexToBytes(bot.scriptSha256),
       swapInstruction: swapIxs.swapInstruction,
+      inputTokenProgramId,
       programId: new PublicKey(bot.programId),
     });
 
@@ -338,6 +363,7 @@ export async function executeBotTick(
       payer: delegateKeypair.publicKey,
       ed25519AttestationIx: ed25519Ix,
       guardedSwapIx,
+      preSwapSetupInstructions: [ensureOutputAtaIx],
       swapInstructions: swapIxs,
       receipt: null,
     });
