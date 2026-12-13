@@ -1,4 +1,6 @@
 use anchor_lang::prelude::*;
+use anchor_lang::solana_program::instruction::{AccountMeta, Instruction};
+use anchor_lang::solana_program::program::invoke_signed;
 
 declare_id!("CepDtkCzjkvJxqYqU4djbYaUG3auV8gdwjAWeZWSuwL4");
 
@@ -6,6 +8,11 @@ declare_id!("CepDtkCzjkvJxqYqU4djbYaUG3auV8gdwjAWeZWSuwL4");
 pub const ED25519_PROGRAM_ID: Pubkey = pubkey!("Ed25519SigVerify111111111111111111111111111");
 /// Native Solana Instructions sysvar ID.
 pub const SYSVAR_INSTRUCTIONS_ID: Pubkey = pubkey!("Sysvar1nstructions1111111111111111111111111");
+/// Jupiter Swap V6 aggregator program ID.
+pub const JUPITER_V6_PROGRAM_ID: Pubkey = pubkey!("JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4");
+/// SPL Token & Token-2022 program IDs for owner ATA validation.
+pub const SPL_TOKEN_PROGRAM_ID: Pubkey = pubkey!("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
+pub const SPL_TOKEN_2022_PROGRAM_ID: Pubkey = pubkey!("TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb");
 
 /// Maximum allowlisted funding mints per policy (e.g. USDC + WSOL).
 pub const MAX_INPUT_MINTS: usize = 2;
@@ -303,10 +310,321 @@ pub mod temper_firewall {
         Ok(())
     }
 
+    /// F-05 Non-Custodial Guarded Swap CPI:
+    /// Enforces all Risk Firewall rules, verifies that `owner_input_ata` has delegated SPL Token Approve
+    /// strictly to `policy` PDA (never an EOA), executes Jupiter Swap V6 via `invoke_signed` using `policy`
+    /// PDA signer seeds, and enforces strict post-swap SPL token balance invariants:
+    ///   - `0 < (pre_in - post_in) <= input_amount`
+    ///   - `(post_out - pre_out) >= min_output_amount`
+    pub fn execute_guarded_swap<'info>(
+        ctx: Context<'_, '_, '_, 'info, ExecuteGuardedSwap<'info>>,
+        input_mint: Pubkey,
+        output_mint: Pubkey,
+        input_amount: u64,
+        input_decimals: u8,
+        min_output_amount: u64,
+        output_decimals: u8,
+        input_usd_price_e6: u64,
+        output_usd_price_e6: u64,
+        attested_at_unix: i64,
+        script_sha256: [u8; 32],
+        swap_data: Vec<u8>,
+    ) -> Result<()> {
+        require!(!swap_data.is_empty(), FirewallError::InvalidSwapInstruction);
+
+        let clock = Clock::get()?;
+        let policy_key = ctx.accounts.policy.key();
+
+        let (owner, policy_id, bump, delegate_key, spend_usd_e6, exec_price_usd_e6, basis_bps, daily_spent_usd_e6, total_executions) = {
+            let policy = &mut ctx.accounts.policy;
+            let (spend_usd_e6, exec_price_usd_e6, basis_bps) = verify_and_update_policy_state(
+                policy,
+                &policy_key,
+                &ctx.accounts.delegate.key(),
+                &ctx.accounts.instructions_sysvar,
+                &clock,
+                input_mint,
+                output_mint,
+                input_amount,
+                input_decimals,
+                min_output_amount,
+                output_decimals,
+                input_usd_price_e6,
+                output_usd_price_e6,
+                attested_at_unix,
+                script_sha256,
+            )?;
+            (
+                policy.owner,
+                policy.policy_id,
+                policy.bump,
+                policy.delegate,
+                spend_usd_e6,
+                exec_price_usd_e6,
+                basis_bps,
+                policy.daily_spent_usd_e6,
+                policy.total_executions,
+            )
+        };
+
+        // 1. Validate pre-swap owner ATAs and enforce PDA-only SPL Token delegation (F-05)
+        let pre_in_state = parse_spl_token_account(&ctx.accounts.owner_input_ata.to_account_info())?;
+        require!(
+            pre_in_state.mint == input_mint && pre_in_state.owner == owner,
+            FirewallError::InvalidTokenAccount
+        );
+        require!(
+            pre_in_state.delegate == Some(policy_key),
+            FirewallError::PolicyNotTokenDelegate
+        );
+
+        let pre_out_state = parse_spl_token_account(&ctx.accounts.owner_output_ata.to_account_info())?;
+        require!(
+            pre_out_state.mint == output_mint && pre_out_state.owner == owner,
+            FirewallError::InvalidTokenAccount
+        );
+
+        // 2. Execute Jupiter Swap V6 via CPI with Policy PDA signer seeds
+        let cpi_metas: Vec<AccountMeta> = ctx
+            .remaining_accounts
+            .iter()
+            .map(|acc| {
+                let is_signer = acc.is_signer || acc.key() == policy_key;
+                if acc.is_writable {
+                    AccountMeta::new(acc.key(), is_signer)
+                } else {
+                    AccountMeta::new_readonly(acc.key(), is_signer)
+                }
+            })
+            .collect();
+
+        let cpi_ix = Instruction {
+            program_id: ctx.accounts.swap_program.key(),
+            accounts: cpi_metas,
+            data: swap_data,
+        };
+
+        let policy_id_bytes = policy_id.to_le_bytes();
+        let signer_seeds: &[&[u8]] = &[
+            b"temper_policy",
+            owner.as_ref(),
+            &policy_id_bytes,
+            &[bump],
+        ];
+        invoke_signed(&cpi_ix, ctx.remaining_accounts, &[signer_seeds])?;
+
+        // 3. Enforce strict post-swap token balance invariants on owner ATAs
+        let post_in_state = parse_spl_token_account(&ctx.accounts.owner_input_ata.to_account_info())?;
+        let post_out_state = parse_spl_token_account(&ctx.accounts.owner_output_ata.to_account_info())?;
+
+        let spent = pre_in_state
+            .amount
+            .checked_sub(post_in_state.amount)
+            .ok_or(FirewallError::PostBalanceInvariantFailed)?;
+        require!(
+            spent > 0 && spent <= input_amount,
+            FirewallError::PostBalanceInvariantFailed
+        );
+
+        let received = post_out_state
+            .amount
+            .checked_sub(pre_out_state.amount)
+            .ok_or(FirewallError::PostBalanceInvariantFailed)?;
+        require!(
+            received >= min_output_amount,
+            FirewallError::PostBalanceInvariantFailed
+        );
+
+        emit!(ExecutionApproved {
+            policy: policy_key,
+            owner,
+            delegate: delegate_key,
+            input_mint,
+            output_mint,
+            input_amount: spent,
+            min_output_amount: received,
+            spend_usd_e6,
+            exec_price_usd_e6,
+            ref_price_usd_e6: output_usd_price_e6,
+            basis_bps,
+            daily_spent_usd_e6,
+            total_executions,
+            timestamp: clock.unix_timestamp,
+        });
+
+        Ok(())
+    }
+
     /// Owner-only close: reclaims Policy PDA rent directly back to the trader's wallet.
     pub fn close_policy(_ctx: Context<ClosePolicy>) -> Result<()> {
         Ok(())
     }
+}
+
+struct SplTokenAccountState {
+    mint: Pubkey,
+    owner: Pubkey,
+    amount: u64,
+    delegate: Option<Pubkey>,
+}
+
+fn parse_spl_token_account(account: &AccountInfo) -> Result<SplTokenAccountState> {
+    require!(
+        account.owner == &SPL_TOKEN_PROGRAM_ID || account.owner == &SPL_TOKEN_2022_PROGRAM_ID,
+        FirewallError::InvalidTokenAccount
+    );
+    let data = account
+        .try_borrow_data()
+        .map_err(|_| FirewallError::InvalidTokenAccount)?;
+    require!(data.len() >= 165, FirewallError::InvalidTokenAccount);
+    // SPL Token Account layout: state byte at offset 108 must be 1 (Initialized)
+    require!(data[108] == 1, FirewallError::InvalidTokenAccount);
+
+    let mint = Pubkey::try_from(&data[0..32]).map_err(|_| FirewallError::InvalidTokenAccount)?;
+    let owner = Pubkey::try_from(&data[32..64]).map_err(|_| FirewallError::InvalidTokenAccount)?;
+    let amount_bytes: [u8; 8] = data[64..72]
+        .try_into()
+        .map_err(|_| FirewallError::InvalidTokenAccount)?;
+    let amount = u64::from_le_bytes(amount_bytes);
+    let delegate_opt_bytes: [u8; 4] = data[72..76]
+        .try_into()
+        .map_err(|_| FirewallError::InvalidTokenAccount)?;
+    let delegate = if u32::from_le_bytes(delegate_opt_bytes) == 1 {
+        Some(Pubkey::try_from(&data[76..108]).map_err(|_| FirewallError::InvalidTokenAccount)?)
+    } else {
+        None
+    };
+
+    Ok(SplTokenAccountState {
+        mint,
+        owner,
+        amount,
+        delegate,
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn verify_and_update_policy_state(
+    policy: &mut PolicyAccount,
+    policy_key: &Pubkey,
+    signer_delegate: &Pubkey,
+    instructions_sysvar: &AccountInfo,
+    clock: &Clock,
+    input_mint: Pubkey,
+    output_mint: Pubkey,
+    input_amount: u64,
+    input_decimals: u8,
+    min_output_amount: u64,
+    output_decimals: u8,
+    input_usd_price_e6: u64,
+    output_usd_price_e6: u64,
+    attested_at_unix: i64,
+    script_sha256: [u8; 32],
+) -> Result<(u64, u64, u16)> {
+    require!(!policy.paused, FirewallError::PolicyPaused);
+    require_keys_eq!(*signer_delegate, policy.delegate, FirewallError::UnauthorizedDelegate);
+    require!(
+        policy.allowed_input_mints.contains(&input_mint),
+        FirewallError::InputMintNotAllowlisted
+    );
+    require!(
+        policy.allowed_output_mints.contains(&output_mint),
+        FirewallError::OutputMintNotAllowlisted
+    );
+    require!(
+        policy.script_sha256 == script_sha256,
+        FirewallError::ScriptShaMismatch
+    );
+    require!(
+        input_amount > 0 && min_output_amount > 0 && input_usd_price_e6 > 0 && output_usd_price_e6 > 0,
+        FirewallError::InvalidAmountOrPrice
+    );
+    require!(
+        input_decimals <= 12 && output_decimals <= 12,
+        FirewallError::InvalidDecimals
+    );
+
+    let age = clock
+        .unix_timestamp
+        .checked_sub(attested_at_unix)
+        .ok_or(FirewallError::StalePriceAttestation)?;
+    require!(
+        age >= -15 && age <= policy.max_attestation_age_sec as i64,
+        FirewallError::StalePriceAttestation
+    );
+
+    let expected_msg = build_attestation_message(
+        policy_key,
+        &input_mint,
+        &output_mint,
+        input_usd_price_e6,
+        output_usd_price_e6,
+        attested_at_unix,
+    );
+    verify_ed25519_attestation(instructions_sysvar, &policy.oracle_signer, &expected_msg)?;
+
+    let input_scale = 10u128
+        .checked_pow(input_decimals as u32)
+        .ok_or(FirewallError::MathOverflow)?;
+    let spend_usd_e6_u128 = (input_amount as u128)
+        .checked_mul(input_usd_price_e6 as u128)
+        .ok_or(FirewallError::MathOverflow)?
+        .checked_div(input_scale)
+        .ok_or(FirewallError::MathOverflow)?;
+    let spend_usd_e6 = u64::try_from(spend_usd_e6_u128).map_err(|_| FirewallError::MathOverflow)?;
+    require!(spend_usd_e6 > 0, FirewallError::InvalidAmountOrPrice);
+
+    require!(
+        spend_usd_e6 <= policy.max_order_usd_e6,
+        FirewallError::MaxOrderExceeded
+    );
+
+    let today = current_utc_day(clock.unix_timestamp);
+    if today > policy.last_reset_day {
+        policy.daily_spent_usd_e6 = 0;
+        policy.last_reset_day = today;
+    }
+    let next_daily_spent = policy
+        .daily_spent_usd_e6
+        .checked_add(spend_usd_e6)
+        .ok_or(FirewallError::MathOverflow)?;
+    require!(
+        next_daily_spent <= policy.daily_spend_cap_usd_e6,
+        FirewallError::DailySpendCapExceeded
+    );
+
+    let output_scale = 10u128
+        .checked_pow(output_decimals as u32)
+        .ok_or(FirewallError::MathOverflow)?;
+    let exec_price_usd_e6 = spend_usd_e6_u128
+        .checked_mul(output_scale)
+        .ok_or(FirewallError::MathOverflow)?
+        .checked_div(min_output_amount as u128)
+        .ok_or(FirewallError::MathOverflow)?;
+
+    let ref_price = output_usd_price_e6 as u128;
+    let diff = if exec_price_usd_e6 >= ref_price {
+        exec_price_usd_e6 - ref_price
+    } else {
+        ref_price - exec_price_usd_e6
+    };
+    let basis_bps_u128 = diff
+        .checked_mul(10_000)
+        .ok_or(FirewallError::MathOverflow)?
+        .checked_div(ref_price)
+        .ok_or(FirewallError::MathOverflow)?;
+    require!(
+        basis_bps_u128 <= policy.max_basis_bps as u128,
+        FirewallError::BasisSpreadExceeded
+    );
+
+    policy.daily_spent_usd_e6 = next_daily_spent;
+    policy.total_executions = policy
+        .total_executions
+        .checked_add(1)
+        .ok_or(FirewallError::MathOverflow)?;
+
+    Ok((spend_usd_e6, exec_price_usd_e6 as u64, basis_bps_u128 as u16))
 }
 
 fn current_utc_day(unix_ts: i64) -> i64 {
@@ -538,6 +856,29 @@ pub struct VerifyAndRecordExecution<'info> {
 }
 
 #[derive(Accounts)]
+pub struct ExecuteGuardedSwap<'info> {
+    pub delegate: Signer<'info>,
+    #[account(
+        mut,
+        seeds = [b"temper_policy", policy.owner.as_ref(), &policy.policy_id.to_le_bytes()],
+        bump = policy.bump
+    )]
+    pub policy: Account<'info, PolicyAccount>,
+    /// CHECK: Verified in handler as an initialized SPL Token / Token-2022 account owned by policy.owner with delegate == policy.
+    #[account(mut)]
+    pub owner_input_ata: UncheckedAccount<'info>,
+    /// CHECK: Verified in handler as an initialized SPL Token / Token-2022 account owned by policy.owner matching output_mint.
+    #[account(mut)]
+    pub owner_output_ata: UncheckedAccount<'info>,
+    /// CHECK: Verified strictly against Jupiter Swap V6 program ID.
+    #[account(address = JUPITER_V6_PROGRAM_ID)]
+    pub swap_program: UncheckedAccount<'info>,
+    /// CHECK: Verified strictly against Solana's native Instructions sysvar ID.
+    #[account(address = SYSVAR_INSTRUCTIONS_ID)]
+    pub instructions_sysvar: AccountInfo<'info>,
+}
+
+#[derive(Accounts)]
 pub struct ClosePolicy<'info> {
     #[account(mut)]
     pub owner: Signer<'info>,
@@ -623,4 +964,12 @@ pub enum FirewallError {
     InvalidAttestationAge,
     #[msg("Arithmetic overflow during policy calculation.")]
     MathOverflow,
+    #[msg("Token account is not a valid initialized SPL Token account owned by policy.owner.")]
+    InvalidTokenAccount,
+    #[msg("Owner funding token account must delegate SPL Token Approve authority to policyPda.")]
+    PolicyNotTokenDelegate,
+    #[msg("Post-swap token balance invariant failed (spent > input_amount or received < min_output_amount).")]
+    PostBalanceInvariantFailed,
+    #[msg("Swap CPI instruction payload cannot be empty.")]
+    InvalidSwapInstruction,
 }

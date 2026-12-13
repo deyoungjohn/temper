@@ -63,6 +63,7 @@ export async function fetchClmmDepthLadder(
           const url = `${jupBase}${quotePath}?${qs.toString()}`;
           const res = await fetchFn(url, {
             headers,
+            redirect: "error",
             signal: AbortSignal.timeout(OUTBOUND_FETCH_TIMEOUT_MS),
           });
           if (!res.ok) {
