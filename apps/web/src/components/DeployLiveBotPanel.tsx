@@ -435,9 +435,9 @@ export function DeployLiveBotPanel({
                   </span>
                 </div>
                 <RangeSlider
-                  min={5}
+                  min={0.5}
                   max={250}
-                  step={5}
+                  step={0.5}
                   value={orderUsd}
                   onValueChange={setOrderUsd}
                 />
@@ -451,9 +451,9 @@ export function DeployLiveBotPanel({
                   </span>
                 </div>
                 <RangeSlider
-                  min={10}
+                  min={1}
                   max={1000}
-                  step={10}
+                  step={1}
                   value={dailySpendCapUsd}
                   onValueChange={setDailySpendCapUsd}
                 />
