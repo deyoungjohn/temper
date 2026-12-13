@@ -112,6 +112,7 @@ export class MarketDataClient {
 
     const url = `${this.baseUrl}${path.startsWith("/") ? path : `/${path}`}`;
     const res = await this.fetchFn(url, {
+      redirect: "error",
       headers: {
         accept: "application/json",
         [this.apiHeaderName]: this.apiKey,

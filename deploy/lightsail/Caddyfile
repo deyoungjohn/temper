@@ -4,10 +4,15 @@
 temper.incepture.dev {
   encode zstd gzip
 
+  request_body {
+    max_size 64KB
+  }
+
   reverse_proxy 127.0.0.1:3000 {
     health_uri /api/health
     health_interval 30s
     health_timeout 5s
+    header_up X-Real-IP {remote_host}
   }
 
   header {
@@ -20,6 +25,6 @@ temper.incepture.dev {
     Permissions-Policy "camera=(), microphone=(), geolocation=()"
     Cross-Origin-Opener-Policy "same-origin-allow-popups"
     Cross-Origin-Resource-Policy "same-origin"
-    Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data: https:; connect-src 'self' https:; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+    Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://api.mainnet-beta.solana.com wss://api.mainnet-beta.solana.com https://hermes.pyth.network https://api.jup.ag https://quote-api.jup.ag https://pro-api.coingecko.com https://api.coingecko.com https://api.geckoterminal.com; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
   }
 }

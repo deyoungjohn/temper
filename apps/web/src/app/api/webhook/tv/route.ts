@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,6 +22,7 @@ import {
   validateTradingViewPayload,
   type WebhookEvaluationResult,
 } from "@temper/core";
+import { requireWalletSession } from "@/lib/auth";
 import { checkRateLimit, rateLimitExceededResponse } from "@/lib/rate-limit";
 
 const MAX_LIVE_WEBHOOK_EVENTS = 50;
@@ -63,7 +65,7 @@ function persistLiveWebhooks(events: WebhookEvaluationResult[]): void {
   const file = resolveWebhookStoreFile();
   if (!file) return;
   try {
-    const tmp = `${file}.tmp.${process.pid}`;
+    const tmp = `${file}.tmp.${process.pid}.${randomUUID()}`;
     writeFileSync(tmp, JSON.stringify(events.slice(0, MAX_LIVE_WEBHOOK_EVENTS), null, 2), "utf8");
     renameSync(tmp, file);
   } catch {
@@ -122,7 +124,9 @@ function recordWebhookEvent(entry: WebhookEvaluationResult): void {
 
 export async function GET() {
   const secretConfigured = Boolean(process.env.TEMPER_WEBHOOK_SECRET?.trim());
-  const liveEvents = getLiveWebhookLog();
+  const session = await requireWalletSession();
+  const canViewLive = Boolean(session) || process.env.NODE_ENV !== "production";
+  const liveEvents = canViewLive ? getLiveWebhookLog() : [];
   const simEvents = getSimWebhookLog();
   const events = [...liveEvents, ...simEvents].sort((a, b) =>
     b.receivedAtIso.localeCompare(a.receivedAtIso)
@@ -131,6 +135,7 @@ export async function GET() {
   return NextResponse.json({
     mode: secretConfigured ? "LIVE_TRADINGVIEW" : "LOCAL_NO_SUB",
     secretConfigured,
+    authenticated: Boolean(session),
     liveEventCount: liveEvents.length,
     totalEventCount: events.length,
     events,

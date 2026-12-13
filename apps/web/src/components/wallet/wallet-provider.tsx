@@ -47,6 +47,14 @@ export function base64ToBytes(b64: string): Uint8Array {
   return out;
 }
 
+function bytesToBase64(bytes: Uint8Array): string {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) {
+    bin += String.fromCharCode(bytes[i]!);
+  }
+  return btoa(bin);
+}
+
 /* --------------------------------------------------------------------------
  * Minimal W3C Wallet Standard + Solana Wallet Standard interfaces
  * -------------------------------------------------------------------------- */
@@ -85,6 +93,15 @@ interface SolanaSignAndSendTransactionFeature {
   ) => Promise<ReadonlyArray<{ signature: Uint8Array }>>;
 }
 
+interface SolanaSignMessageFeature {
+  signMessage: (
+    ...inputs: ReadonlyArray<{
+      account: StandardWalletAccount;
+      message: Uint8Array;
+    }>
+  ) => Promise<ReadonlyArray<{ signature: Uint8Array }>>;
+}
+
 interface StandardWallet {
   readonly version: string;
   readonly name: string;
@@ -96,6 +113,7 @@ interface StandardWallet {
     "standard:disconnect"?: StandardDisconnectFeature;
     "standard:events"?: StandardEventsFeature;
     "solana:signAndSendTransaction"?: SolanaSignAndSendTransactionFeature;
+    "solana:signMessage"?: SolanaSignMessageFeature;
   };
 }
 
@@ -246,6 +264,9 @@ export interface SolanaWalletContextValue {
   closeWalletSheet: () => void;
   connect: (preferredId?: string) => Promise<string | null>;
   disconnect: () => Promise<void>;
+  sessionWallet: string | null;
+  signMessage: (message: string) => Promise<Uint8Array | null>;
+  ensureAuthenticatedSession: () => Promise<boolean>;
   signAndSendBase64Transaction: (txBase64: string) => Promise<string | null>;
 }
 
@@ -264,6 +285,7 @@ export function SolanaWalletProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [lastDisconnectWallet, setLastDisconnectWallet] = useState<string | null>(null);
   const [detectedWallets, setDetectedWallets] = useState<DetectedSolanaWallet[]>([]);
+  const [sessionWallet, setSessionWallet] = useState<string | null>(null);
 
   const standardWalletsRef = useRef<StandardWallet[]>([]);
   const entriesRef = useRef<RegisteredWalletEntry[]>([]);
@@ -581,7 +603,99 @@ export function SolanaWalletProvider({ children }: { children: ReactNode }) {
       }
       setLastDisconnectWallet(revoked ? null : prev.name);
     }
+    setSessionWallet(null);
+    void fetch("/api/auth/session", { method: "DELETE" }).catch(() => {});
   }, [clearSession]);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/session")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { authenticated?: boolean; wallet?: string | null } | null) => {
+        if (active && data?.authenticated && data.wallet) {
+          setSessionWallet(data.wallet);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const signMessage = useCallback(async (message: string): Promise<Uint8Array | null> => {
+    setError(null);
+    const entry = activeEntryRef.current;
+    if (!entry) {
+      setError("Connect a Solana wallet first to verify ownership.");
+      return null;
+    }
+
+    const msgBytes = new TextEncoder().encode(message);
+
+    try {
+      if (entry.kind === "standard") {
+        const account = activeAccountRef.current;
+        const signFeature = entry.wallet.features["solana:signMessage"];
+        if (!account || !signFeature) {
+          setError(`${entry.name} does not support message signing.`);
+          return null;
+        }
+        const [out] = await signFeature.signMessage({ account, message: msgBytes });
+        return out?.signature ? new Uint8Array(out.signature) : null;
+      }
+
+      const legacyProvider = entry.provider as {
+        signMessage?: (msg: Uint8Array, display?: string) => Promise<{ signature: Uint8Array } | Uint8Array>;
+      };
+      if (typeof legacyProvider.signMessage === "function") {
+        const res = await legacyProvider.signMessage(msgBytes, "utf8");
+        if (res instanceof Uint8Array) return res;
+        if (res && "signature" in res && res.signature instanceof Uint8Array) {
+          return res.signature;
+        }
+      }
+      setError(`${entry.name} does not support message signing.`);
+      return null;
+    } catch (err) {
+      setError(mapWalletErrorMessage(err, entry.name, "sign the verification message"));
+      return null;
+    }
+  }, []);
+
+  const ensureAuthenticatedSession = useCallback(async (): Promise<boolean> => {
+    if (!publicKey) {
+      setSheetOpen(true);
+      return false;
+    }
+    if (sessionWallet === publicKey) {
+      return true;
+    }
+    try {
+      const nonceRes = await fetch("/api/auth/nonce", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ wallet: publicKey }),
+      });
+      if (!nonceRes.ok) return false;
+      const { nonce, message } = (await nonceRes.json()) as { nonce: string; message: string };
+      const sigBytes = await signMessage(message);
+      if (!sigBytes) return false;
+      const verifyRes = await fetch("/api/auth/verify", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          wallet: publicKey,
+          nonce,
+          signatureBase64: bytesToBase64(sigBytes),
+        }),
+      });
+      if (!verifyRes.ok) return false;
+      setSessionWallet(publicKey);
+      return true;
+    } catch {
+      return false;
+    }
+  }, [publicKey, sessionWallet, signMessage]);
 
   const signAndSendBase64Transaction = useCallback(
     async (txBase64: string): Promise<string | null> => {
@@ -650,6 +764,9 @@ export function SolanaWalletProvider({ children }: { children: ReactNode }) {
       closeWalletSheet,
       connect,
       disconnect,
+      sessionWallet,
+      signMessage,
+      ensureAuthenticatedSession,
       signAndSendBase64Transaction,
     }),
     [
@@ -668,6 +785,9 @@ export function SolanaWalletProvider({ children }: { children: ReactNode }) {
       closeWalletSheet,
       connect,
       disconnect,
+      sessionWallet,
+      signMessage,
+      ensureAuthenticatedSession,
       signAndSendBase64Transaction,
     ]
   );

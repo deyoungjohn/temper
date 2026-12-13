@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import {
   MarketDataClient,
   PINE_PRESETS,
-  VERIFIED_XSTOCKS_POOLS,
+  CURATED_EQUITY_POOLS,
   lintPineScript,
   listPassports,
   sha256Hex,
@@ -34,7 +34,7 @@ export default async function BacktesterPage({
     rawTab === "strategies" || rawTab === "passports" ? rawTab : "ide";
 
   const requestedPool = resolvedParams.pool?.trim();
-  const verifiedPools = VERIFIED_XSTOCKS_POOLS;
+  const verifiedPools = CURATED_EQUITY_POOLS;
   const matchedPool = requestedPool
     ? verifiedPools.find((p) => p.poolAddress === requestedPool)
     : undefined;

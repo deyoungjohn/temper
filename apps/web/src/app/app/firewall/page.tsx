@@ -124,12 +124,12 @@ export default async function FirewallPage() {
             </span>
             <div className="min-w-0">
               <div className="text-[11px] font-caption text-muted">Allowlisted Mints</div>
-              <div className="flex items-baseline gap-1.5">
+              <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
                 <span className="text-base font-semibold text-fg tabular-nums">
                   {allowlistedCount}
                 </span>
-                <span className="truncate text-[11px] font-caption text-muted">
-                  {xStocksCount} xStocks · {backpackCount} Backpack · {preStocksCount} PreStocks
+                <span className="text-[11px] font-caption leading-snug text-muted">
+                  {xStocksCount} xStocks · {backpackCount} Backpack · {preStocksCount} PreStocks + USDC &amp; SOL
                 </span>
               </div>
             </div>

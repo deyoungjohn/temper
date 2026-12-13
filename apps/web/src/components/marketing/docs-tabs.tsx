@@ -173,14 +173,14 @@ export function DocsTabs() {
 
   return (
     <Tabs defaultValue="architecture" sound variant="segment" className="space-y-6">
-      <TabsList className="w-full justify-start overflow-x-auto">
-        <TabsTrigger value="architecture">Architecture</TabsTrigger>
-        <TabsTrigger value="linter">Linter Rules</TabsTrigger>
-        <TabsTrigger value="gate">7-Point Gate</TabsTrigger>
-        <TabsTrigger value="firewall">Risk Firewall</TabsTrigger>
-        <TabsTrigger value="webhooks">Webhooks &amp; Lightsail</TabsTrigger>
-        <TabsTrigger value="memo">SPL Memo v2</TabsTrigger>
-        <TabsTrigger value="api">API Reference</TabsTrigger>
+      <TabsList className="flex w-full flex-wrap justify-start gap-1 rounded-2xl p-1 lg:inline-flex lg:w-auto lg:flex-nowrap">
+        <TabsTrigger value="architecture" className="px-3 py-1.5 text-xs">Architecture</TabsTrigger>
+        <TabsTrigger value="linter" className="px-3 py-1.5 text-xs">Linter Rules</TabsTrigger>
+        <TabsTrigger value="gate" className="px-3 py-1.5 text-xs">7-Point Gate</TabsTrigger>
+        <TabsTrigger value="firewall" className="px-3 py-1.5 text-xs">Risk Firewall</TabsTrigger>
+        <TabsTrigger value="webhooks" className="px-3 py-1.5 text-xs">Webhooks &amp; Lightsail</TabsTrigger>
+        <TabsTrigger value="memo" className="px-3 py-1.5 text-xs">SPL Memo v2</TabsTrigger>
+        <TabsTrigger value="api" className="px-3 py-1.5 text-xs">API Reference</TabsTrigger>
       </TabsList>
 
       <TabsContent value="architecture" className="space-y-4">

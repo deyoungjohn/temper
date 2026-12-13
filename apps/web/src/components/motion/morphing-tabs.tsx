@@ -229,7 +229,7 @@ export function MorphingTabs({
                 aria-controls={`${uid}-panel-${item.id}`}
                 onClick={() => handleSelect(item.id)}
                 className={cn(
-                  "relative flex h-full w-full min-w-0 items-center justify-center gap-2 px-3 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40 sm:text-[13px]",
+                  "relative flex h-full w-full min-w-0 items-center justify-center gap-1.5 px-2 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40 sm:gap-2 sm:px-3 sm:text-[13px]",
                   isActive
                     ? "font-semibold text-fg"
                     : "text-muted hover:text-fg",
@@ -246,7 +246,7 @@ export function MorphingTabs({
                     {item.icon}
                   </span>
                 ) : null}
-                <span className="truncate">{item.label}</span>
+                <span className="truncate lg:overflow-visible lg:text-clip lg:whitespace-nowrap">{item.label}</span>
                 {item.badge !== undefined && item.badge !== null ? (
                   <span
                     className={cn(

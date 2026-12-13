@@ -28,8 +28,17 @@ const globalSigning = globalThis as typeof globalThis & {
 function getGatePassSigningSecret(override?: string): string {
   const explicit = override?.trim();
   if (explicit) return explicit;
-  const envSecret = process.env.GATE_PASS_SIGNING_SECRET?.trim();
-  if (envSecret) return envSecret;
+  const envSecret =
+    process.env.GATE_PASS_SIGNING_SECRET?.trim() ||
+    process.env.TEMPER_BOT_ENCRYPTION_KEY?.trim() ||
+    "";
+  if (envSecret.length >= 32) return envSecret;
+  if (envSecret && process.env.NODE_ENV !== "production") return envSecret;
+  if (process.env.NODE_ENV === "production" && process.env.NEXT_PHASE !== "phase-production-build") {
+    throw new Error(
+      "GATE_PASS_SIGNING_SECRET (or TEMPER_BOT_ENCRYPTION_KEY, >= 32 chars) must be set in production."
+    );
+  }
   if (!globalSigning.__temperGateSigningFallback) {
     globalSigning.__temperGateSigningFallback = randomBytes(32).toString("hex");
   }

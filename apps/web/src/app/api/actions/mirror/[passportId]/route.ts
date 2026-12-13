@@ -8,12 +8,13 @@ import {
   getPassportById,
 } from "@temper/core";
 import { getCanonicalAppOrigin, isValidSolanaAddress } from "@/lib/validation";
+import { checkRateLimit, rateLimitExceededResponse } from "@/lib/rate-limit";
 
 const ACTIONS_CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET,POST,PUT,OPTIONS",
+  "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
   "Access-Control-Allow-Headers":
-    "Content-Type, Authorization, Content-Encoding, Accept-Encoding, X-Accept-Action-Version, X-Accept-Blockchain-Ids",
+    "Content-Type, Content-Encoding, Accept-Encoding, X-Accept-Action-Version, X-Accept-Blockchain-Ids",
   "Access-Control-Expose-Headers": "X-Action-Version, X-Blockchain-Ids",
   "X-Action-Version": "2.1.3",
   "X-Blockchain-Ids": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
@@ -46,6 +47,9 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ passportId: string }> }
 ) {
+  const rl = checkRateLimit(request, "actions:mirror", 15, 60_000);
+  if (!rl.allowed) return rateLimitExceededResponse(rl.retryAfterSec);
+
   const { passportId } = await context.params;
   const passport = getPassportById(passportId);
   if (!passport) {
@@ -150,9 +154,9 @@ export async function POST(
       { headers: ACTIONS_CORS_HEADERS }
     );
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Failed to construct Solana VersionedTransaction.";
+    console.error("[api/actions/mirror] Build error:", err);
     return NextResponse.json(
-      { message: msg },
+      { message: "Failed to construct Solana VersionedTransaction." },
       { status: 400, headers: ACTIONS_CORS_HEADERS }
     );
   }

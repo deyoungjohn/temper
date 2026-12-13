@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -31,7 +32,7 @@ function writeAllRaw(filePath: string, bots: LiveBotRecord[]): void {
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }
-  const tmp = `${filePath}.tmp.${process.pid}`;
+  const tmp = `${filePath}.tmp.${process.pid}.${randomUUID()}`;
   fs.writeFileSync(tmp, JSON.stringify(bots, null, 2), "utf8");
   fs.renameSync(tmp, filePath);
 }

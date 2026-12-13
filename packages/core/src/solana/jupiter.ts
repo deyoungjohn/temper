@@ -108,6 +108,7 @@ export async function fetchJupiterQuote(params: {
   const url = `${endpoint}?${qs.toString()}`;
 
   const res = await fetchFn(url, {
+    redirect: "error",
     headers: getJupiterHeaders(),
     signal: AbortSignal.timeout(OUTBOUND_FETCH_TIMEOUT_MS),
   });
@@ -129,6 +130,7 @@ export async function fetchJupiterSwapInstructions(params: {
   const endpoint = resolveJupiterEndpoint(baseUrl, "swap-instructions");
   const res = await fetchFn(endpoint, {
     method: "POST",
+    redirect: "error",
     headers: getJupiterHeaders({ "content-type": "application/json" }),
     signal: AbortSignal.timeout(OUTBOUND_FETCH_TIMEOUT_MS),
     body: JSON.stringify({
