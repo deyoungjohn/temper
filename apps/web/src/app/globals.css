@@ -481,3 +481,97 @@ label {
   line-height: 1.5;
   text-wrap: pretty;
 }
+
+/* -------------------------------------------------------------------------- */
+/* Landing Page 3-Level Equity Marquee & Atmospheric Meteor Streaks           */
+/* -------------------------------------------------------------------------- */
+@keyframes temper-marquee-left {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes temper-marquee-right {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.temper-marquee-mask {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    black 7%,
+    black 93%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    black 7%,
+    black 93%,
+    transparent 100%
+  );
+}
+
+.temper-marquee-left {
+  animation: temper-marquee-left 48s linear infinite;
+  will-change: transform;
+}
+
+.temper-marquee-right {
+  animation: temper-marquee-right 52s linear infinite;
+  will-change: transform;
+}
+
+.temper-marquee-mask:hover .temper-marquee-left,
+.temper-marquee-mask:hover .temper-marquee-right {
+  animation-play-state: paused;
+}
+
+@keyframes temper-meteor-drift {
+  0% {
+    opacity: 0;
+    transform: translate3d(28px, -42px, 0) rotate(-32deg);
+  }
+  15% {
+    opacity: 0.42;
+  }
+  70% {
+    opacity: 0.22;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-72px, 108px, 0) rotate(-32deg);
+  }
+}
+
+.temper-meteor-streak {
+  position: absolute;
+  width: 1px;
+  height: 54px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(124, 179, 255, 0.72) 55%,
+    rgba(255, 255, 255, 0.92) 100%
+  );
+  opacity: 0;
+  animation: temper-meteor-drift 6.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .temper-marquee-left,
+  .temper-marquee-right,
+  .temper-meteor-streak {
+    animation: none !important;
+  }
+}
