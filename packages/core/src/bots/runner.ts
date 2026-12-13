@@ -252,12 +252,37 @@ export async function executeBotTick(
     process.env.TEMPER_LIVE_EXECUTION === "true" && bot.executionMode === "LIVE";
   const delegateKeypair = loadOptionalKeypair("EXECUTION_WALLET_SECRET_KEY");
 
+  if (liveEnabled && delegateKeypair && !quote) {
+    const rec = makeRecord({
+      mode: "LIVE",
+      status: "BLOCKED",
+      basisBps: absBasisBps,
+      reason: "Live Jupiter swap quote unavailable for this order size or pool.",
+    });
+    updateBotStatus(bot.id, { lastEvaluatedAt: nowIso }, options.storePath);
+    appendBotExecution(bot.id, rec, options.storePath);
+    return rec;
+  }
+
+  if (liveEnabled && !delegateKeypair) {
+    const rec = makeRecord({
+      mode: "LIVE",
+      status: "BLOCKED",
+      basisBps: absBasisBps,
+      reason: "Worker execution wallet is not configured on the server.",
+    });
+    updateBotStatus(bot.id, { lastEvaluatedAt: nowIso }, options.storePath);
+    appendBotExecution(bot.id, rec, options.storePath);
+    return rec;
+  }
+
   if (liveEnabled && delegateKeypair && quote) {
-    const oracleKeypair =
-      loadOptionalKeypair("TEMPER_ORACLE_SECRET_KEY") ?? delegateKeypair;
-    const rpcUrl = process.env.SOLANA_RPC_URL ?? "https://api.mainnet-beta.solana.com";
-    const connection = new Connection(rpcUrl, "confirmed");
-    const policyPda = new PublicKey(bot.policyPda);
+    try {
+      const oracleKeypair =
+        loadOptionalKeypair("TEMPER_ORACLE_SECRET_KEY") ?? delegateKeypair;
+      const rpcUrl = process.env.SOLANA_RPC_URL ?? "https://api.mainnet-beta.solana.com";
+      const connection = new Connection(rpcUrl, "confirmed");
+      const policyPda = new PublicKey(bot.policyPda);
     const inputMintPk = new PublicKey(bot.inputMint);
     const outputMintPk = new PublicKey(bot.outputMint);
     const slot = await connection.getSlot("confirmed");
@@ -334,8 +359,29 @@ export async function executeBotTick(
       explorerUrl: `https://solscan.io/tx/${sig}`,
       reason: `Atomic ${bot.fundingAsset} -> ${bot.ticker} swap verified onchain by temper_firewall.`,
     });
-    appendBotExecution(bot.id, rec, options.storePath);
-    return rec;
+      updateBotStatus(bot.id, { lastEvaluatedAt: nowIso, lastBarTimeSec: latestBarTime }, options.storePath);
+      appendBotExecution(bot.id, rec, options.storePath);
+      return rec;
+    } catch (liveErr) {
+      const rawMsg = liveErr instanceof Error ? liveErr.message : "Onchain swap execution failed.";
+      const isFallbackErr = /InstructionFallbackNotFound|0x65|custom program error: 0x65/i.test(rawMsg);
+      const isAllowanceErr = /insufficient funds|custom program error: 0x1|OwnerMismatch|InvalidDelegate/i.test(rawMsg);
+      const friendlyReason = isFallbackErr
+        ? "Onchain firewall program needs upgrade to execute_guarded_swap."
+        : isAllowanceErr
+        ? "Insufficient delegated token balance or allowance on Policy PDA."
+        : "Onchain swap simulation failed — check worker logs for details.";
+      console.error(`[temper-worker] Live swap failed for bot ${bot.id}:`, liveErr);
+      const failRec = makeRecord({
+        mode: "LIVE",
+        status: "BLOCKED",
+        basisBps: absBasisBps,
+        reason: friendlyReason,
+      });
+      updateBotStatus(bot.id, { lastEvaluatedAt: nowIso }, options.storePath);
+      appendBotExecution(bot.id, failRec, options.storePath);
+      return failRec;
+    }
   }
 
   // 7. Paper / Shadow simulated execution receipt
@@ -366,6 +412,33 @@ export async function runActiveBotsCycle(storePath?: string): Promise<{
       }
     } catch (err) {
       console.error(`[temper-worker] Bot ${bot.id} tick failed:`, err);
+      const rawMsg = err instanceof Error ? err.message : "";
+      const friendly = /TEMPER_BOT_ENCRYPTION_KEY/i.test(rawMsg)
+        ? "Worker missing bot encryption key — check .env.local and restart worker."
+        : "Worker tick encountered an unexpected error — check worker logs.";
+      const nowIso = new Date().toISOString();
+      updateBotStatus(bot.id, { lastEvaluatedAt: nowIso }, storePath);
+      appendBotExecution(
+        bot.id,
+        {
+          id: `exec_${randomUUID().slice(0, 10)}`,
+          executedAt: nowIso,
+          mode: bot.executionMode,
+          fundingAsset: bot.fundingAsset,
+          inputMint: bot.inputMint,
+          outputMint: bot.outputMint,
+          ticker: bot.ticker,
+          inputAmountUi: 0,
+          estimatedOutputUi: 0,
+          orderUsd: bot.orderUsd,
+          basisBps: 0,
+          signature: null,
+          explorerUrl: null,
+          status: "BLOCKED",
+          reason: friendly,
+        },
+        storePath
+      );
     }
   }
   return { checked: active.length, executed };
