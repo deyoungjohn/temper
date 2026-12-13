@@ -1,7 +1,5 @@
 import { existsSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import * as workerThreads from "node:worker_threads";
+import { resolve } from "node:path";
 import type { PineExecutionResult, PineCandle, PineRunOptions } from "./types.js";
 
 export const DEFAULT_PINE_TIMEOUT_MS = 4_000;
@@ -16,18 +14,11 @@ export class PineExecutionTimeoutError extends Error {
 }
 
 function resolveSandboxWorkerPath(): string {
-  const candidates: string[] = [];
-  try {
-    const currentDir = dirname(fileURLToPath(import.meta.url));
-    candidates.push(join(currentDir, "sandbox-worker.js"));
-  } catch {
-    // Ignore if import.meta.url cannot be resolved in bundled environments
-  }
-  candidates.push(
+  const candidates = [
     resolve(process.cwd(), "packages/core/dist/pine/sandbox-worker.js"),
     resolve(process.cwd(), "../../packages/core/dist/pine/sandbox-worker.js"),
-    resolve(process.cwd(), "dist/pine/sandbox-worker.js")
-  );
+    resolve(process.cwd(), "dist/pine/sandbox-worker.js"),
+  ];
 
   for (const p of candidates) {
     try {
@@ -54,7 +45,7 @@ interface WorkerResponse {
  * wall-clock timeout (`worker.terminate()`), preventing adversarial or runaway Pine scripts
  * from blocking the API/worker event loop (F-12).
  */
-export function runPineBacktestSandboxed(
+export async function runPineBacktestSandboxed(
   source: string,
   candles: PineCandle[],
   options?: PineRunOptions,
@@ -62,6 +53,10 @@ export function runPineBacktestSandboxed(
 ): Promise<PineExecutionResult> {
   const workerPath = resolveSandboxWorkerPath();
   const boundedTimeout = Math.max(50, Math.min(30_000, Math.floor(timeoutMs)));
+
+  // Dynamic specifier prevents Next.js Turbopack/Webpack from statically globbing worker_threads.
+  const wtSpecifier = "node:" + "worker_threads";
+  const workerThreads = (await import(/* webpackIgnore: true */ wtSpecifier)) as typeof import("node:worker_threads");
 
   return new Promise<PineExecutionResult>((resolvePromise, rejectPromise) => {
     let settled = false;

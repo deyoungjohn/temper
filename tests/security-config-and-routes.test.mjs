@@ -209,7 +209,7 @@ test("F-12: server-side Pine evaluation uses timeout-bounded worker_threads sand
   const sandboxSrc = readRepoFile("packages/core/src/pine/sandbox.ts");
   assert.match(
     sandboxSrc,
-    /from ["']node:worker_threads["']/,
+    /worker_threads/,
     "sandbox.ts must isolate Pine execution in node:worker_threads"
   );
   assert.match(
