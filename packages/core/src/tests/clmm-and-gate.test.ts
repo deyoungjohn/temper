@@ -16,6 +16,7 @@ import {
 import { loadFixtureOhlcv } from "../market-data/fixtures.js";
 import { findVerifiedPool } from "../market-data/registry.js";
 import { getPinePresetById } from "../pine/presets.js";
+import { runPineBacktest } from "../pine/runner.js";
 
 test("CLMM Depth Ladder returns 5 tiers and Auto-TWAP slices large orders exceeding maxSlippageBps", async () => {
   const pool = findVerifiedPool("NVDAx");
@@ -165,4 +166,88 @@ test("US Session Guarded preset PASSES 1h holdout and never receives a redundant
   });
   assert.equal(evalShort.passed, false);
   assert.equal(evalShort.suggestedPatch, null);
+});
+
+test("applySessionVolumeFilterDiff emits Pine v4 sma() (not ta.sma) and compiles cleanly in OpenPineScript", () => {
+  const v4Script = `//@version=4
+strategy("V4 EMA Cross", overlay=true)
+fast = ema(close, 5)
+slow = ema(close, 12)
+if crossover(fast, slow) // enter long
+    strategy.entry("Long", strategy.long)
+if crossunder(fast, slow)
+    strategy.close("Long")
+`;
+  const patch = applySessionVolumeFilterDiff(v4Script);
+  assert.ok(patch, "expected patch to be generated for v4 script");
+  assert.match(patch.patchedSource, /vol_floor = sma\(volume, 20\) \* 0\.35/);
+  assert.doesNotMatch(patch.patchedSource, /ta\.sma\(/);
+  // Trailing comment must remain after the injected guard
+  assert.match(patch.patchedSource, /and in_us_session and volume > vol_floor \/\/ enter long/);
+
+  const bars = loadFixtureOhlcv(findVerifiedPool("NVDAx")!.poolAddress);
+  const candles = bars.map((b) => ({
+    time: b.timestampSec,
+    open: b.open,
+    high: b.high,
+    low: b.low,
+    close: b.close,
+    volume: b.volumeUsd,
+  }));
+  const res = runPineBacktest(patch.patchedSource, candles, { symbol: "NVDAx/USDC", timeframe: "1h" });
+  assert.equal(res.ok, true, `expected ok=true, got compileErrors=${JSON.stringify(res.compileErrors)} runtimeErrors=${JSON.stringify(res.runtimeErrors)}`);
+  assert.equal(res.compileErrors.length, 0);
+  assert.equal(res.runtimeErrors.length, 0);
+});
+
+test("applySessionVolumeFilterDiff guards ALL strategy.entry blocks (long + short) and when= entries", () => {
+  const multiEntryV5 = `//@version=5
+strategy("Multi Entry Long Short", overlay=true)
+fast = ta.ema(close, 5)
+slow = ta.ema(close, 12)
+longCond = fast > slow or close > open
+shortCond = fast < slow
+if longCond
+    strategy.entry("Long", strategy.long)
+if shortCond
+    strategy.entry("Short", strategy.short)
+`;
+  const patch = applySessionVolumeFilterDiff(multiEntryV5);
+  assert.ok(patch, "expected patch for multi-entry script");
+  // Both long and short entry guards must be patched
+  const guardMatches = patch.patchedSource.match(/and in_us_session and volume > vol_floor/g) ?? [];
+  assert.equal(guardMatches.length, 2, "both long and short if-blocks must be guarded");
+  // `or` condition must be parenthesized before `and`
+  assert.match(patch.patchedSource, /if \(longCond\)|if longCond and in_us_session/);
+
+  const bars = loadFixtureOhlcv(findVerifiedPool("NVDAx")!.poolAddress);
+  const candles = bars.map((b) => ({
+    time: b.timestampSec,
+    open: b.open,
+    high: b.high,
+    low: b.low,
+    close: b.close,
+    volume: b.volumeUsd,
+  }));
+  const res = runPineBacktest(patch.patchedSource, candles, { symbol: "NVDAx/USDC", timeframe: "1h" });
+  assert.equal(res.ok, true, `expected ok=true on patched multi-entry v5, got compileErrors=${JSON.stringify(res.compileErrors)} runtimeErrors=${JSON.stringify(res.runtimeErrors)}`);
+  assert.equal(res.compileErrors.length, 0);
+  assert.equal(res.runtimeErrors.length, 0);
+
+  const whenV4 = `//@version=4
+strategy("When Entry V4", overlay=true)
+longCond = crossover(ema(close, 5), ema(close, 12))
+shortCond = crossunder(ema(close, 5), ema(close, 12))
+strategy.entry("Long", strategy.long, when = longCond)
+strategy.entry("Short", strategy.short, when = shortCond)
+`;
+  const whenPatch = applySessionVolumeFilterDiff(whenV4);
+  assert.ok(whenPatch, "expected patch for when= entry script");
+  assert.match(whenPatch.patchedSource, /vol_floor = sma\(volume, 20\) \* 0\.35/);
+  const whenGuards = whenPatch.patchedSource.match(/and in_us_session and volume > vol_floor/g) ?? [];
+  assert.equal(whenGuards.length, 2, "both when= entries must be guarded");
+  const whenRes = runPineBacktest(whenPatch.patchedSource, candles, { symbol: "NVDAx/USDC", timeframe: "1h" });
+  assert.equal(whenRes.ok, true, `expected ok=true on patched when= v4, got compileErrors=${JSON.stringify(whenRes.compileErrors)} runtimeErrors=${JSON.stringify(whenRes.runtimeErrors)}`);
+  assert.equal(whenRes.compileErrors.length, 0);
+  assert.equal(whenRes.runtimeErrors.length, 0);
 });
