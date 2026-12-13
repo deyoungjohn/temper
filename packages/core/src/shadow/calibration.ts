@@ -158,8 +158,11 @@ export function validateTradingViewPayload(
   const obj = raw as Record<string, unknown>;
   const simulated = Boolean(obj.simulated);
 
-  // Enforce shared secret with constant-time comparison on all non-simulated webhook requests when configured.
+  // Enforce shared secret with constant-time comparison on all non-simulated webhook requests.
   const trimmedExpected = expectedSecret?.trim() ?? "";
+  if (!simulated && trimmedExpected.length === 0 && process.env.NODE_ENV === "production") {
+    return { ok: false, error: "Webhook secret is not configured on server.", unauthorized: true };
+  }
   if (trimmedExpected.length > 0 && !simulated) {
     if (
       typeof obj.secret !== "string" ||

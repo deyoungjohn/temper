@@ -39,7 +39,7 @@ export function BacktesterWorkspace({
   strategyRows,
   passports,
 }: BacktesterWorkspaceProps) {
-  const userPassportsCount = passports.filter((p) => !p.seeded).length;
+  const totalPassportsCount = passports.length;
 
   const tabItems: MorphingTabsItem[] = [
     {
@@ -75,7 +75,7 @@ export function BacktesterWorkspace({
       id: "passports",
       label: "Passports",
       icon: <BadgeCheck className="size-3.5" aria-hidden="true" />,
-      badge: userPassportsCount,
+      badge: totalPassportsCount,
       content: (
         <SectionCard
           icon={BadgeCheck}

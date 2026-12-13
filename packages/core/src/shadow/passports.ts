@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -184,7 +185,7 @@ function persistPassports(store: Map<string, StrategyPassportRecord>): void {
     const toSave = Array.from(store.values()).filter(
       (r) => !r.seeded || Boolean(r.solscanMemoTxSignature)
     );
-    const tmp = `${file}.tmp.${process.pid}`;
+    const tmp = `${file}.tmp.${process.pid}.${randomUUID()}`;
     writeFileSync(tmp, JSON.stringify(toSave, null, 2), "utf8");
     renameSync(tmp, file);
   } catch {
@@ -266,10 +267,10 @@ export async function mintPassportFromGate(params: {
     id = `${id}-${Date.now().toString(36).slice(-4)}`;
   }
 
-  // Enforce bounded passport store capacity (evict oldest non-seeded entry).
+  // Enforce bounded passport store capacity (evict oldest non-seeded, unanchored entry).
   if (!store.has(id) && store.size >= MAX_STORED_PASSPORTS) {
     for (const [candidateId, candidate] of store.entries()) {
-      if (!candidate.seeded) {
+      if (!candidate.seeded && !candidate.solscanMemoTxSignature) {
         store.delete(candidateId);
         break;
       }

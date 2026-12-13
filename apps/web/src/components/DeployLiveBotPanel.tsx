@@ -59,7 +59,9 @@ export function DeployLiveBotPanel({
   const {
     publicKey: connectedWallet,
     walletIcon,
+    sessionWallet,
     openWalletSheet,
+    ensureAuthenticatedSession,
     signAndSendBase64Transaction,
   } = useSolanaWallet();
   const [walletAddress, setWalletAddress] = useState<string>("");
@@ -126,7 +128,7 @@ export function DeployLiveBotPanel({
 
   useEffect(() => {
     void fetchBots();
-  }, [fetchBots]);
+  }, [fetchBots, sessionWallet]);
 
   const handleConnectWallet = () => {
     setErrorNotice(null);
@@ -149,6 +151,11 @@ export function DeployLiveBotPanel({
 
     setDeploying(true);
     try {
+      const authed = await ensureAuthenticatedSession();
+      if (!authed) {
+        setErrorNotice("Sign the wallet ownership challenge to deploy an automated bot.");
+        return;
+      }
       const createRes = await fetch("/api/bots", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -224,6 +231,11 @@ export function DeployLiveBotPanel({
     setErrorNotice(null);
     playTabTick();
     try {
+      const authed = await ensureAuthenticatedSession();
+      if (!authed) {
+        setErrorNotice("Sign the wallet ownership challenge to manage your bot.");
+        return;
+      }
       const nextStatus = bot.status === "ACTIVE" ? "PAUSED" : "ACTIVE";
       const res = await fetch(`/api/bots/${encodeURIComponent(bot.id)}`, {
         method: "PATCH",
@@ -245,6 +257,11 @@ export function DeployLiveBotPanel({
     setErrorNotice(null);
     playTabTick();
     try {
+      const authed = await ensureAuthenticatedSession();
+      if (!authed) {
+        setErrorNotice("Sign the wallet ownership challenge to revoke your bot.");
+        return;
+      }
       let revokeSig: string | undefined;
       if (bot.setupSignature) {
         const txRes = await fetch(`/api/bots/${encodeURIComponent(bot.id)}`, {
@@ -284,6 +301,11 @@ export function DeployLiveBotPanel({
     setStatusNotice(null);
     playTabTick();
     try {
+      const authed = await ensureAuthenticatedSession();
+      if (!authed) {
+        setErrorNotice("Sign the wallet ownership challenge to run a manual bot tick.");
+        return;
+      }
       const res = await fetch(`/api/bots/${encodeURIComponent(bot.id)}/tick`, {
         method: "POST",
       });

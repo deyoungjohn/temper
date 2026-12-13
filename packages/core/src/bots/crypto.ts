@@ -1,12 +1,19 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, scryptSync } from "node:crypto";
 import type { EncryptedScriptEnvelope } from "./types.js";
 
-const DEFAULT_DEV_SECRET = "temper-local-dev-bot-encryption-key-change-in-prod";
+const DEFAULT_DEV_SECRET = "temper-local-dev-only-never-use-in-prod";
 
 function deriveKey(ownerWallet: string, masterSecret?: string): Buffer {
-  const secret =
-    (masterSecret ?? process.env.TEMPER_BOT_ENCRYPTION_KEY ?? "").trim() ||
-    DEFAULT_DEV_SECRET;
+  const configured = (masterSecret ?? process.env.TEMPER_BOT_ENCRYPTION_KEY ?? "").trim();
+  if (process.env.NODE_ENV === "production" && process.env.NEXT_PHASE !== "phase-production-build") {
+    if (!configured) {
+      throw new Error("TEMPER_BOT_ENCRYPTION_KEY must be set in production.");
+    }
+    if (configured.length < 32) {
+      throw new Error("TEMPER_BOT_ENCRYPTION_KEY must be at least 32 characters in production.");
+    }
+  }
+  const secret = configured || DEFAULT_DEV_SECRET;
   const salt = createHash("sha256")
     .update(`temper-bot-v1:${ownerWallet.trim()}`)
     .digest();

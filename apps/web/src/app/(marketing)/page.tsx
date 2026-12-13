@@ -9,14 +9,14 @@ import {
   Cpu,
   CheckCircle2,
 } from "lucide-react";
-import { VERIFIED_XSTOCKS_POOLS } from "@temper/core";
+import { CURATED_EQUITY_POOLS } from "@temper/core";
 import { FaqAccordion } from "@/components/marketing/faq-accordion";
 
 const HERO_METRICS = [
   {
-    label: "Verified CLMM pools",
-    value: String(VERIFIED_XSTOCKS_POOLS.length),
-    detail: "Raydium CLMM xStocks · illiquid wrappers excluded",
+    label: "Curated equity pools",
+    value: String(CURATED_EQUITY_POOLS.length),
+    detail: "xStocks, Backpack & PreStocks · illiquid wrappers excluded",
     meta: "Live",
   },
   {
@@ -87,7 +87,7 @@ const BENTO_FEATURES = [
 ];
 
 export default function LandingPage() {
-  const verifiedPools = VERIFIED_XSTOCKS_POOLS;
+  const verifiedPools = CURATED_EQUITY_POOLS;
 
   return (
     <div className="bg-bg text-fg">

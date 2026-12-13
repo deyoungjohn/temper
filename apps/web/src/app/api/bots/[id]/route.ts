@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { requireWalletSession } from "@/lib/auth";
+import { checkRateLimit, rateLimitExceededResponse } from "@/lib/rate-limit";
 import {
   buildUnsignedBotRevokeTxBase64,
   deleteBot,
@@ -23,10 +25,24 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const rl = checkRateLimit(req, "bots:patch", 20, 60_000);
+    if (!rl.allowed) return rateLimitExceededResponse(rl.retryAfterSec);
+
+    const session = await requireWalletSession();
+    if (!session) {
+      return NextResponse.json(
+        { error: "Wallet signature authentication required." },
+        { status: 401 }
+      );
+    }
+
     const { id } = await context.params;
     const existing = getBotById(id);
     if (!existing) {
       return NextResponse.json({ error: "Bot not found." }, { status: 404 });
+    }
+    if (existing.ownerWallet !== session.wallet) {
+      return NextResponse.json({ error: "Forbidden." }, { status: 403 });
     }
 
     const body = await req.json();
@@ -64,10 +80,29 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _req: Request,
+  req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const rl = checkRateLimit(req, "bots:delete", 20, 60_000);
+  if (!rl.allowed) return rateLimitExceededResponse(rl.retryAfterSec);
+
+  const session = await requireWalletSession();
+  if (!session) {
+    return NextResponse.json(
+      { error: "Wallet signature authentication required." },
+      { status: 401 }
+    );
+  }
+
   const { id } = await context.params;
+  const existing = getBotById(id);
+  if (!existing) {
+    return NextResponse.json({ error: "Bot not found." }, { status: 404 });
+  }
+  if (existing.ownerWallet !== session.wallet) {
+    return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+  }
+
   const removed = deleteBot(id);
   if (!removed) {
     return NextResponse.json({ error: "Bot not found." }, { status: 404 });

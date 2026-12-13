@@ -453,7 +453,7 @@ export function PineTerminal({
                 <div className="mt-1.5 text-2xl font-medium tracking-tight text-fg tabular-nums">
                   {headerKpis.verifiedPoolCount}
                 </div>
-                <div className="mt-0.5 truncate text-xs text-muted">
+                <div className="mt-0.5 text-[11px] leading-snug text-muted">
                   {[
                     xStocksCount > 0 ? `${xStocksCount} xStocks` : null,
                     backpackCount > 0 ? `${backpackCount} Backpack` : null,
@@ -659,7 +659,7 @@ export function PineTerminal({
                       aria-label="Simulated trade fills"
                       className="overflow-x-auto rounded-control border border-line"
                     >
-                      <table className="w-full text-left text-xs">
+                      <table className="w-full min-w-[460px] text-left text-xs">
                         <caption className="sr-only">Simulated trade fills</caption>
                         <thead className="border-b border-line bg-bg-soft text-xs text-muted">
                           <tr>

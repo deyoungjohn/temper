@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { requireWalletSession } from "@/lib/auth";
+import { checkRateLimit, rateLimitExceededResponse } from "@/lib/rate-limit";
 import {
   USDC_MINT_ADDRESS,
   WSOL_MINT_ADDRESS,
@@ -37,14 +39,30 @@ const createBotSchema = z.object({
 });
 
 export async function GET() {
+  const session = await requireWalletSession();
+  const bots = session
+    ? listPublicBots().filter((b) => b.ownerWallet === session.wallet)
+    : [];
   return NextResponse.json({
-    bots: listPublicBots(),
+    bots,
+    authenticated: Boolean(session),
     config: getWorkerPublicConfig(),
   });
 }
 
 export async function POST(req: Request) {
   try {
+    const rl = checkRateLimit(req, "bots:create", 15, 60_000);
+    if (!rl.allowed) return rateLimitExceededResponse(rl.retryAfterSec);
+
+    const session = await requireWalletSession();
+    if (!session) {
+      return NextResponse.json(
+        { error: "Wallet signature authentication required." },
+        { status: 401 }
+      );
+    }
+
     const body = await req.json();
     const parsed = createBotSchema.safeParse(body);
     if (!parsed.success) {
@@ -55,6 +73,12 @@ export async function POST(req: Request) {
     }
 
     const input = parsed.data;
+    if (input.ownerWallet !== session.wallet) {
+      return NextResponse.json(
+        { error: "Authenticated wallet does not match bot owner wallet." },
+        { status: 403 }
+      );
+    }
     const pool = findVerifiedPool(input.poolAddress);
     if (!pool) {
       return NextResponse.json(
