@@ -97,19 +97,42 @@ test("F-01b: wallet auth library enforces single-use nonces, constant-time HMAC,
   assert.match(verifyRoute, /sameSite:\s*["']strict["']/, "Session cookie must be SameSite=Strict");
 });
 
-test(
-  "F-05: owner setup delegates SPL Approve to policyPda rather than EOA delegate",
-  { todo: "Pending on-chain temper_firewall PDA delegation & swap CPI upgrade (F-05)" },
-  () => {
-    const fwSrc = readRepoFile("packages/core/src/solana/firewall-program.ts");
-    const approveBlock = fwSrc.slice(fwSrc.indexOf("buildSplApproveInstruction({"));
-    assert.match(
-      approveBlock.slice(0, 300),
-      /delegate:\s*policyPda/,
-      "buildOwnerSetupTransaction should grant SPL Approve to policyPda, not an EOA delegate"
-    );
-  }
-);
+test("F-05: owner setup delegates SPL Approve to policyPda and Anchor program enforces swap CPI + post-balance invariants", () => {
+  const fwSrc = readRepoFile("packages/core/src/solana/firewall-program.ts");
+  const approveBlock = fwSrc.slice(fwSrc.indexOf("buildSplApproveInstruction({"));
+  assert.match(
+    approveBlock.slice(0, 300),
+    /delegate:\s*policyPda/,
+    "buildOwnerSetupTransaction must grant SPL Approve to policyPda, not an EOA delegate"
+  );
+  assert.match(
+    fwSrc,
+    /export function buildExecuteGuardedSwapInstruction/,
+    "firewall-program.ts must expose buildExecuteGuardedSwapInstruction for CPI execution"
+  );
+
+  const anchorSrc = readRepoFile("anchor/programs/temper-firewall/src/lib.rs");
+  assert.match(
+    anchorSrc,
+    /pub fn execute_guarded_swap/,
+    "temper-firewall Anchor program must implement execute_guarded_swap"
+  );
+  assert.match(
+    anchorSrc,
+    /PolicyNotTokenDelegate/,
+    "execute_guarded_swap must require owner_input_ata delegate == Some(policy_key)"
+  );
+  assert.match(
+    anchorSrc,
+    /invoke_signed\(/,
+    "execute_guarded_swap must execute Jupiter swap via invoke_signed with policy PDA seeds"
+  );
+  assert.match(
+    anchorSrc,
+    /PostBalanceInvariantFailed/,
+    "execute_guarded_swap must enforce post-swap token balance invariants"
+  );
+});
 
 test("F-06 & F-08: Caddyfile hardens CSP (no unsafe-eval) and forwards trusted X-Real-IP", () => {
   const caddyfile = readRepoFile("deploy/lightsail/Caddyfile");
@@ -171,4 +194,31 @@ test("F-10: outbound MarketDataClient requests disable HTTP redirects", () => {
     /redirect:\s*["']error["']/,
     "MarketDataClient.requestJson must set redirect: 'error' to prevent redirect-based key leakage / SSRF"
   );
+});
+
+test("F-10b: CLMM depth Jupiter fetch disables HTTP redirects", () => {
+  const depthSrc = readRepoFile("packages/core/src/clmm/depth.ts");
+  assert.match(
+    depthSrc,
+    /redirect:\s*["']error["']/,
+    "clmm/depth.ts must set redirect: 'error' on outbound Jupiter quote fetches"
+  );
+});
+
+test("F-12: server-side Pine evaluation uses timeout-bounded worker_threads sandbox", () => {
+  const sandboxSrc = readRepoFile("packages/core/src/pine/sandbox.ts");
+  assert.match(
+    sandboxSrc,
+    /worker_threads/,
+    "sandbox.ts must isolate Pine execution in node:worker_threads"
+  );
+  assert.match(
+    sandboxSrc,
+    /worker\.terminate\(\)/,
+    "sandbox.ts must terminate runaway workers on timeout"
+  );
+  const gateRoute = readRepoFile("apps/web/src/app/api/gate/evaluate/route.ts");
+  const passportsRoute = readRepoFile("apps/web/src/app/api/passports/route.ts");
+  assert.match(gateRoute, /evaluatePreFlightGateAsync/, "/api/gate/evaluate must use sandboxed async gate");
+  assert.match(passportsRoute, /evaluatePreFlightGateAsync/, "/api/passports must use sandboxed async gate");
 });

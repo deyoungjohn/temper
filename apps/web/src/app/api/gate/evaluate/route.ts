@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import {
   MarketDataClient,
-  evaluatePreFlightGate,
+  PineExecutionTimeoutError,
+  evaluatePreFlightGateAsync,
   findVerifiedPool,
   type OhlcvTimeframe,
 } from "@temper/core";
@@ -66,14 +67,20 @@ export async function POST(request: Request) {
       ? meta.reserveInUsd
       : (pool?.snapshotLiquidityUsd ?? 0);
 
-  const evaluation = evaluatePreFlightGate({
-    source,
-    bars,
-    poolAddress,
-    timeframe,
-    poolLiquidityUsd,
-    basisBps: basis.basisBps,
-  });
-
-  return NextResponse.json(evaluation);
+  try {
+    const evaluation = await evaluatePreFlightGateAsync({
+      source,
+      bars,
+      poolAddress,
+      timeframe,
+      poolLiquidityUsd,
+      basisBps: basis.basisBps,
+    });
+    return NextResponse.json(evaluation);
+  } catch (err) {
+    if (err instanceof PineExecutionTimeoutError) {
+      return NextResponse.json({ error: err.message }, { status: 408 });
+    }
+    return NextResponse.json({ error: "Pre-flight gate evaluation failed." }, { status: 500 });
+  }
 }

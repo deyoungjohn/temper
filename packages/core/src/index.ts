@@ -8,6 +8,7 @@ export * from "./db/schema.js";
 export * from "./db/index.js";
 export * from "./linter/index.js";
 export * from "./pine/index.js";
+export { runPineBacktestSandboxed, PineExecutionTimeoutError, DEFAULT_PINE_TIMEOUT_MS } from "./pine/sandbox.js";
 export * from "./clmm/index.js";
 export * from "./gate/index.js";
 export * from "./firewall/index.js";

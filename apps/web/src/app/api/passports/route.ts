@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import {
   MarketDataClient,
-  evaluatePreFlightGate,
+  PineExecutionTimeoutError,
+  evaluatePreFlightGateAsync,
   findVerifiedPool,
   listPassports,
   mintPassportFromGate,
@@ -85,14 +86,22 @@ export async function POST(request: Request) {
       ? meta.reserveInUsd
       : (pool?.snapshotLiquidityUsd ?? 0);
 
-  const evaluation = evaluatePreFlightGate({
-    source,
-    bars,
-    poolAddress,
-    timeframe,
-    poolLiquidityUsd,
-    basisBps: basis.basisBps,
-  });
+  let evaluation;
+  try {
+    evaluation = await evaluatePreFlightGateAsync({
+      source,
+      bars,
+      poolAddress,
+      timeframe,
+      poolLiquidityUsd,
+      basisBps: basis.basisBps,
+    });
+  } catch (err) {
+    if (err instanceof PineExecutionTimeoutError) {
+      return NextResponse.json({ error: err.message }, { status: 408 });
+    }
+    return NextResponse.json({ error: "Pre-flight gate evaluation failed." }, { status: 500 });
+  }
 
   if (!evaluation.passed || !evaluation.gatePass) {
     return NextResponse.json(

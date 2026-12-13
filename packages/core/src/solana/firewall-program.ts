@@ -25,6 +25,9 @@ export const SPL_TOKEN_PROGRAM_ID = new PublicKey(
 export const ASSOCIATED_TOKEN_PROGRAM_ID = new PublicKey(
   "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
 );
+export const JUPITER_V6_PROGRAM_ID = new PublicKey(
+  "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4"
+);
 
 export const ATTESTATION_DOMAIN = Buffer.from("TEMPER_ATT_V1::", "utf8");
 export const ATTESTATION_MSG_LEN = 135;
@@ -266,6 +269,73 @@ export function buildVerifyAndRecordExecutionInstruction(params: {
 }
 
 /**
+ * F-05 Non-Custodial Guarded Swap CPI instruction builder (`temper_firewall::execute_guarded_swap`).
+ * Invokes Jupiter Swap V6 via CPI signed by `policyPda` (the SPL Token delegate) and enforces
+ * onchain pre-trade policy checks + post-swap SPL token balance invariants.
+ */
+export function buildExecuteGuardedSwapInstruction(params: {
+  delegate: PublicKey;
+  policyPda: PublicKey;
+  ownerInputAta: PublicKey;
+  ownerOutputAta: PublicKey;
+  inputMint: PublicKey;
+  outputMint: PublicKey;
+  inputAmountBase: bigint;
+  inputDecimals: number;
+  expectedOutputAmountBase: bigint;
+  outputDecimals: number;
+  inputUsdPriceE6: bigint;
+  outputUsdPriceE6: bigint;
+  attestedAtUnix: bigint;
+  scriptSha256: Buffer;
+  swapInstruction: JupiterSerializedInstruction;
+  programId?: PublicKey;
+}): TransactionInstruction {
+  const programId = params.programId ?? getFirewallProgramId();
+  const swapData = Buffer.from(params.swapInstruction.data, "base64");
+  const swapDataLen = Buffer.alloc(4);
+  swapDataLen.writeUInt32LE(swapData.length, 0);
+
+  const data = Buffer.concat([
+    anchorDiscriminator("execute_guarded_swap"),
+    params.inputMint.toBuffer(),
+    params.outputMint.toBuffer(),
+    encodeU64(params.inputAmountBase),
+    Buffer.from([params.inputDecimals & 0xff]),
+    encodeU64(params.expectedOutputAmountBase),
+    Buffer.from([params.outputDecimals & 0xff]),
+    encodeU64(params.inputUsdPriceE6),
+    encodeU64(params.outputUsdPriceE6),
+    encodeI64(params.attestedAtUnix),
+    params.scriptSha256,
+    swapDataLen,
+    swapData,
+  ]);
+
+  const policyBase58 = params.policyPda.toBase58();
+  const remainingAccounts = params.swapInstruction.accounts.map((acc) => ({
+    pubkey: new PublicKey(acc.pubkey),
+    // policyPda signs inside temper_firewall via invoke_signed, so it is non-signer in the outer tx.
+    isSigner: acc.pubkey === policyBase58 ? false : acc.isSigner,
+    isWritable: acc.isWritable,
+  }));
+
+  return new TransactionInstruction({
+    programId,
+    keys: [
+      { pubkey: params.delegate, isSigner: true, isWritable: false },
+      { pubkey: params.policyPda, isSigner: false, isWritable: true },
+      { pubkey: params.ownerInputAta, isSigner: false, isWritable: true },
+      { pubkey: params.ownerOutputAta, isSigner: false, isWritable: true },
+      { pubkey: new PublicKey(params.swapInstruction.programId), isSigner: false, isWritable: false },
+      { pubkey: SYSVAR_INSTRUCTIONS_PUBKEY, isSigner: false, isWritable: false },
+      ...remainingAccounts,
+    ],
+    data,
+  });
+}
+
+/**
  * SPL Associated Token Account CreateIdempotent (instruction index = 1).
  */
 export function buildCreateAtaIdempotentInstruction(params: {
@@ -391,7 +461,7 @@ export function buildOwnerSetupTransaction(params: {
     instructions.push(
       buildSplApproveInstruction({
         sourceAta: fundingAta,
-        delegate: params.delegate,
+        delegate: policyPda,
         owner: params.owner,
         amountBaseUnits: params.allowanceBaseUnits,
       })
@@ -431,7 +501,8 @@ export async function buildAtomicFirewallSwapTransaction(params: {
   connection: Connection;
   payer: PublicKey;
   ed25519AttestationIx: TransactionInstruction;
-  firewallVerifyIx: TransactionInstruction;
+  firewallVerifyIx?: TransactionInstruction;
+  guardedSwapIx?: TransactionInstruction;
   swapInstructions: JupiterSwapInstructionsResponse;
   receipt?: TemperMemoReceipt | null;
 }): Promise<VersionedTransaction> {
@@ -441,13 +512,24 @@ export async function buildAtomicFirewallSwapTransaction(params: {
     instructions.push(deserializeJupIx(ix));
   }
 
-  // Onchain CoinGecko price attestation + Risk Firewall PDA check BEFORE the swap executes
-  instructions.push(params.ed25519AttestationIx, params.firewallVerifyIx);
+  // Onchain CoinGecko price attestation BEFORE firewall verification / CPI execution
+  instructions.push(params.ed25519AttestationIx);
 
   for (const ix of params.swapInstructions.setupInstructions ?? []) {
     instructions.push(deserializeJupIx(ix));
   }
-  instructions.push(deserializeJupIx(params.swapInstructions.swapInstruction));
+
+  if (params.guardedSwapIx) {
+    // F-05 CPI path: temper_firewall::execute_guarded_swap invokes Jupiter Swap V6 via invoke_signed
+    instructions.push(params.guardedSwapIx);
+  } else {
+    if (!params.firewallVerifyIx) {
+      throw new Error("Either guardedSwapIx or firewallVerifyIx is required.");
+    }
+    instructions.push(params.firewallVerifyIx);
+    instructions.push(deserializeJupIx(params.swapInstructions.swapInstruction));
+  }
+
   if (params.swapInstructions.cleanupInstruction) {
     instructions.push(deserializeJupIx(params.swapInstructions.cleanupInstruction));
   }

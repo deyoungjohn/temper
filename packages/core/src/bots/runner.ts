@@ -3,12 +3,13 @@ import { Connection, Keypair, PublicKey, TransactionMessage, VersionedTransactio
 import { ALLOWLISTED_ALL_MINTS } from "../firewall/guard.js";
 import { MarketDataClient } from "../market-data/client.js";
 import { findVerifiedPool } from "../market-data/registry.js";
-import { runPineBacktest } from "../pine/runner.js";
+import { runPineBacktestSandboxed } from "../pine/sandbox.js";
 import {
   buildAtomicFirewallSwapTransaction,
   buildOwnerSetupTransaction,
   buildRevokePolicyInstruction,
-  buildVerifyAndRecordExecutionInstruction,
+  buildExecuteGuardedSwapInstruction,
+  deriveAssociatedTokenAddress,
   createCoinGeckoAttestationInstruction,
   derivePolicyPda,
   getFirewallProgramId,
@@ -181,7 +182,7 @@ export async function executeBotTick(
     volume: b.volumeUsd,
   }));
 
-  const evalRes = runPineBacktest(source, candles, {
+  const evalRes = await runPineBacktestSandboxed(source, candles, {
     symbol: pool?.pairLabel ?? `${bot.ticker}/USDC`,
     timeframe: bot.timeframe,
     timezone: "UTC",
@@ -277,9 +278,22 @@ export async function executeBotTick(
       attestedAtUnix,
     });
 
-    const firewallIx = buildVerifyAndRecordExecutionInstruction({
+    const ownerPk = new PublicKey(bot.ownerWallet);
+    const ownerInputAta = deriveAssociatedTokenAddress(ownerPk, inputMintPk);
+    const ownerOutputAta = deriveAssociatedTokenAddress(ownerPk, outputMintPk);
+
+    const swapIxs = await fetchJupiterSwapInstructions({
+      quoteResponse: quote,
+      userPublicKey: policyPda.toBase58(),
+      destinationTokenAccount: ownerOutputAta.toBase58(),
+      wrapAndUnwrapSol: false,
+    });
+
+    const guardedSwapIx = buildExecuteGuardedSwapInstruction({
       delegate: delegateKeypair.publicKey,
       policyPda,
+      ownerInputAta,
+      ownerOutputAta,
       inputMint: inputMintPk,
       outputMint: outputMintPk,
       inputAmountBase,
@@ -290,20 +304,15 @@ export async function executeBotTick(
       outputUsdPriceE6,
       attestedAtUnix,
       scriptSha256: sha256HexToBytes(bot.scriptSha256),
+      swapInstruction: swapIxs.swapInstruction,
       programId: new PublicKey(bot.programId),
-    });
-
-    const swapIxs = await fetchJupiterSwapInstructions({
-      quoteResponse: quote,
-      userPublicKey: delegateKeypair.publicKey.toBase58(),
-      wrapAndUnwrapSol: false,
     });
 
     const tx = await buildAtomicFirewallSwapTransaction({
       connection,
       payer: delegateKeypair.publicKey,
       ed25519AttestationIx: ed25519Ix,
-      firewallVerifyIx: firewallIx,
+      guardedSwapIx,
       swapInstructions: swapIxs,
       receipt: null,
     });

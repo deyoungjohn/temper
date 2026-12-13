@@ -121,6 +121,7 @@ export async function fetchJupiterQuote(params: {
 export async function fetchJupiterSwapInstructions(params: {
   quoteResponse: JupiterQuoteResponse;
   userPublicKey: string;
+  destinationTokenAccount?: string;
   wrapAndUnwrapSol?: boolean;
   jupiterBaseUrl?: string;
   fetchFn?: typeof fetch;
@@ -136,6 +137,7 @@ export async function fetchJupiterSwapInstructions(params: {
     body: JSON.stringify({
       quoteResponse: params.quoteResponse,
       userPublicKey: params.userPublicKey,
+      ...(params.destinationTokenAccount ? { destinationTokenAccount: params.destinationTokenAccount } : {}),
       wrapAndUnwrapSol: params.wrapAndUnwrapSol ?? true,
       dynamicComputeUnitLimit: true,
     }),

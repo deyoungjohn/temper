@@ -7,5 +7,6 @@ export {
   hasSessionVolumeFilter,
   applySessionVolumeFilterDiff,
   evaluatePreFlightGate,
+  evaluatePreFlightGateAsync,
   verifyGatePass,
 } from "./evaluator.js";

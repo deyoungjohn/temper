@@ -10,12 +10,18 @@ import {
   WSOL_MINT_ADDRESS,
   appendBotExecution,
   buildCoinGeckoAttestationMessage,
+  buildExecuteGuardedSwapInstruction,
   buildOwnerSetupTransaction,
+  deriveAssociatedTokenAddress,
+  JUPITER_V6_PROGRAM_ID,
   createCoinGeckoAttestationInstruction,
   decryptPineScript,
   derivePolicyPda,
   encryptPineScript,
+  PINE_PRESETS,
   getPinePresetById,
+  runPineBacktest,
+  runPineBacktestSandboxed,
   lintPineScript,
   listPublicBots,
   sha256HexToBytes,
@@ -110,6 +116,11 @@ test("buildOwnerSetupTransaction supports both SOL (WSOL wrap + approve) and USD
   });
   // initialize_policy + createAtaIdempotent + SystemProgram.transfer + SyncNative + SPL Approve = 5 ixs
   assert.equal(solTx.transaction.message.compiledInstructions.length, 5);
+  // F-05: SPL Approve (last instruction) must delegate to policyPda, not EOA delegate
+  const approveIx = solTx.transaction.message.compiledInstructions[4]!;
+  const approvedDelegateKey = solTx.transaction.message.staticAccountKeys[approveIx.accountKeyIndexes[1]!]!;
+  assert.equal(approvedDelegateKey.toBase58(), solTx.policyPda.toBase58());
+  assert.notEqual(approvedDelegateKey.toBase58(), delegate.toBase58());
 
   const usdcTx = buildOwnerSetupTransaction({
     owner,
@@ -213,4 +224,73 @@ test("BotStore persists encrypted bots, redacts ciphertext in public listings, a
   } finally {
     if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
   }
+});
+
+test("buildExecuteGuardedSwapInstruction encodes CPI payload and demotes policyPda signer in outer tx (F-05)", () => {
+  const owner = Keypair.generate().publicKey;
+  const delegate = Keypair.generate().publicKey;
+  const [policyPda] = derivePolicyPda(owner, 9n);
+  const inputMint = new PublicKey(WSOL_MINT_ADDRESS);
+  const ownerInputAta = deriveAssociatedTokenAddress(owner, inputMint);
+  const ownerOutputAta = deriveAssociatedTokenAddress(owner, NVDAX_MINT);
+  const sha = sha256HexToBytes(sha256Script("strategy('guarded')"));
+
+  const ix = buildExecuteGuardedSwapInstruction({
+    delegate,
+    policyPda,
+    ownerInputAta,
+    ownerOutputAta,
+    inputMint,
+    outputMint: NVDAX_MINT,
+    inputAmountBase: 100_000_000n,
+    inputDecimals: 9,
+    expectedOutputAmountBase: 12_500_000n,
+    outputDecimals: 8,
+    inputUsdPriceE6: 180_000_000n,
+    outputUsdPriceE6: 135_000_000n,
+    attestedAtUnix: 1_760_000_000n,
+    scriptSha256: sha,
+    swapInstruction: {
+      programId: JUPITER_V6_PROGRAM_ID.toBase58(),
+      accounts: [
+        { pubkey: policyPda.toBase58(), isSigner: true, isWritable: false },
+        { pubkey: ownerInputAta.toBase58(), isSigner: false, isWritable: true },
+        { pubkey: ownerOutputAta.toBase58(), isSigner: false, isWritable: true },
+      ],
+      data: Buffer.from([1, 2, 3, 4]).toString("base64"),
+    },
+  });
+
+  // 6 fixed accounts + 3 remaining accounts
+  assert.equal(ix.keys.length, 9);
+  assert.equal(ix.keys[0]!.pubkey.toBase58(), delegate.toBase58());
+  assert.equal(ix.keys[0]!.isSigner, true);
+  assert.equal(ix.keys[1]!.pubkey.toBase58(), policyPda.toBase58());
+  assert.equal(ix.keys[2]!.pubkey.toBase58(), ownerInputAta.toBase58());
+  assert.equal(ix.keys[3]!.pubkey.toBase58(), ownerOutputAta.toBase58());
+  assert.equal(ix.keys[4]!.pubkey.toBase58(), JUPITER_V6_PROGRAM_ID.toBase58());
+  // Remaining account for policyPda must have isSigner: false in outer tx (signed inside CPI via invoke_signed)
+  assert.equal(ix.keys[6]!.pubkey.toBase58(), policyPda.toBase58());
+  assert.equal(ix.keys[6]!.isSigner, false);
+});
+
+test("runPineBacktestSandboxed matches synchronous runPineBacktest inside worker_threads (F-12)", async () => {
+  const preset = PINE_PRESETS[0]!;
+  const candles = Array.from({ length: 120 }, (_, i) => {
+    const base = 130 + Math.sin(i / 5) * 4;
+    return {
+      time: 1_760_000_000 + i * 3600,
+      open: base,
+      high: base + 1.2,
+      low: base - 1.1,
+      close: base + Math.cos(i / 4) * 0.8,
+      volume: 250_000,
+    };
+  });
+
+  const syncRes = runPineBacktest(preset.source, candles, { symbol: "NVDAx/USDC", timeframe: "1h" });
+  const asyncRes = await runPineBacktestSandboxed(preset.source, candles, { symbol: "NVDAx/USDC", timeframe: "1h" }, 5_000);
+
+  assert.equal(asyncRes.trades.length, syncRes.trades.length);
+  assert.equal(asyncRes.performance?.closedTrades, syncRes.performance?.closedTrades);
 });

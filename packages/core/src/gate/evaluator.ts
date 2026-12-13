@@ -5,7 +5,8 @@ import { findVerifiedPool } from "../market-data/registry.js";
 import { computeMedianWeekdayVolume, estimateBarSlippageBps } from "../clmm/depth.js";
 import { lintPineScript } from "../linter/rules.js";
 import { runPineBacktest } from "../pine/runner.js";
-import type { PineCandle } from "../pine/types.js";
+import { DEFAULT_PINE_TIMEOUT_MS, runPineBacktestSandboxed } from "../pine/sandbox.js";
+import type { PineExecutionResult, PineCandle } from "../pine/types.js";
 import {
   DEFAULT_GATE_THRESHOLDS,
   type EvaluateGateInput,
@@ -105,22 +106,14 @@ function toPineCandles(bars: OhlcvBar[]): PineCandle[] {
   }));
 }
 
-function evaluateWindow(
-  source: string,
+function summarizeWindowFromSim(
+  sim: PineExecutionResult,
   bars: OhlcvBar[],
   medianWeekdayVol: number,
   anchorBasisBps: number,
   maxBasisBps: number,
-  symbol: string,
   timeframe: OhlcvTimeframe = "1h"
 ): GateWindowMetrics {
-  const candles = toPineCandles(bars);
-  const sim = runPineBacktest(source, candles, {
-    symbol,
-    timeframe,
-    timezone: "UTC",
-    currency: "USDC",
-  });
 
   const barMap = new Map<number, OhlcvBar>();
   for (const b of bars) {
@@ -189,6 +182,50 @@ function evaluateWindow(
     weekendLossSharePct,
     basisBreachRatePct,
   };
+}
+
+function evaluateWindow(
+  source: string,
+  bars: OhlcvBar[],
+  medianWeekdayVol: number,
+  anchorBasisBps: number,
+  maxBasisBps: number,
+  symbol: string,
+  timeframe: OhlcvTimeframe = "1h"
+): GateWindowMetrics {
+  const candles = toPineCandles(bars);
+  const sim = runPineBacktest(source, candles, {
+    symbol,
+    timeframe,
+    timezone: "UTC",
+    currency: "USDC",
+  });
+  return summarizeWindowFromSim(sim, bars, medianWeekdayVol, anchorBasisBps, maxBasisBps, timeframe);
+}
+
+async function evaluateWindowSandboxed(
+  source: string,
+  bars: OhlcvBar[],
+  medianWeekdayVol: number,
+  anchorBasisBps: number,
+  maxBasisBps: number,
+  symbol: string,
+  timeframe: OhlcvTimeframe = "1h",
+  timeoutMs: number = DEFAULT_PINE_TIMEOUT_MS
+): Promise<GateWindowMetrics> {
+  const candles = toPineCandles(bars);
+  const sim = await runPineBacktestSandboxed(
+    source,
+    candles,
+    {
+      symbol,
+      timeframe,
+      timezone: "UTC",
+      currency: "USDC",
+    },
+    timeoutMs
+  );
+  return summarizeWindowFromSim(sim, bars, medianWeekdayVol, anchorBasisBps, maxBasisBps, timeframe);
 }
 
 export function hasSessionVolumeFilter(source: string): boolean {
@@ -267,15 +304,10 @@ export function evaluatePreFlightGate(input: EvaluateGateInput): GateEvaluationR
   const poolLiquidityUsd = input.poolLiquidityUsd ?? pool?.snapshotLiquidityUsd ?? 0;
   const anchorBasisBps = input.basisBps ?? 18;
   const symbol = pool?.pairLabel ?? "xStock/USDC";
-
-  const scriptSha256 = sha256Hex(input.source);
-  const thresholdsFingerprint = computeThresholdsFingerprint(thresholds);
-  const lint = lintPineScript(input.source);
-
   const { devBars, holdoutBars } = splitDevHoldout(input.bars, thresholds.devSplitRatio);
   const medianWeekdayVol = computeMedianWeekdayVolume(input.bars);
-
   const timeframe = input.timeframe ?? "1h";
+
   const devMetrics = evaluateWindow(
     input.source,
     devBars,
@@ -294,6 +326,68 @@ export function evaluatePreFlightGate(input: EvaluateGateInput): GateEvaluationR
     symbol,
     timeframe
   );
+
+  return finalizePreFlightGate(input, thresholds, nowMs, poolLiquidityUsd, devMetrics, holdoutMetrics);
+}
+
+/**
+ * Async server-side Pre-Flight Gate that runs both 70% dev and 30% holdout Pine backtests
+ * inside timeout-bounded `worker_threads` sandboxes (F-12).
+ */
+export async function evaluatePreFlightGateAsync(
+  input: EvaluateGateInput,
+  timeoutMs: number = DEFAULT_PINE_TIMEOUT_MS
+): Promise<GateEvaluationResult> {
+  const thresholds: GateThresholds = {
+    ...DEFAULT_GATE_THRESHOLDS,
+    ...input.thresholds,
+  };
+  const nowMs = input.nowMs ?? Date.now();
+  const pool = findVerifiedPool(input.poolAddress);
+  const poolLiquidityUsd = input.poolLiquidityUsd ?? pool?.snapshotLiquidityUsd ?? 0;
+  const anchorBasisBps = input.basisBps ?? 18;
+  const symbol = pool?.pairLabel ?? "xStock/USDC";
+  const { devBars, holdoutBars } = splitDevHoldout(input.bars, thresholds.devSplitRatio);
+  const medianWeekdayVol = computeMedianWeekdayVolume(input.bars);
+  const timeframe = input.timeframe ?? "1h";
+
+  const [devMetrics, holdoutMetrics] = await Promise.all([
+    evaluateWindowSandboxed(
+      input.source,
+      devBars,
+      medianWeekdayVol,
+      anchorBasisBps,
+      thresholds.maxBasisBps,
+      symbol,
+      timeframe,
+      timeoutMs
+    ),
+    evaluateWindowSandboxed(
+      input.source,
+      holdoutBars,
+      medianWeekdayVol,
+      anchorBasisBps,
+      thresholds.maxBasisBps,
+      symbol,
+      timeframe,
+      timeoutMs
+    ),
+  ]);
+
+  return finalizePreFlightGate(input, thresholds, nowMs, poolLiquidityUsd, devMetrics, holdoutMetrics);
+}
+
+function finalizePreFlightGate(
+  input: EvaluateGateInput,
+  thresholds: GateThresholds,
+  nowMs: number,
+  poolLiquidityUsd: number,
+  devMetrics: GateWindowMetrics,
+  holdoutMetrics: GateWindowMetrics
+): GateEvaluationResult {
+  const scriptSha256 = sha256Hex(input.source);
+  const thresholdsFingerprint = computeThresholdsFingerprint(thresholds);
+  const lint = lintPineScript(input.source);
 
   const criteria: GateCriterionResult[] = [
     {
