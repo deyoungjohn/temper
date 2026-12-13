@@ -84,12 +84,12 @@ export function DeployLiveBotPanel({
   const [orderUsd, setOrderUsd] = useLocalStorageState<number>(
     "temper:ui:bot:orderUsd",
     10,
-    (v): v is number => typeof v === "number" && Number.isFinite(v) && v >= 5 && v <= 250
+    (v): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0.5 && v <= 250
   );
   const [dailySpendCapUsd, setDailySpendCapUsd] = useLocalStorageState<number>(
     "temper:ui:bot:dailySpendCapUsd",
     50,
-    (v): v is number => typeof v === "number" && Number.isFinite(v) && v >= 10 && v <= 1000
+    (v): v is number => typeof v === "number" && Number.isFinite(v) && v >= 1 && v <= 1000
   );
   const [maxBasisBps, setMaxBasisBps] = useLocalStorageState<number>(
     "temper:ui:bot:maxBasisBps",
@@ -129,6 +129,16 @@ export function DeployLiveBotPanel({
   useEffect(() => {
     void fetchBots();
   }, [fetchBots, sessionWallet]);
+
+  const hasActiveBots = bots.some((b) => b.status === "ACTIVE");
+  useEffect(() => {
+    if (!hasActiveBots) return;
+    const id = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      void fetchBots();
+    }, 15_000);
+    return () => window.clearInterval(id);
+  }, [hasActiveBots, fetchBots]);
 
   const handleConnectWallet = () => {
     setErrorNotice(null);

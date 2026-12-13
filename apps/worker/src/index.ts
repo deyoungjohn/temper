@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import {
   MarketDataClient,
   VERIFIED_XSTOCKS_POOLS,
@@ -8,6 +10,55 @@ import { MarketDataWsManager } from "./wsManager.js";
 
 export { HeadlessBarEvaluator } from "./evaluator.js";
 export { MarketDataWsManager } from "./wsManager.js";
+
+/**
+ * Load .env.local / .env from apps/web and repo root without overwriting already-exported
+ * process.env keys. Ensures temper-worker always shares the exact secrets (TEMPER_BOT_ENCRYPTION_KEY,
+ * MARKET_DATA_API_KEY, EXECUTION_WALLET_SECRET_KEY, TEMPER_LIVE_EXECUTION, SOLANA_RPC_URL)
+ * that Next.js automatically loads for temper-web.
+ */
+function loadWorkerEnvFiles(): string[] {
+  const cwd = process.cwd();
+  const candidates = [
+    path.resolve(cwd, "../web/.env.local"),
+    path.resolve(cwd, "../../.env.local"),
+    path.resolve(cwd, ".env.local"),
+    path.resolve(cwd, "../web/.env"),
+    path.resolve(cwd, "../../.env"),
+    path.resolve(cwd, ".env"),
+  ];
+  const loaded: string[] = [];
+
+  for (const filePath of candidates) {
+    if (!fs.existsSync(filePath)) continue;
+    try {
+      const raw = fs.readFileSync(filePath, "utf8");
+      for (const line of raw.split(/\r?\n/)) {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith("#")) continue;
+        const eqIdx = trimmed.indexOf("=");
+        if (eqIdx <= 0) continue;
+        const key = trimmed.slice(0, eqIdx).trim();
+        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) continue;
+        if (process.env[key] !== undefined && process.env[key] !== "") continue;
+        let val = trimmed.slice(eqIdx + 1).trim();
+        if (
+          (val.startsWith('"') && val.endsWith('"')) ||
+          (val.startsWith("'") && val.endsWith("'"))
+        ) {
+          val = val.slice(1, -1);
+        }
+        process.env[key] = val;
+      }
+      loaded.push(path.relative(path.resolve(cwd, "../.."), filePath) || filePath);
+    } catch {
+      // Ignore unreadable env file candidate
+    }
+  }
+  return loaded;
+}
+
+const loadedEnvFiles = loadWorkerEnvFiles();
 
 const BOT_POLL_INTERVAL_MS = Math.max(
   15_000,
@@ -23,7 +74,7 @@ async function main() {
   );
 
   console.log(
-    `[temper-worker] Initialized (${primaryPools.length} primary xStocks pools, tier=${budget.plan}, liveBots=${workerCfg.liveExecutionEnabled}, cluster=${workerCfg.rpcClusterLabel})`
+    `[temper-worker] Initialized (${primaryPools.length} primary xStocks pools, tier=${budget.plan}, liveBots=${workerCfg.liveExecutionEnabled}, encKey=${Boolean(process.env.TEMPER_BOT_ENCRYPTION_KEY?.trim())}, envFiles=[${loadedEnvFiles.join(",")}], cluster=${workerCfg.rpcClusterLabel})`
   );
 
   const wsManager = new MarketDataWsManager({
