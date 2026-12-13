@@ -242,14 +242,14 @@ export function PineCodeEditor({
       className="flex h-[520px] max-h-[520px] min-h-0 flex-col overflow-hidden rounded-card border border-line bg-surface shadow-card lg:absolute lg:inset-0 lg:h-auto lg:max-h-none"
     >
       {/* IDE Tab Header */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-line bg-bg-soft/80 px-2.5 py-2">
-        <div className="flex min-w-0 flex-1 items-center gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-bg-soft/80 px-2.5 py-2">
+        <div className="flex min-w-[180px] flex-1 items-center gap-1.5">
           <div className="hidden items-center gap-1 2xl:flex" aria-hidden="true">
             <span className="h-2.5 w-2.5 rounded-full bg-danger/70" />
             <span className="h-2.5 w-2.5 rounded-full bg-warn/70" />
             <span className="h-2.5 w-2.5 rounded-full bg-success/70" />
           </div>
-          <div className="flex min-w-[110px] max-w-full items-center gap-1.5 rounded-[7px] border border-line bg-surface px-2 py-1 text-xs font-medium text-fg">
+          <div className="flex min-w-0 max-w-full items-center gap-1.5 overflow-hidden rounded-[7px] border border-line bg-surface px-2 py-1 text-xs font-medium text-fg">
             <FileCode2 className="size-3.5 shrink-0 text-accent" />
             <span className="truncate text-[11px]" title={fileSlug}>{fileSlug}</span>
             <span className="shrink-0 rounded bg-info-bg px-1.5 py-0.5 text-[10px] font-semibold text-info">

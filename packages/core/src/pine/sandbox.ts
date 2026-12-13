@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
-import { resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { Worker } from "node:worker_threads";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import * as workerThreads from "node:worker_threads";
 import type { PineExecutionResult, PineCandle, PineRunOptions } from "./types.js";
 
 export const DEFAULT_PINE_TIMEOUT_MS = 4_000;
@@ -15,26 +15,24 @@ export class PineExecutionTimeoutError extends Error {
   }
 }
 
-function resolveSandboxWorkerUrl(): URL {
-  const candidates: URL[] = [];
+function resolveSandboxWorkerPath(): string {
+  const candidates: string[] = [];
   try {
-    candidates.push(new URL("./sandbox-worker.js", import.meta.url));
+    const currentDir = dirname(fileURLToPath(import.meta.url));
+    candidates.push(join(currentDir, "sandbox-worker.js"));
   } catch {
     // Ignore if import.meta.url cannot be resolved in bundled environments
   }
-  const fsPaths = [
+  candidates.push(
     resolve(process.cwd(), "packages/core/dist/pine/sandbox-worker.js"),
     resolve(process.cwd(), "../../packages/core/dist/pine/sandbox-worker.js"),
-    resolve(process.cwd(), "dist/pine/sandbox-worker.js"),
-  ];
-  for (const p of fsPaths) {
-    candidates.push(pathToFileURL(p));
-  }
+    resolve(process.cwd(), "dist/pine/sandbox-worker.js")
+  );
 
-  for (const url of candidates) {
+  for (const p of candidates) {
     try {
-      if (existsSync(fileURLToPath(url))) {
-        return url;
+      if (existsSync(p)) {
+        return p;
       }
     } catch {
       // Try next candidate
@@ -62,12 +60,13 @@ export function runPineBacktestSandboxed(
   options?: PineRunOptions,
   timeoutMs: number = DEFAULT_PINE_TIMEOUT_MS
 ): Promise<PineExecutionResult> {
-  const workerUrl = resolveSandboxWorkerUrl();
+  const workerPath = resolveSandboxWorkerPath();
   const boundedTimeout = Math.max(50, Math.min(30_000, Math.floor(timeoutMs)));
 
   return new Promise<PineExecutionResult>((resolvePromise, rejectPromise) => {
     let settled = false;
-    const worker = new Worker(workerUrl, {
+    const NodeWorker = workerThreads.Worker;
+    const worker = new NodeWorker(workerPath, {
       workerData: { source, candles, options },
     });
 
