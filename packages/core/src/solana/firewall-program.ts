@@ -289,6 +289,7 @@ export function buildExecuteGuardedSwapInstruction(params: {
   attestedAtUnix: bigint;
   scriptSha256: Buffer;
   swapInstruction: JupiterSerializedInstruction;
+  inputTokenProgramId?: PublicKey;
   programId?: PublicKey;
 }): TransactionInstruction {
   const programId = params.programId ?? getFirewallProgramId();
@@ -313,12 +314,21 @@ export function buildExecuteGuardedSwapInstruction(params: {
   ]);
 
   const policyBase58 = params.policyPda.toBase58();
-  const remainingAccounts = params.swapInstruction.accounts.map((acc) => ({
-    pubkey: new PublicKey(acc.pubkey),
-    // policyPda signs inside temper_firewall via invoke_signed, so it is non-signer in the outer tx.
-    isSigner: acc.pubkey === policyBase58 ? false : acc.isSigner,
-    isWritable: acc.isWritable,
-  }));
+  const policyInputAtaBase58 = deriveAssociatedTokenAddress(
+    params.policyPda,
+    params.inputMint,
+    params.inputTokenProgramId
+  ).toBase58();
+  const remainingAccounts = params.swapInstruction.accounts.map((acc) => {
+    const isPolicyInputAta = acc.pubkey === policyInputAtaBase58;
+    return {
+      // Rewrite Jupiter's default ATA(policyPda, inputMint) to ownerInputAta (which delegated SPL Approve to policyPda)
+      pubkey: isPolicyInputAta ? params.ownerInputAta : new PublicKey(acc.pubkey),
+      // policyPda signs inside temper_firewall via invoke_signed, so it is non-signer in the outer tx.
+      isSigner: acc.pubkey === policyBase58 ? false : acc.isSigner,
+      isWritable: isPolicyInputAta ? true : acc.isWritable,
+    };
+  });
 
   return new TransactionInstruction({
     programId,
@@ -503,6 +513,7 @@ export async function buildAtomicFirewallSwapTransaction(params: {
   ed25519AttestationIx: TransactionInstruction;
   firewallVerifyIx?: TransactionInstruction;
   guardedSwapIx?: TransactionInstruction;
+  preSwapSetupInstructions?: TransactionInstruction[];
   swapInstructions: JupiterSwapInstructionsResponse;
   receipt?: TemperMemoReceipt | null;
 }): Promise<VersionedTransaction> {
@@ -515,23 +526,42 @@ export async function buildAtomicFirewallSwapTransaction(params: {
   // Onchain CoinGecko price attestation BEFORE firewall verification / CPI execution
   instructions.push(params.ed25519AttestationIx);
 
-  for (const ix of params.swapInstructions.setupInstructions ?? []) {
-    instructions.push(deserializeJupIx(ix));
+  const payerBase58 = params.payer.toBase58();
+  const hasForeignSigner = (ix: TransactionInstruction) =>
+    ix.keys.some((k) => k.isSigner && k.pubkey.toBase58() !== payerBase58);
+
+  for (const ix of params.preSwapSetupInstructions ?? []) {
+    instructions.push(ix);
   }
 
   if (params.guardedSwapIx) {
-    // F-05 CPI path: temper_firewall::execute_guarded_swap invokes Jupiter Swap V6 via invoke_signed
+    // F-05 CPI path: Jupiter built setup/cleanup with userPublicKey=policyPda (a PDA that cannot sign
+    // outer transactions). Keep only setup instructions that don't require a non-payer signer.
+    for (const rawIx of params.swapInstructions.setupInstructions ?? []) {
+      const ix = deserializeJupIx(rawIx);
+      if (!hasForeignSigner(ix)) {
+        instructions.push(ix);
+      }
+    }
     instructions.push(params.guardedSwapIx);
+    if (params.swapInstructions.cleanupInstruction) {
+      const cleanupIx = deserializeJupIx(params.swapInstructions.cleanupInstruction);
+      if (!hasForeignSigner(cleanupIx)) {
+        instructions.push(cleanupIx);
+      }
+    }
   } else {
+    for (const ix of params.swapInstructions.setupInstructions ?? []) {
+      instructions.push(deserializeJupIx(ix));
+    }
     if (!params.firewallVerifyIx) {
       throw new Error("Either guardedSwapIx or firewallVerifyIx is required.");
     }
     instructions.push(params.firewallVerifyIx);
     instructions.push(deserializeJupIx(params.swapInstructions.swapInstruction));
-  }
-
-  if (params.swapInstructions.cleanupInstruction) {
-    instructions.push(deserializeJupIx(params.swapInstructions.cleanupInstruction));
+    if (params.swapInstructions.cleanupInstruction) {
+      instructions.push(deserializeJupIx(params.swapInstructions.cleanupInstruction));
+    }
   }
 
   if (params.receipt) {
