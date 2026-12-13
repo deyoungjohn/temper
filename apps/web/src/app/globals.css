@@ -575,3 +575,42 @@ label {
     animation: none !important;
   }
 }
+
+/* Hashi-style full-row progress sweep and stage rise animations */
+@keyframes temper-progress-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes temper-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.temper-progress-fill {
+  transform-origin: left center;
+  animation: temper-progress-fill var(--progress-duration, 6000ms) linear forwards;
+  will-change: transform;
+}
+
+.temper-rise {
+  animation: temper-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .temper-progress-fill,
+  .temper-rise {
+    animation: none !important;
+  }
+}

@@ -1,380 +1,353 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { useState } from "react";
 import {
-  CheckCircle2,
+  AlertTriangle,
+  Check,
+  Coins,
   KeyRound,
-  ReceiptText,
-  ShieldAlert,
+  RefreshCw,
   ShieldCheck,
   UserX,
   Wallet,
 } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { TemperLogoMark } from "@/components/brand/logo";
-import { EASE_OUT } from "@/components/ui/motion";
 import { playSelectTick } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 
-interface TrustStep {
+const ADVANCE_MS = 6000;
+
+interface TrustPoint {
   id: string;
-  number: string;
-  codeLabel: string;
-  title: string;
-  description: string;
   icon: typeof KeyRound;
+  title: string;
+  body: string;
+  visual: ReactNode;
 }
 
-const TRUST_STEPS: readonly TrustStep[] = [
-  {
-    id: "keys",
-    number: "01",
-    codeLabel: "YOUR KEYS, YOUR POLICY PDA",
-    title: "Your keys, your policy PDA",
-    description:
-      "Temper never holds custody of your funds. Your wallet approves a bounded SPL Token allowance to an on-chain Anchor Policy PDA, and you can revoke access in one click.",
-    icon: KeyRound,
-  },
-  {
-    id: "gate",
-    number: "02",
-    codeLabel: "HOLDOUT GATE BUILT IN",
-    title: "Holdout gate built in",
-    description:
-      "Every Pine script is linted for lookahead leaks and replayed on a 30% unseen holdout window against real Raydium depth before a 24-hour Gate Pass is minted.",
-    icon: ShieldCheck,
-  },
-  {
-    id: "bps",
-    number: "03",
-    codeLabel: "EVERY BPS BEFORE YOU SIGN",
-    title: "Every bps before you sign",
-    description:
-      "CLMM depth ladder slippage, Pyth equity basis spread, and Auto-TWAP slice count are calculated up front before any Jupiter swap ever executes.",
-    icon: ReceiptText,
-  },
-  {
-    id: "no-account",
-    number: "04",
-    codeLabel: "NO ACCOUNT, NO SIGN-UP",
-    title: "No account, no sign-up",
-    description:
-      "No email, no password, no custody. Connect any Solana wallet, verify strategies in your browser Web Worker, and anchor SPL Memo v2 receipts on-chain.",
-    icon: UserX,
-  },
-];
-
-const CYCLE_MS = 6000;
-
-function StageCard({ stepIndex }: { stepIndex: number }) {
-  if (stepIndex === 0) {
-    return (
-      <div className="w-full max-w-[420px] space-y-3">
-        <div className="flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-[#141418]/95 px-4 py-3.5 shadow-[0_16px_40px_rgba(0,0,0,0.45)]">
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#1d6bff]/18 text-[#5b9cf6]">
-              <Wallet className="size-4" aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <div className="text-xs font-medium text-white">Your Solana wallet</div>
-              <div className="truncate text-[11px] text-[#9898a0]">
-                Delegate 250 USDC cap to Policy PDA
-              </div>
-            </div>
-          </div>
-          <span className="shrink-0 rounded-md bg-[#1d6bff] px-3 py-1 text-[11px] font-medium text-white">
-            Approve
-          </span>
-        </div>
-
-        <div className="flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-[#141418]/95 px-4 py-3.5 shadow-[0_16px_40px_rgba(0,0,0,0.45)]">
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#16c784]/15 text-[#16c784]">
-              <ShieldCheck className="size-4" aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <div className="text-xs font-medium text-white">Anchor Risk Firewall</div>
-              <div className="truncate text-[11px] text-[#9898a0]">
-                Enforce ±75 bps basis &amp; daily loss limit
-              </div>
-            </div>
-          </div>
-          <span className="shrink-0 rounded-md border border-[#16c784]/35 bg-[#16c784]/15 px-3 py-1 text-[11px] font-medium text-[#16c784]">
-            Enforced
-          </span>
-        </div>
-      </div>
-    );
-  }
-
-  if (stepIndex === 1) {
-    return (
-      <div className="w-full max-w-[380px] space-y-2.5 rounded-2xl border border-white/10 bg-[#121216]/95 p-4 shadow-[0_22px_54px_rgba(0,0,0,0.5)]">
-        <div className="flex items-center gap-3 rounded-xl border border-white/8 bg-[#18181d] px-3.5 py-2.5">
-          <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-[#16c784]/18 text-[#16c784]">
-            <CheckCircle2 className="size-3.5" aria-hidden="true" />
-          </span>
-          <span className="text-xs font-medium text-white">
-            Static Pine Linter passed (0 leaks)
-          </span>
-        </div>
-
-        <div className="flex items-center gap-3 rounded-xl border border-[#f23645]/25 bg-[#1d1417] px-3.5 py-2.5">
-          <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-[#f23645]/20 text-[#f23645]">
-            <ShieldAlert className="size-3.5" aria-hidden="true" />
-          </span>
-          <span className="text-xs font-medium text-[#fda4af]">
-            Weekend slippage &gt; 75 bps auto-blocked
-          </span>
-        </div>
-
-        <div className="flex items-center gap-3 rounded-xl border border-white/8 bg-[#18181d] px-3.5 py-2.5">
-          <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-[#16c784]/18 text-[#16c784]">
-            <CheckCircle2 className="size-3.5" aria-hidden="true" />
-          </span>
-          <span className="text-xs font-medium text-white">
-            24h signed Gate Pass minted
-          </span>
-        </div>
-      </div>
-    );
-  }
-
-  if (stepIndex === 2) {
-    return (
-      <div className="w-full max-w-[400px] rounded-2xl border border-white/10 bg-[#131317]/95 p-5 shadow-[0_22px_54px_rgba(0,0,0,0.52)]">
-        <div className="text-[10px] font-medium tracking-[0.12em] uppercase text-[#8e8e93]">
-          Live · 100 USDC to NVDAx · Raydium CLMM
-        </div>
-
-        <div className="mt-4 space-y-2.5 text-xs">
-          <div className="flex items-center justify-between gap-4">
-            <span className="flex items-center gap-2 text-[#d4d4d8]">
-              <span className="size-2 rounded-full bg-[#1d6bff]" aria-hidden="true" />
-              Jupiter Swap V1 price impact
-            </span>
-            <span className="font-medium text-white tabular-nums">11 bps</span>
-          </div>
-          <div className="flex items-center justify-between gap-4">
-            <span className="flex items-center gap-2 text-[#d4d4d8]">
-              <span className="size-2 rounded-full bg-[#16c784]" aria-hidden="true" />
-              Pyth NVDA/USD equity basis
-            </span>
-            <span className="font-medium text-white tabular-nums">+14 bps</span>
-          </div>
-          <div className="flex items-center justify-between gap-4">
-            <span className="flex items-center gap-2 text-[#d4d4d8]">
-              <span className="size-2 rounded-full bg-[#9575ff]" aria-hidden="true" />
-              Auto-TWAP execution plan
-            </span>
-            <span className="font-medium text-[#b0b4ba] tabular-nums">
-              1 slice · single-shot
-            </span>
-          </div>
-        </div>
-
-        <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3 text-xs">
-          <span className="font-medium text-[#9898a0]">Total estimated drag</span>
-          <span className="font-semibold text-[#16c784] tabular-nums">25 bps</span>
-        </div>
-      </div>
-    );
-  }
-
+function ApprovalRow({
+  logo,
+  wallet,
+  what,
+  actionLabel = "Approve",
+}: {
+  logo: ReactNode;
+  wallet: string;
+  what: string;
+  actionLabel?: string;
+}) {
   return (
-    <div className="flex w-full max-w-[360px] flex-col items-center rounded-2xl border border-white/10 bg-[#141418]/95 px-6 py-8 text-center shadow-[0_22px_54px_rgba(0,0,0,0.52)]">
-      <TemperLogoMark className="size-10 rounded-xl" />
-      <div className="mt-4 text-sm font-medium text-white">
-        Connect, gate, trade.
-      </div>
-      <p className="mt-1.5 text-xs text-[#9898a0]">
-        Non-custodial on Solana. Verified on-chain, nowhere else.
+    <div className="flex items-center gap-3 rounded-2xl bg-[#1a1a1f] p-3.5 text-white shadow-[0_14px_34px_rgba(0,0,0,0.45)] ring-1 ring-white/10">
+      {logo}
+      <span className="min-w-0 flex-1 text-left">
+        <span className="block text-sm font-medium text-white">{wallet}</span>
+        <span className="block truncate text-xs text-[#9898a0]">{what}</span>
+      </span>
+      <span className="shrink-0 rounded-full bg-accent px-3 py-1 text-xs font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]">
+        {actionLabel}
+      </span>
+    </div>
+  );
+}
+
+interface TimelineStep {
+  id: string;
+  title: string;
+  state: "done" | "failed";
+}
+
+function GuardTimeline({
+  steps,
+  reduced,
+}: {
+  steps: readonly TimelineStep[];
+  reduced: boolean;
+}) {
+  return (
+    <ol className="relative text-left">
+      {steps.map((step, i) => {
+        const last = i === steps.length - 1;
+        return (
+          <li key={step.id} className="relative flex gap-4 pb-6 last:pb-0">
+            {!last ? (
+              <span
+                aria-hidden="true"
+                className="absolute top-9 bottom-1 left-[17px] w-0.5 overflow-hidden rounded-full bg-white/12"
+              >
+                <motion.span
+                  className="block w-full bg-[#16c784]"
+                  initial={false}
+                  animate={{ height: step.state === "done" ? "100%" : "0%" }}
+                  transition={{
+                    duration: reduced ? 0 : 0.6,
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
+                />
+              </span>
+            ) : null}
+            <span className="relative z-10 shrink-0">
+              <span
+                className={cn(
+                  "flex size-9 items-center justify-center rounded-[11px] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_8px_18px_rgba(0,0,0,0.35)]",
+                  step.state === "done"
+                    ? "bg-gradient-to-b from-[#22d38a] to-[#089981]"
+                    : "bg-gradient-to-b from-[#ff5260] to-[#d92638]"
+                )}
+              >
+                {step.state === "done" ? (
+                  <Check className="size-4 stroke-[2.5]" aria-hidden="true" />
+                ) : (
+                  <AlertTriangle className="size-4 stroke-[2.2]" aria-hidden="true" />
+                )}
+              </span>
+            </span>
+            <div className="min-w-0 flex-1 pt-1.5">
+              <p className="text-sm font-medium text-white">{step.title}</p>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function FeeBreakdownCard() {
+  return (
+    <div className="flex w-full max-w-sm flex-col gap-3 rounded-3xl bg-[#1a1a1f] p-5 text-left text-sm text-white shadow-[0_20px_48px_rgba(0,0,0,0.5)] ring-1 ring-white/10">
+      <p className="text-[11px] font-medium uppercase tracking-[0.09em] text-[#8e8e93]">
+        Live · 100 USDC on Solana → NVDAx
       </p>
+      <dl className="flex flex-col gap-2.5 text-[13px]">
+        <div className="flex items-center justify-between gap-3">
+          <dt className="flex items-center gap-2 text-[#a1a1aa]">
+            <span className="size-2 rounded-full bg-[#1d6bff]" aria-hidden="true" />
+            Jupiter Swap V1 impact
+          </dt>
+          <dd className="font-medium text-white tabular-nums">11 bps</dd>
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <dt className="flex items-center gap-2 text-[#a1a1aa]">
+            <span className="size-2 rounded-full bg-[#16c784]" aria-hidden="true" />
+            Pyth NVDA/USD basis
+          </dt>
+          <dd className="font-medium text-white tabular-nums">+14 bps</dd>
+        </div>
+        <div className="flex items-center justify-between gap-3 text-[#a1a1aa]">
+          <dt className="flex items-center gap-2">
+            <span className="size-2 rounded-full bg-[#9575ff]" aria-hidden="true" />
+            Solana priority fee
+          </dt>
+          <dd className="text-xs text-[#8e8e93]">read live in the app</dd>
+        </div>
+        <div className="mt-1 flex items-center justify-between border-t border-white/10 pt-3 font-medium">
+          <dt className="text-white">Total drag before gas</dt>
+          <dd className="text-[#16c784] tabular-nums">25 bps</dd>
+        </div>
+      </dl>
     </div>
   );
 }
 
 export function TrustShowcase() {
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const prefersReduced = useReducedMotion();
+  const [active, setActive] = useState(0);
+  const still = Boolean(useReducedMotion());
 
-  useEffect(() => {
-    if (paused || prefersReduced) return;
-    const timer = window.setInterval(() => {
-      setActiveIndex((prev) => (prev + 1) % TRUST_STEPS.length);
-    }, CYCLE_MS);
-    return () => window.clearInterval(timer);
-  }, [paused, prefersReduced]);
+  const points: readonly TrustPoint[] = [
+    {
+      id: "custody",
+      icon: KeyRound,
+      title: "Your keys, your policy PDA",
+      body: "Temper never holds custody of your funds. Your own wallet approves a bounded SPL Token allowance to an on-chain Anchor Policy PDA, and you can revoke it in one click.",
+      visual: (
+        <div className="flex w-full max-w-sm flex-col gap-3">
+          <ApprovalRow
+            logo={
+              <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#1d6bff]/18 text-[#5b9cf6]">
+                <Wallet className="size-4" aria-hidden="true" />
+              </span>
+            }
+            wallet="Your Solana wallet"
+            what="Delegate 250 USDC allowance to Policy PDA"
+            actionLabel="Approve"
+          />
+          <ApprovalRow
+            logo={
+              <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#16c784]/18 text-[#16c784]">
+                <ShieldCheck className="size-4" aria-hidden="true" />
+              </span>
+            }
+            wallet="Anchor Risk Firewall"
+            what="Enforce ±75 bps basis & daily loss cap"
+            actionLabel="Approve"
+          />
+        </div>
+      ),
+    },
+    {
+      id: "gate",
+      icon: RefreshCw,
+      title: "Holdout gate built in",
+      body: "If a Pine script repaints or bleeds through weekend liquidity cliffs, the 70/30 unseen holdout gate blocks live execution and suggests a 1-click session guard.",
+      visual: (
+        <div className="w-full max-w-sm rounded-3xl bg-[#1a1a1f] p-5 shadow-[0_20px_48px_rgba(0,0,0,0.5)] ring-1 ring-white/10">
+          <GuardTimeline
+            reduced={still}
+            steps={[
+              { id: "lint", title: "Static Pine Linter passed", state: "done" },
+              { id: "slip", title: "Weekend slippage > 75 bps blocked", state: "failed" },
+              { id: "pass", title: "24h signed Gate Pass minted", state: "done" },
+            ]}
+          />
+        </div>
+      ),
+    },
+    {
+      id: "fees",
+      icon: Coins,
+      title: "Every bps before you sign",
+      body: "Jupiter Swap V1 price impact, Pyth US equity basis spread, and Auto-TWAP slice count are calculated in basis points before your first approval.",
+      visual: <FeeBreakdownCard />,
+    },
+    {
+      id: "account",
+      icon: UserX,
+      title: "No account, no sign-up",
+      body: "No email, no password, no custody. Connect any Solana wallet, replay strategies in your browser Web Worker, and anchor SPL Memo v2 receipts on-chain.",
+      visual: (
+        <div className="flex w-full max-w-sm flex-col items-center gap-3 rounded-3xl bg-[#1a1a1f] p-6 text-center text-white shadow-[0_20px_48px_rgba(0,0,0,0.5)] ring-1 ring-white/10">
+          <TemperLogoMark className="size-12 rounded-2xl" />
+          <p className="text-base font-medium text-white">Connect, gate, trade.</p>
+          <p className="text-sm text-[#9898a0]">
+            Non-custodial on Solana. Verified on-chain, nowhere else.
+          </p>
+        </div>
+      ),
+    },
+  ];
 
-  const current = TRUST_STEPS[activeIndex];
+  const point = points[active] ?? points[0];
 
   return (
     <section
-      className="border-b border-line bg-bg py-20 sm:py-24"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
+      id="trust"
+      className="border-b border-line bg-bg py-24 sm:py-28"
     >
-      <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
-          {/* Left: Heading + Interactive 4-Step Accordion */}
-          <div className="lg:col-span-5">
-            <p className="text-[11px] font-medium tracking-[0.14em] uppercase text-muted">
+      <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
+        <div className="grid items-center gap-10 lg:grid-cols-[1fr_1.1fr]">
+          {/* Left column: exact Hashi borderless list with full-row sweep fill */}
+          <div className="flex flex-col gap-6">
+            <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">
               / Trust
             </p>
-            <h2 className="mt-3 text-3xl font-medium tracking-[-0.03em] text-fg sm:text-[40px] sm:leading-[1.08]">
-              Safe by design,
-              <br />
-              not by promise.
+            <h2 className="text-3xl font-medium tracking-[-0.03em] text-fg text-balance sm:text-[42px] sm:leading-[1.08]">
+              Safe by design, not by promise.
             </h2>
 
-            <div className="mt-8 space-y-2" role="tablist" aria-label="Security guarantees">
-              {TRUST_STEPS.map((step, idx) => {
-                const Icon = step.icon;
-                const isActive = idx === activeIndex;
+            <ul className="flex flex-col gap-2">
+              {points.map((p, i) => {
+                const IconComp = p.icon;
+                const isActive = i === active;
                 return (
-                  <button
-                    key={step.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    onClick={() => {
-                      playSelectTick(true);
-                      setActiveIndex(idx);
-                    }}
-                    className={cn(
-                      "relative w-full overflow-hidden rounded-card border px-4 py-3.5 text-left transition-colors",
-                      isActive
-                        ? "border-line bg-surface shadow-sm"
-                        : "border-transparent bg-transparent hover:bg-surface/60"
-                    )}
-                  >
-                    <div className="flex items-center gap-3">
-                      <span
-                        className={cn(
-                          "inline-flex size-7 shrink-0 items-center justify-center rounded-md border text-xs transition-colors",
-                          isActive
-                            ? "border-accent/30 bg-accent/12 text-accent-text"
-                            : "border-line bg-surface-2 text-muted"
-                        )}
-                      >
-                        <Icon className="size-3.5" aria-hidden="true" />
-                      </span>
-                      <span
-                        className={cn(
-                          "text-sm font-medium transition-colors",
-                          isActive ? "text-fg" : "text-muted"
-                        )}
-                      >
-                        {step.title}
-                      </span>
-                    </div>
-
-                    <AnimatePresence initial={false}>
-                      {isActive ? (
-                        <motion.div
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: "auto", opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          transition={{ duration: 0.24, ease: EASE_OUT }}
-                          className="overflow-hidden"
-                        >
-                          <p className="pt-2.5 pl-10 text-xs leading-relaxed text-muted">
-                            {step.description}
-                          </p>
-                        </motion.div>
+                  <li key={p.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSelectTick(true);
+                        setActive(i);
+                      }}
+                      aria-pressed={isActive}
+                      className={cn(
+                        "relative w-full overflow-hidden rounded-2xl px-4 py-3.5 text-left transition-colors",
+                        isActive ? "bg-surface-2" : "hover:bg-surface-2/60"
+                      )}
+                    >
+                      {isActive && !still ? (
+                        <span
+                          key={`${p.id}-${active}`}
+                          aria-hidden="true"
+                          className="temper-progress-fill pointer-events-none absolute inset-0 bg-fg/[0.06]"
+                          style={
+                            {
+                              "--progress-duration": `${ADVANCE_MS}ms`,
+                            } as CSSProperties
+                          }
+                          onAnimationEnd={() =>
+                            setActive((n) => (n + 1) % points.length)
+                          }
+                        />
                       ) : null}
-                    </AnimatePresence>
 
-                    {isActive && !prefersReduced ? (
-                      <motion.span
-                        key={`bar-${activeIndex}-${paused ? "p" : "r"}`}
-                        aria-hidden="true"
-                        initial={{ scaleX: 0 }}
-                        animate={{ scaleX: paused ? 0.35 : 1 }}
-                        transition={{
-                          duration: paused ? 0.2 : CYCLE_MS / 1000,
-                          ease: "linear",
-                        }}
-                        className="absolute bottom-0 left-0 h-[2px] w-full origin-left bg-accent/80"
-                      />
-                    ) : null}
-                  </button>
+                      <span className="relative flex items-center gap-3 text-sm font-medium text-fg">
+                        <IconComp
+                          className={cn(
+                            "size-4 shrink-0",
+                            isActive ? "text-fg" : "text-muted"
+                          )}
+                          aria-hidden="true"
+                        />
+                        {p.title}
+                      </span>
+
+                      {isActive ? (
+                        <span className="relative mt-1.5 block pl-7 text-sm leading-relaxed text-muted">
+                          {p.body}
+                        </span>
+                      ) : null}
+                    </button>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           </div>
 
-          {/* Right: Dark Elevated Preview Stage */}
-          <div className="lg:col-span-7">
-            <div className="relative flex min-h-[380px] flex-col justify-between overflow-hidden rounded-[22px] border border-line bg-[#0b0b0e] p-6 text-white shadow-[0_24px_60px_rgba(0,0,0,0.22)] sm:min-h-[420px] sm:p-8">
-              {/* Electric Blue atmospheric floor glow */}
+          {/* Right column: exact Hashi dark device panel with dot-grid, blurred bottom glow & tilted rising visual */}
+          <div className="relative isolate flex min-h-[24rem] flex-col overflow-hidden rounded-[2.25rem] bg-[#121111] p-6 text-white shadow-[0_28px_72px_rgba(0,0,0,0.34)] ring-1 ring-white/10 sm:min-h-[30rem] sm:p-8">
+            {/* Subtle fading dot-grid pattern */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 -z-10"
+              style={{
+                backgroundImage:
+                  "radial-gradient(circle, rgba(255, 255, 255, 0.08) 1px, transparent 1px)",
+                backgroundSize: "18px 18px",
+                WebkitMaskImage:
+                  "linear-gradient(to bottom, black 0%, transparent 75%)",
+                maskImage:
+                  "linear-gradient(to bottom, black 0%, transparent 75%)",
+              }}
+            />
+
+            {/* Large blurred bottom radial glow (Temper Electric Blue) */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-40 left-1/2 -z-10 h-96 w-[130%] -translate-x-1/2 rounded-full blur-2xl"
+              style={{
+                background:
+                  "radial-gradient(closest-side, rgba(29, 107, 255, 0.55), rgba(91, 156, 246, 0.2) 55%, transparent)",
+              }}
+            />
+
+            {/* Top caption bar */}
+            <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-[0.08em] text-white/55">
+              <span>
+                / 0{active + 1} — {point.title}
+              </span>
+              <span className="tabular-nums">
+                {active + 1} / {points.length}
+              </span>
+            </div>
+
+            {/* Tilted rising showcase card */}
+            <div className="flex flex-1 items-center justify-center py-8">
               <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-52"
-                style={{
-                  background:
-                    "radial-gradient(ellipse 75% 65% at 50% 100%, rgba(29, 107, 255, 0.30) 0%, rgba(29, 107, 255, 0.08) 48%, transparent 78%)",
-                }}
-              />
-
-              {/* Stage header */}
-              <div className="relative z-10 flex items-center justify-between gap-4 text-[11px] font-medium tracking-[0.12em] uppercase text-[#8e8e93]">
-                <span className="truncate">
-                  / {current.number} — {current.codeLabel}
-                </span>
-                <span className="shrink-0 tabular-nums">
-                  {activeIndex + 1} / {TRUST_STEPS.length}
-                </span>
-              </div>
-
-              {/* Tilted animated center showcase */}
-              <div className="relative z-10 my-auto flex items-center justify-center py-8">
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={current.id}
-                    initial={
-                      prefersReduced
-                        ? { opacity: 1 }
-                        : { opacity: 0, y: 14, rotate: -3.2, scale: 0.97 }
-                    }
-                    animate={
-                      prefersReduced
-                        ? { opacity: 1 }
-                        : { opacity: 1, y: 0, rotate: -1.8, scale: 1 }
-                    }
-                    exit={
-                      prefersReduced
-                        ? { opacity: 0 }
-                        : { opacity: 0, y: -12, rotate: -0.6, scale: 0.98 }
-                    }
-                    transition={{ duration: 0.34, ease: EASE_OUT }}
-                    className="flex w-full justify-center"
-                  >
-                    <StageCard stepIndex={activeIndex} />
-                  </motion.div>
-                </AnimatePresence>
-              </div>
-
-              {/* Subtle dot stepper */}
-              <div className="relative z-10 flex items-center justify-center gap-2">
-                {TRUST_STEPS.map((step, idx) => (
-                  <button
-                    key={step.id}
-                    type="button"
-                    aria-label={`Show step ${idx + 1}: ${step.title}`}
-                    onClick={() => {
-                      playSelectTick(true);
-                      setActiveIndex(idx);
-                    }}
-                    className={cn(
-                      "h-1.5 rounded-full transition-all",
-                      idx === activeIndex
-                        ? "w-6 bg-[#5b9cf6]"
-                        : "w-1.5 bg-white/20 hover:bg-white/40"
-                    )}
-                  />
-                ))}
+                key={point.id}
+                className="temper-rise flex w-full justify-center"
+              >
+                <div className="flex w-full max-w-sm -rotate-2 justify-center drop-shadow-[0_30px_40px_rgba(0,0,0,0.55)]">
+                  {point.visual}
+                </div>
               </div>
             </div>
           </div>
