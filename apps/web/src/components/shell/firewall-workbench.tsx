@@ -276,22 +276,26 @@ export function FirewallWorkbench({
   return (
     <div className="space-y-4">
       {/* 1-Click Scenario Presets + Run Action */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
-            Quick Scenarios:
+            Quick Scenarios
           </span>
-          {SCENARIOS.map((sc) => (
-            <button
-              key={sc.label}
-              type="button"
-              disabled={running}
-              onClick={() => applyScenario(sc)}
-              className="rounded-full border border-line bg-surface-2 px-3 py-1 text-xs font-medium text-fg transition-colors hover:border-accent/60 hover:bg-surface disabled:opacity-50"
-            >
-              {sc.label}
-            </button>
-          ))}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:flex lg:flex-wrap lg:items-center">
+            {SCENARIOS.map((sc, idx) => (
+              <button
+                key={sc.label}
+                type="button"
+                disabled={running}
+                onClick={() => applyScenario(sc)}
+                className={`flex items-center justify-center rounded-full border border-line bg-surface-2 px-3 py-1.5 text-center text-xs font-medium text-fg transition-colors hover:border-accent/60 hover:bg-surface disabled:opacity-50 lg:py-1 ${
+                  idx === 0 ? "col-span-2 sm:col-span-1" : ""
+                }`}
+              >
+                <span className="truncate">{sc.label}</span>
+              </button>
+            ))}
+          </div>
         </div>
 
         <button
@@ -301,7 +305,7 @@ export function FirewallWorkbench({
             playTabTick();
             void runCheck();
           }}
-          className="inline-flex h-9 shrink-0 items-center gap-2 rounded-control bg-accent px-4 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-50"
+          className="inline-flex h-9 w-full shrink-0 items-center justify-center gap-2 rounded-control bg-accent px-4 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-50 lg:w-auto"
         >
           <Play className="size-3.5" />
           Run Live Firewall Check

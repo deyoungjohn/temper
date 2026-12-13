@@ -149,6 +149,8 @@ export function TerminalWorkspace({
                   <MorphSelect
                     value={selectedPool.poolAddress}
                     onValueChange={setSelectedPoolAddress}
+                    placeholder="Target equity pool"
+                    className="w-full"
                     options={pools.map((p) => ({
                       value: p.poolAddress,
                       label: `${p.pairLabel} (${p.issuer ?? "xStocks"})`,
@@ -163,6 +165,8 @@ export function TerminalWorkspace({
                   <MorphSelect
                     value={selectedPresetId}
                     onValueChange={handlePresetChange}
+                    placeholder="Pine strategy preset"
+                    className="w-full"
                     options={[
                       {
                         value: EMPTY_PRESET_VALUE,
@@ -204,7 +208,7 @@ export function TerminalWorkspace({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="grid w-full grid-cols-2 gap-2 lg:flex lg:w-auto lg:items-center">
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -220,22 +224,22 @@ export function TerminalWorkspace({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className={`inline-flex h-9 items-center gap-1.5 rounded-control px-3 text-xs font-medium transition-colors ${
+                  className={`inline-flex h-9 w-full items-center justify-center gap-1.5 truncate rounded-control px-3 text-xs font-medium transition-colors lg:w-auto ${
                     hasScript
                       ? "border border-line bg-surface-2 text-fg hover:bg-surface"
                       : "bg-accent text-accent-ink hover:bg-accent-hover"
                   }`}
                 >
-                  <Upload className="size-3.5" aria-hidden="true" />
-                  {uploadedName ? uploadedName : "Upload .pine"}
+                  <Upload className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{uploadedName ? uploadedName : "Upload .pine"}</span>
                 </button>
 
                 <Link
                   href={`/app/backtester?pool=${encodeURIComponent(selectedPool.poolAddress)}`}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-control border border-line bg-surface-2 px-3 text-xs font-medium text-fg transition-colors hover:bg-surface"
+                  className="inline-flex h-9 w-full items-center justify-center gap-1.5 truncate rounded-control border border-line bg-surface-2 px-3 text-xs font-medium text-fg transition-colors hover:bg-surface lg:w-auto"
                 >
-                  <Activity className="size-3.5 text-accent" aria-hidden="true" />
-                  Replay in Backtester
+                  <Activity className="size-3.5 shrink-0 text-accent" aria-hidden="true" />
+                  <span className="truncate">Replay in Backtester</span>
                 </Link>
               </div>
             </div>
