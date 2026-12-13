@@ -395,7 +395,7 @@ export function PineTerminal({
 
           {/* Bottom Row: Timeframe + Strategy Preset + Run Button */}
           <div className="flex flex-wrap items-end gap-2.5">
-            <div className="shrink-0">
+            <div className="w-full shrink-0 lg:w-auto">
               <span className="mb-1 block text-xs font-medium text-muted">
                 Timeframe
               </span>
@@ -404,12 +404,13 @@ export function PineTerminal({
                 variant="segment"
                 value={timeframe}
                 onValueChange={(tf) => handleMarketChange(selectedPoolAddress, tf as OhlcvTimeframe)}
+                className="w-full lg:w-auto"
               >
-                <TabsList>
-                  <TabsTrigger value="5m" className="px-2.5 py-1 text-xs">5m</TabsTrigger>
-                  <TabsTrigger value="15m" className="px-2.5 py-1 text-xs">15m</TabsTrigger>
-                  <TabsTrigger value="1h" className="px-2.5 py-1 text-xs">1h</TabsTrigger>
-                  <TabsTrigger value="1d" className="px-2.5 py-1 text-xs">1d</TabsTrigger>
+                <TabsList className="flex w-full items-center lg:inline-flex lg:w-auto">
+                  <TabsTrigger value="5m" className="flex-1 justify-center px-2.5 py-1 text-xs lg:flex-none">5m</TabsTrigger>
+                  <TabsTrigger value="15m" className="flex-1 justify-center px-2.5 py-1 text-xs lg:flex-none">15m</TabsTrigger>
+                  <TabsTrigger value="1h" className="flex-1 justify-center px-2.5 py-1 text-xs lg:flex-none">1h</TabsTrigger>
+                  <TabsTrigger value="1d" className="flex-1 justify-center px-2.5 py-1 text-xs lg:flex-none">1d</TabsTrigger>
                 </TabsList>
               </Tabs>
             </div>
@@ -423,7 +424,7 @@ export function PineTerminal({
                 label: preset.name,
                 badge: preset.expectedLintStatus,
               }))}
-              className="min-w-[160px] flex-1"
+              className="w-full min-w-[160px] flex-1"
             />
 
             <div className="flex shrink-0 items-center gap-2">
@@ -597,10 +598,10 @@ export function PineTerminal({
       {/* Unified Horizontal BeUI Tabs Analysis Dock (Eliminates scattered cards; <= 10 rows enforced) */}
       <div className="min-w-0 rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
         <Tabs value={dockTab} onValueChange={(v) => setDockTab(v as "gate" | "fills" | "shadow")} sound variant="segment" className="space-y-4">
-          <TabsList className="flex w-full flex-wrap justify-start gap-1 rounded-2xl p-1">
-            <TabsTrigger value="gate" className="gap-1.5 px-3 py-1.5 text-xs">
+          <TabsList className="flex w-full flex-nowrap justify-start gap-1 overflow-x-auto rounded-2xl p-1 [scrollbar-width:none] [-webkit-overflow-scrolling:touch]">
+            <TabsTrigger value="gate" className="shrink-0 gap-1.5 whitespace-nowrap px-3 py-1.5 text-xs">
               <span
-                className={`h-2 w-2 rounded-full ${
+                className={`h-2 w-2 shrink-0 rounded-full ${
                   gateEval?.passed && !scriptEditedSincePass
                     ? "bg-success"
                     : gateEval
@@ -610,14 +611,14 @@ export function PineTerminal({
               />
               Preflight Gate
             </TabsTrigger>
-            <TabsTrigger value="fills" className="gap-1.5 px-3 py-1.5 text-xs">
+            <TabsTrigger value="fills" className="shrink-0 gap-1.5 whitespace-nowrap px-3 py-1.5 text-xs">
               Simulated Fills
               <span className="rounded-full bg-surface-2 px-1.5 py-0.5 text-[10px] text-muted">
                 {execResult?.trades.length ?? 0}
               </span>
             </TabsTrigger>
-            <TabsTrigger value="shadow" className="gap-1.5 px-3 py-1.5 text-xs">
-              <span className="h-2 w-2 rounded-full bg-preview" />
+            <TabsTrigger value="shadow" className="shrink-0 gap-1.5 whitespace-nowrap px-3 py-1.5 text-xs">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-preview" />
               Shadow &amp; Webhook
             </TabsTrigger>
           </TabsList>

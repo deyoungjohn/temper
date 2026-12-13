@@ -342,7 +342,7 @@ export function DeployLiveBotPanel({
           <button
             type="button"
             onClick={handleConnectWallet}
-            className="inline-flex h-9 items-center gap-2 rounded-control border border-line bg-bg-soft px-3 text-xs font-semibold text-fg transition hover:border-line-strong"
+            className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-control border border-line bg-bg-soft px-3 text-xs font-semibold text-fg transition hover:border-line-strong lg:w-auto"
           >
             {walletIcon && connectedWallet ? (
               <img src={walletIcon} alt="" className="size-4 rounded" />
@@ -381,9 +381,9 @@ export function DeployLiveBotPanel({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
               <span className="text-xs font-semibold text-fg">Execution Mode</span>
-              <div className="inline-flex rounded-lg border border-line bg-surface p-0.5 text-xs">
+              <div className="grid w-full grid-cols-2 rounded-lg border border-line bg-surface p-0.5 text-xs lg:inline-flex lg:w-auto">
                 {(["LIVE", "PAPER"] as const).map((mode) => (
                   <button
                     key={mode}
@@ -392,7 +392,7 @@ export function DeployLiveBotPanel({
                       playTabTick();
                       setExecutionMode(mode);
                     }}
-                    className={`rounded-md px-3 py-1 font-semibold transition ${
+                    className={`w-full rounded-md px-3 py-1.5 text-center font-semibold transition lg:w-auto lg:py-1 ${
                       executionMode === mode
                         ? "bg-accent text-accent-ink"
                         : "text-muted hover:text-fg"
@@ -525,7 +525,7 @@ export function DeployLiveBotPanel({
           </div>
 
           {deploying ? (
-            <div className="inline-flex h-9 items-center rounded-control border border-line bg-bg-soft px-3">
+            <div className="inline-flex h-9 w-full items-center justify-center rounded-control border border-line bg-bg-soft px-3 lg:w-auto">
               <AgentProgress label="Encrypting and initializing policy" compact />
             </div>
           ) : (
@@ -533,7 +533,7 @@ export function DeployLiveBotPanel({
               type="button"
               disabled={lintBlocked || deploying}
               onClick={handleDeployBot}
-              className="inline-flex h-9 items-center gap-2 rounded-control bg-accent px-4 text-xs font-semibold text-accent-ink transition hover:bg-accent-hover disabled:opacity-50"
+              className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-control bg-accent px-4 text-xs font-semibold text-accent-ink transition hover:bg-accent-hover disabled:opacity-50 lg:w-auto"
             >
               <ShieldCheck className="size-4" />
               {executionMode === "LIVE"

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import {
   Check,
@@ -470,7 +471,8 @@ export function PineCodeEditor({
         </div>
       </div>
 
-      {/* Static Linter Diagnostics Modal */}
+      {/* Static Linter Diagnostics Modal (portaled to body so it always centers cleanly on viewport) */}
+      {typeof document !== "undefined" ? createPortal(
       <AnimatePresence>
         {diagnosticsOpen ? (
           <motion.div
@@ -482,7 +484,7 @@ export function PineCodeEditor({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16 }}
             onClick={() => setDiagnosticsOpen(false)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
           >
             <motion.div
               initial={{ opacity: 0, scale: 0.96, y: 8 }}
@@ -598,7 +600,7 @@ export function PineCodeEditor({
             </motion.div>
           </motion.div>
         ) : null}
-      </AnimatePresence>
+      </AnimatePresence>, document.body) : null}
     </div>
   );
 }

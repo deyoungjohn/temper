@@ -403,7 +403,7 @@ export function GlassSearch({
               duration: resultsOpen ? openDuration : closeDuration,
               ease: [0.22, 1, 0.36, 1],
             }}
-            className="absolute left-0 right-0 top-full z-50 mt-1.5 overflow-hidden rounded-[20px] border border-black/25 bg-surface/92 p-1.5 shadow-[0_18px_42px_-12px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/15 dark:bg-[#171b26]/95"
+            className="absolute left-0 right-0 top-full z-[70] mt-1.5 overflow-hidden rounded-[20px] border border-black/25 bg-surface/95 p-1.5 shadow-[0_18px_42px_-12px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/15 dark:bg-[#171b26]/95"
           >
             {/* Layer Filter Chips */}
             {layers.length > 1 && (
@@ -439,7 +439,7 @@ export function GlassSearch({
               </div>
             )}
 
-            <div className="max-h-64 overflow-y-auto overscroll-contain">
+            <div className="max-h-[min(16rem,45dvh)] overflow-y-auto overscroll-contain">
               {entries.length === 0 ? (
                 <div className="px-3 py-2.5 text-xs text-muted">
                   {isLoading ? "Searching Solana onchain pools…" : empty}

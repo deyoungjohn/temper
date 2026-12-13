@@ -29,13 +29,14 @@ export function PassportsTable({
 
   return (
     <div className="space-y-3">
-      <div className="divide-y divide-line">
+      <div className="overflow-x-auto [scrollbar-width:none]">
+        <div className="min-w-[540px] divide-y divide-line">
         {/* Table Header */}
-        <div className="grid grid-cols-[minmax(0,1.5fr)_minmax(90px,0.7fr)_minmax(120px,0.8fr)_auto] items-center gap-4 pb-3 text-xs font-medium text-muted">
+        <div className="grid grid-cols-[minmax(190px,1.5fr)_minmax(96px,0.7fr)_minmax(120px,0.8fr)_auto] items-center gap-4 pb-3 text-xs font-medium text-muted">
           <div className="pl-7">Passport</div>
-          <div>Pool / TF</div>
-          <div>SHA-256</div>
-          <div className="text-right">Gate</div>
+          <div className="whitespace-nowrap">Pool / TF</div>
+          <div className="whitespace-nowrap">SHA-256</div>
+          <div className="whitespace-nowrap text-right">Gate</div>
         </div>
 
         {/* Expandable Rows */}
@@ -55,7 +56,7 @@ export function PassportsTable({
                   }
                 }}
                 className={cn(
-                  "grid cursor-pointer grid-cols-[minmax(0,1.5fr)_minmax(90px,0.7fr)_minmax(120px,0.8fr)_auto] items-center gap-4 rounded-control px-1 py-3.5 transition-colors",
+                  "grid cursor-pointer grid-cols-[minmax(190px,1.5fr)_minmax(96px,0.7fr)_minmax(120px,0.8fr)_auto] items-center gap-4 rounded-control px-1 py-3.5 transition-colors",
                   isOpen ? "bg-surface-2/40" : "hover:bg-surface-2/50"
                 )}
               >
@@ -74,7 +75,7 @@ export function PassportsTable({
                         {p.name}
                       </span>
                       {p.seeded ? (
-                        <span className="rounded border border-warn/30 bg-warn-bg/50 px-1 py-[1px] text-[8px] font-caption leading-none tracking-normal text-warn/90">
+                        <span className="shrink-0 rounded border border-warn/30 bg-warn-bg/50 px-1 py-[1px] text-[8px] font-caption leading-none tracking-normal text-warn/90">
                           Sample
                         </span>
                       ) : null}
@@ -86,7 +87,7 @@ export function PassportsTable({
                 </div>
 
                 {/* Pool / TF */}
-                <div className="text-xs text-fg">
+                <div className="whitespace-nowrap text-xs text-fg">
                   {p.ticker} · {p.timeframe}
                 </div>
 
@@ -101,9 +102,9 @@ export function PassportsTable({
                 </div>
 
                 {/* Gate Status Pill */}
-                <div className="text-right">
+                <div className="whitespace-nowrap text-right">
                   <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                    className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                       p.gateStatus === "PASS"
                         ? "bg-success-bg text-success"
                         : "bg-danger-bg text-danger"
@@ -180,6 +181,7 @@ export function PassportsTable({
             </div>
           );
         })}
+        </div>
       </div>
 
       {passports.length > pageSize && (

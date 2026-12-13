@@ -86,17 +86,18 @@ export function ClmmDepthPanel({ poolAddress, ticker, pools }: ClmmDepthPanelPro
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-col gap-2 lg:w-auto lg:flex-row lg:items-center">
           {pools && pools.length > 1 ? (
             <MorphSelect
               value={activeAddress}
               onValueChange={(next) => setActiveAddress(next)}
+              placeholder="Select equity pool"
               options={pools.map((p) => ({
                 value: p.poolAddress,
                 label: `${p.ticker} · ${p.pairLabel}`,
                 badge: p.issuer ?? "xStocks",
               }))}
-              className="w-52"
+              className="w-full lg:w-52"
               align="right"
             />
           ) : null}
@@ -108,7 +109,7 @@ export function ClmmDepthPanel({ poolAddress, ticker, pools }: ClmmDepthPanelPro
               setRefreshNonce((n) => n + 1);
             }}
             disabled={loading}
-            className="inline-flex h-9 items-center gap-1.5 rounded-control border border-line bg-surface px-3 text-xs font-medium text-fg transition-colors hover:bg-surface-2 disabled:opacity-50"
+            className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-control border border-line bg-surface px-3 text-xs font-medium text-fg transition-colors hover:bg-surface-2 disabled:opacity-50 lg:w-auto"
           >
             <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
             <span>{ladder?.source === "jupiter-live" ? "Jupiter Live" : "Refresh"}</span>

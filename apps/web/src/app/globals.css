@@ -212,7 +212,7 @@ label {
 .ck-dialog {
   margin: auto;
   width: min(400px, calc(100vw - 32px));
-  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
   padding: 20px;
   box-sizing: border-box;
   flex-direction: column;
