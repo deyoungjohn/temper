@@ -24,7 +24,8 @@ import {
 } from "../solana/jupiter.js";
 import { decryptPineScript, sha256Script } from "./crypto.js";
 import { appendBotExecution, getBotById, listBots, updateBotStatus } from "./store.js";
-import type { BotExecutionRecord, LiveBotRecord } from "./types.js";
+import type { PineExecutionResult } from "../pine/types.js";
+import type { BotExecutionRecord, BotExecutionSignal, LiveBotRecord } from "./types.js";
 
 function loadOptionalKeypair(envVar: string): Keypair | null {
   const raw = (process.env[envVar] ?? "").trim();
@@ -84,6 +85,22 @@ const JUPITER_ERROR_NAMES: Record<string, string> = {
   "0x1789": "InvalidTokenAccount",
 };
 
+const FIREWALL_ERROR_MESSAGES: Record<string, string> = {
+  "0x1770": "Onchain policy is paused or revoked by the owner.",
+  "0x1771": "Worker execution wallet is not the authorized delegate on this Policy PDA.",
+  "0x1772": "Input mint is not allowlisted on this Policy PDA — redeploy bot to enable two-way BUY & SELL.",
+  "0x1773": "Output mint is not allowlisted on this Policy PDA — redeploy bot to enable two-way BUY & SELL.",
+  "0x1774": "Encrypted Pine script SHA-256 does not match the onchain Policy PDA.",
+  "0x1777": "Signed CoinGecko price attestation is missing or invalid.",
+  "0x1778": "Signed CoinGecko price attestation expired before confirmation — retry on next bar.",
+  "0x1779": "Order USD value exceeds the onchain per-order cap.",
+  "0x177a": "Onchain 24h daily spend cap reached on Policy PDA.",
+  "0x177b": "Implied execution price exceeded the onchain basis spread cap.",
+  "0x1781": "Owner token account is missing or mismatched for this Policy PDA.",
+  "0x1782": "Token account delegate points to a newer bot — pause or revoke this older bot.",
+  "0x1783": "Swap output slipped below minimum threshold during simulation — will retry on next bar.",
+};
+
 export function classifyLiveSwapError(err: unknown, delegatePubkey?: string): string {
   const rawMsg = err instanceof Error ? err.message : String(err ?? "Onchain swap execution failed.");
   const logs =
@@ -108,9 +125,6 @@ export function classifyLiveSwapError(err: unknown, delegatePubkey?: string): st
   if (/InstructionFallbackNotFound|custom program error: 0x65/i.test(combined)) {
     return "Onchain firewall program needs upgrade to execute_guarded_swap.";
   }
-  if (/PolicyNotTokenDelegate|custom program error: 0x1782/i.test(combined)) {
-    return "Token account delegate points to a newer bot — pause or revoke this older bot.";
-  }
   const jupMatch = combined.match(
     /Program JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4 failed: custom program error: (0x[0-9a-f]+)/i
   );
@@ -120,6 +134,27 @@ export function classifyLiveSwapError(err: unknown, delegatePubkey?: string): st
     return label
       ? `Jupiter swap failed (${code}: ${label}).`
       : `Jupiter swap failed (${code}).`;
+  }
+  const fwMatch = combined.match(
+    /Program CepDtkCzjkvJxqYqU4djbYaUG3auV8gdwjAWeZWSuwL4 failed: custom program error: (0x[0-9a-f]+)/i
+  );
+  if (fwMatch) {
+    const code = fwMatch[1].toLowerCase();
+    const msg = FIREWALL_ERROR_MESSAGES[code];
+    if (msg) return msg;
+    return `Onchain firewall rejected swap (${code}).`;
+  }
+  if (/PolicyNotTokenDelegate|custom program error: 0x1782/i.test(combined)) {
+    return FIREWALL_ERROR_MESSAGES["0x1782"]!;
+  }
+  if (/PostBalanceInvariantFailed|custom program error: 0x1783/i.test(combined)) {
+    return FIREWALL_ERROR_MESSAGES["0x1783"]!;
+  }
+  if (/BasisSpreadExceeded|custom program error: 0x177b/i.test(combined)) {
+    return FIREWALL_ERROR_MESSAGES["0x177b"]!;
+  }
+  if (/DailySpendCapExceeded|custom program error: 0x177a/i.test(combined)) {
+    return FIREWALL_ERROR_MESSAGES["0x177a"]!;
   }
   if (
     /Program (TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA|TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb) failed: custom program error: 0x1|Error: insufficient funds|OwnerMismatch|InvalidDelegate/i.test(
@@ -133,6 +168,45 @@ export function classifyLiveSwapError(err: unknown, delegatePubkey?: string): st
     return `Onchain swap simulation failed: ${simMatch[1].trim()}.`;
   }
   return "Onchain swap simulation failed — check worker logs for details.";
+}
+
+/**
+ * Resolves the active trading signal (BUY, SELL, or NONE) from the latest Pine Script backtest evaluation.
+ * Supports full two-way strategies:
+ * - Open long position -> BUY
+ * - Open short position -> SELL
+ * - Long position just closed on the latest bar window -> SELL
+ * - Forced manual tick with no explicit exit -> BUY
+ */
+export function resolveBotSignalFromBacktest(
+  evalRes: Pick<PineExecutionResult, "openPosition" | "trades">,
+  latestBarTime: number,
+  timeframe: LiveBotRecord["timeframe"],
+  force = false
+): BotExecutionSignal {
+  const barSec =
+    timeframe === "5m" ? 300 : timeframe === "15m" ? 900 : timeframe === "1h" ? 3600 : 86400;
+  const recentWindowSec = Math.max(barSec * 2, 600);
+  const lastTrade = evalRes.trades.length > 0 ? evalRes.trades[evalRes.trades.length - 1]! : null;
+
+  if (evalRes.openPosition) {
+    if (evalRes.openPosition.size < 0) return "SELL";
+    if (evalRes.openPosition.size > 0) return "BUY";
+  }
+
+  if (lastTrade) {
+    if (
+      lastTrade.direction === "long" &&
+      lastTrade.exitTime >= latestBarTime - recentWindowSec
+    ) {
+      return "SELL";
+    }
+    if (lastTrade.entryTime >= latestBarTime - recentWindowSec) {
+      return lastTrade.direction === "short" ? "SELL" : "BUY";
+    }
+  }
+
+  return force ? "BUY" : "NONE";
 }
 
 export function getWorkerPublicConfig(): {
@@ -282,47 +356,115 @@ export async function executeBotTick(
     });
   }
 
-  const hasNewOpenEntry =
-    Boolean(evalRes.openPosition) ||
-    (evalRes.trades.length > 0 &&
-      evalRes.trades[evalRes.trades.length - 1]!.entryTime >= latestBarTime - 7200);
+  const resolvedSignal = resolveBotSignalFromBacktest(
+    evalRes,
+    latestBarTime,
+    bot.timeframe,
+    Boolean(options.force)
+  );
 
-  if (!options.force && !hasNewOpenEntry) {
+  if (resolvedSignal === "NONE") {
     const rec = makeRecord({
       status: "SKIPPED",
+      signal: "NONE",
       basisBps: absBasisBps,
-      reason: "No new entry signal on latest closed bar.",
+      reason: "No new entry or exit signal on latest closed bar.",
     });
     updateBotStatus(bot.id, { lastEvaluatedAt: nowIso, lastBarTimeSec: latestBarTime }, options.storePath);
     return rec;
   }
 
-  // 4. Compute input base units for SOL (WSOL) or USDC
-  const solUsdPrice = bot.fundingAsset === "SOL" ? await fetchSolUsdSpotPrice() : 1;
-  const inputDecimals = bot.fundingAsset === "SOL" ? 9 : 6;
-  const inputAmountUi =
-    bot.fundingAsset === "SOL" ? bot.orderUsd / solUsdPrice : bot.orderUsd;
-  const inputAmountBase = BigInt(
+  const isSell = resolvedSignal === "SELL";
+
+  // 4. Compute input/output mints, decimals, spot prices, and base units for BUY or SELL
+  const fundingUsdPrice = bot.fundingAsset === "SOL" ? await fetchSolUsdSpotPrice() : 1;
+  const equitySpotUsd =
+    basis.globalRefPriceUsd > 0
+      ? basis.globalRefPriceUsd
+      : basis.solanaPoolPriceUsd > 0
+      ? basis.solanaPoolPriceUsd
+      : 100;
+  const fundingDecimals = bot.fundingAsset === "SOL" ? 9 : 6;
+  const equityDecimals = 8;
+
+  const swapInputMint = isSell ? bot.outputMint : bot.inputMint;
+  const swapOutputMint = isSell ? bot.inputMint : bot.outputMint;
+  const inputDecimals = isSell ? equityDecimals : fundingDecimals;
+  const outputDecimals = isSell ? fundingDecimals : equityDecimals;
+  const inputUsdPriceE6 = BigInt(Math.round((isSell ? equitySpotUsd : fundingUsdPrice) * 1_000_000));
+  const outputUsdPriceE6 = BigInt(Math.round((isSell ? fundingUsdPrice : equitySpotUsd) * 1_000_000));
+
+  let effectiveOrderUsd = bot.orderUsd;
+  let inputAmountUi = isSell
+    ? effectiveOrderUsd / equitySpotUsd
+    : bot.fundingAsset === "SOL"
+    ? effectiveOrderUsd / fundingUsdPrice
+    : effectiveOrderUsd;
+  let inputAmountBase = BigInt(
     Math.max(1, Math.round(inputAmountUi * Math.pow(10, inputDecimals)))
   );
-  const inputUsdPriceE6 = BigInt(Math.round(solUsdPrice * 1_000_000));
-  const outputSpotUsd = basis.globalRefPriceUsd > 0 ? basis.globalRefPriceUsd : basis.solanaPoolPriceUsd > 0 ? basis.solanaPoolPriceUsd : 100;
-  const outputUsdPriceE6 = BigInt(Math.round(outputSpotUsd * 1_000_000));
-  const outputDecimals = 8;
 
-  // 5. Fetch Jupiter Swap V1 quote (falls back to spot estimate in offline paper mode)
+  // 5. Live connection & pre-quote wallet balance check for SELL signals
+  const liveEnabled =
+    process.env.TEMPER_LIVE_EXECUTION === "true" && bot.executionMode === "LIVE";
+  const delegateKeypair = loadOptionalKeypair("EXECUTION_WALLET_SECRET_KEY");
+  const rpcUrl = process.env.SOLANA_RPC_URL ?? "https://api.mainnet-beta.solana.com";
+  const connection = liveEnabled && delegateKeypair ? new Connection(rpcUrl, "confirmed") : null;
+  const ownerPk = new PublicKey(bot.ownerWallet);
+  const inputMintPk = new PublicKey(swapInputMint);
+  const outputMintPk = new PublicKey(swapOutputMint);
+  let inputTokenProgramId = SPL_TOKEN_PROGRAM_ID;
+  let outputTokenProgramId = SPL_TOKEN_PROGRAM_ID;
+
+  if (connection) {
+    const [inputMintInfo, outputMintInfo] = await Promise.all([
+      connection.getAccountInfo(inputMintPk, "confirmed"),
+      connection.getAccountInfo(outputMintPk, "confirmed"),
+    ]);
+    inputTokenProgramId = inputMintInfo?.owner ?? SPL_TOKEN_PROGRAM_ID;
+    outputTokenProgramId = outputMintInfo?.owner ?? SPL_TOKEN_PROGRAM_ID;
+
+    if (isSell) {
+      const ownerEquityAta = deriveAssociatedTokenAddress(ownerPk, inputMintPk, inputTokenProgramId);
+      const bal = await connection.getTokenAccountBalance(ownerEquityAta, "confirmed").catch(() => null);
+      const availableBase = bal?.value?.amount ? BigInt(bal.value.amount) : 0n;
+      if (availableBase <= 0n) {
+        const rec = makeRecord({
+          mode: "LIVE",
+          status: "SKIPPED",
+          signal: "SELL",
+          inputMint: swapInputMint,
+          outputMint: swapOutputMint,
+          basisBps: absBasisBps,
+          reason: `Sell signal received, but wallet holds 0 ${bot.ticker} to sell.`,
+        });
+        updateBotStatus(bot.id, { lastEvaluatedAt: nowIso, lastBarTimeSec: latestBarTime }, options.storePath);
+        return rec;
+      }
+      if (availableBase < inputAmountBase) {
+        inputAmountBase = availableBase;
+        inputAmountUi = Number(availableBase) / Math.pow(10, inputDecimals);
+        effectiveOrderUsd = Number((inputAmountUi * equitySpotUsd).toFixed(2));
+      }
+    }
+  }
+
+  // 6. Fetch Jupiter Swap V1 quote (falls back to spot estimate in offline paper mode)
   let quote: Awaited<ReturnType<typeof fetchJupiterQuote>> | null = null;
-  let estimatedOutputUi = bot.orderUsd / outputSpotUsd;
+  let estimatedOutputUi = isSell
+    ? (inputAmountUi * equitySpotUsd) / fundingUsdPrice
+    : effectiveOrderUsd / equitySpotUsd;
   // Exclude closed-source prop AMMs (e.g. GoonFi V2) that reject PDA/delegated CPI signers
   // with "Invalid account owner"; prefer direct single-hop standard AMMs first.
   const CPI_SAFE_DEXES = "Whirlpool,Raydium CLMM,Meteora DLMM,Raydium,Orca V2,Raydium CP";
+  const quoteSlippageBps = Math.min(100, Math.max(25, bot.maxBasisBps));
   try {
     try {
       quote = await fetchJupiterQuote({
-        inputMint: bot.inputMint,
-        outputMint: bot.outputMint,
+        inputMint: swapInputMint,
+        outputMint: swapOutputMint,
         amountBaseUnits: Number(inputAmountBase),
-        slippageBps: Math.min(100, bot.maxBasisBps),
+        slippageBps: quoteSlippageBps,
         maxAccounts: 24,
         dexes: CPI_SAFE_DEXES,
         onlyDirectRoutes: true,
@@ -330,10 +472,10 @@ export async function executeBotTick(
       });
     } catch {
       quote = await fetchJupiterQuote({
-        inputMint: bot.inputMint,
-        outputMint: bot.outputMint,
+        inputMint: swapInputMint,
+        outputMint: swapOutputMint,
         amountBaseUnits: Number(inputAmountBase),
-        slippageBps: Math.min(100, bot.maxBasisBps),
+        slippageBps: quoteSlippageBps,
         maxAccounts: 24,
         dexes: CPI_SAFE_DEXES,
         instructionVersion: "V1",
@@ -344,15 +486,14 @@ export async function executeBotTick(
     quote = null;
   }
 
-  // 6. Live atomic execution path: Ed25519 CoinGecko Attestation + temper_firewall + Jupiter Swap + Memo
-  const liveEnabled =
-    process.env.TEMPER_LIVE_EXECUTION === "true" && bot.executionMode === "LIVE";
-  const delegateKeypair = loadOptionalKeypair("EXECUTION_WALLET_SECRET_KEY");
-
   if (liveEnabled && delegateKeypair && !quote) {
     const rec = makeRecord({
       mode: "LIVE",
       status: "BLOCKED",
+      signal: resolvedSignal,
+      inputMint: swapInputMint,
+      outputMint: swapOutputMint,
+      orderUsd: effectiveOrderUsd,
       basisBps: absBasisBps,
       reason: "Live Jupiter swap quote unavailable for this order size or pool.",
     });
@@ -365,6 +506,10 @@ export async function executeBotTick(
     const rec = makeRecord({
       mode: "LIVE",
       status: "BLOCKED",
+      signal: resolvedSignal,
+      inputMint: swapInputMint,
+      outputMint: swapOutputMint,
+      orderUsd: effectiveOrderUsd,
       basisBps: absBasisBps,
       reason: "Worker execution wallet is not configured on the server.",
     });
@@ -373,104 +518,108 @@ export async function executeBotTick(
     return rec;
   }
 
-  if (liveEnabled && delegateKeypair && quote) {
+  // 7. Live atomic execution path: Ed25519 CoinGecko Attestation + temper_firewall + Jupiter Swap
+  if (liveEnabled && delegateKeypair && connection && quote) {
     try {
       const oracleKeypair =
         loadOptionalKeypair("TEMPER_ORACLE_SECRET_KEY") ?? delegateKeypair;
-      const rpcUrl = process.env.SOLANA_RPC_URL ?? "https://api.mainnet-beta.solana.com";
-      const connection = new Connection(rpcUrl, "confirmed");
       const policyPda = new PublicKey(bot.policyPda);
-    const inputMintPk = new PublicKey(bot.inputMint);
-    const outputMintPk = new PublicKey(bot.outputMint);
-    const slot = await connection.getSlot("confirmed");
-    const clusterTime = await connection.getBlockTime(slot).catch(() => null);
-    const attestedAtUnix = BigInt(
-      typeof clusterTime === "number" && clusterTime > 0
-        ? clusterTime
-        : Math.floor(Date.now() / 1000)
-    );
+      const slot = await connection.getSlot("confirmed");
+      const clusterTime = await connection.getBlockTime(slot).catch(() => null);
+      const attestedAtUnix = BigInt(
+        typeof clusterTime === "number" && clusterTime > 0
+          ? clusterTime
+          : Math.floor(Date.now() / 1000)
+      );
 
-    const ed25519Ix = createCoinGeckoAttestationInstruction({
-      oracleKeypair,
-      policyPda,
-      inputMint: inputMintPk,
-      outputMint: outputMintPk,
-      inputUsdPriceE6,
-      outputUsdPriceE6,
-      attestedAtUnix,
-    });
+      const ed25519Ix = createCoinGeckoAttestationInstruction({
+        oracleKeypair,
+        policyPda,
+        inputMint: inputMintPk,
+        outputMint: outputMintPk,
+        inputUsdPriceE6,
+        outputUsdPriceE6,
+        attestedAtUnix,
+      });
 
-    const ownerPk = new PublicKey(bot.ownerWallet);
-    const [inputMintInfo, outputMintInfo] = await Promise.all([
-      connection.getAccountInfo(inputMintPk, "confirmed"),
-      connection.getAccountInfo(outputMintPk, "confirmed"),
-    ]);
-    const inputTokenProgramId = inputMintInfo?.owner ?? SPL_TOKEN_PROGRAM_ID;
-    const outputTokenProgramId = outputMintInfo?.owner ?? SPL_TOKEN_PROGRAM_ID;
-    const ownerInputAta = deriveAssociatedTokenAddress(ownerPk, inputMintPk, inputTokenProgramId);
-    const ownerOutputAta = deriveAssociatedTokenAddress(ownerPk, outputMintPk, outputTokenProgramId);
-    const { instruction: ensureOutputAtaIx } = buildCreateAtaIdempotentInstruction({
-      payer: delegateKeypair.publicKey,
-      owner: ownerPk,
-      mint: outputMintPk,
-      tokenProgramId: outputTokenProgramId,
-    });
+      const ownerInputAta = deriveAssociatedTokenAddress(ownerPk, inputMintPk, inputTokenProgramId);
+      const ownerOutputAta = deriveAssociatedTokenAddress(ownerPk, outputMintPk, outputTokenProgramId);
+      const { instruction: ensureOutputAtaIx } = buildCreateAtaIdempotentInstruction({
+        payer: delegateKeypair.publicKey,
+        owner: ownerPk,
+        mint: outputMintPk,
+        tokenProgramId: outputTokenProgramId,
+      });
 
-    const swapIxs = await fetchJupiterSwapInstructions({
-      quoteResponse: quote,
-      userPublicKey: policyPda.toBase58(),
-      useSharedAccounts: true,
-      wrapAndUnwrapSol: false,
-    });
+      const swapIxs = await fetchJupiterSwapInstructions({
+        quoteResponse: quote,
+        userPublicKey: policyPda.toBase58(),
+        useSharedAccounts: true,
+        wrapAndUnwrapSol: false,
+      });
 
-    const guardedSwapIx = buildExecuteGuardedSwapInstruction({
-      delegate: delegateKeypair.publicKey,
-      policyPda,
-      ownerInputAta,
-      ownerOutputAta,
-      inputMint: inputMintPk,
-      outputMint: outputMintPk,
-      inputAmountBase,
-      inputDecimals,
-      expectedOutputAmountBase: BigInt(quote.outAmount),
-      outputDecimals,
-      inputUsdPriceE6,
-      outputUsdPriceE6,
-      attestedAtUnix,
-      scriptSha256: sha256HexToBytes(bot.scriptSha256),
-      swapInstruction: swapIxs.swapInstruction,
-      inputTokenProgramId,
-      outputTokenProgramId,
-      programId: new PublicKey(bot.programId),
-    });
+      // Use Jupiter's slippage-adjusted otherAmountThreshold as min_output_amount
+      // so normal 1-lamport AMM ticks between quote and simulation don't trip
+      // FirewallError::PostBalanceInvariantFailed (0x1783).
+      const rawOut = BigInt(quote.outAmount);
+      const rawThreshold = quote.otherAmountThreshold ? BigInt(quote.otherAmountThreshold) : rawOut;
+      const minOutputAmountBase = rawThreshold > 0n && rawThreshold <= rawOut ? rawThreshold : rawOut;
 
-    const tx = await buildAtomicFirewallSwapTransaction({
-      connection,
-      payer: delegateKeypair.publicKey,
-      ed25519AttestationIx: ed25519Ix,
-      guardedSwapIx,
-      preSwapSetupInstructions: [ensureOutputAtaIx],
-      swapInstructions: swapIxs,
-      receipt: null,
-    });
+      const guardedSwapIx = buildExecuteGuardedSwapInstruction({
+        delegate: delegateKeypair.publicKey,
+        policyPda,
+        ownerInputAta,
+        ownerOutputAta,
+        inputMint: inputMintPk,
+        outputMint: outputMintPk,
+        inputAmountBase,
+        inputDecimals,
+        expectedOutputAmountBase: minOutputAmountBase,
+        outputDecimals,
+        inputUsdPriceE6,
+        outputUsdPriceE6,
+        attestedAtUnix,
+        scriptSha256: sha256HexToBytes(bot.scriptSha256),
+        swapInstruction: swapIxs.swapInstruction,
+        inputTokenProgramId,
+        outputTokenProgramId,
+        programId: new PublicKey(bot.programId),
+      });
 
-    tx.sign([delegateKeypair]);
-    const sig = await connection.sendRawTransaction(tx.serialize(), {
-      skipPreflight: false,
-      maxRetries: 3,
-    });
-    await connection.confirmTransaction(sig, "confirmed");
+      const tx = await buildAtomicFirewallSwapTransaction({
+        connection,
+        payer: delegateKeypair.publicKey,
+        ed25519AttestationIx: ed25519Ix,
+        guardedSwapIx,
+        preSwapSetupInstructions: [ensureOutputAtaIx],
+        swapInstructions: swapIxs,
+        receipt: null,
+      });
 
-    const rec = makeRecord({
-      mode: "LIVE",
-      status: "EXECUTED",
-      inputAmountUi: Number(inputAmountUi.toFixed(6)),
-      estimatedOutputUi: Number(estimatedOutputUi.toFixed(6)),
-      basisBps: absBasisBps,
-      signature: sig,
-      explorerUrl: `https://solscan.io/tx/${sig}`,
-      reason: `Atomic ${bot.fundingAsset} -> ${bot.ticker} swap verified onchain by temper_firewall.`,
-    });
+      tx.sign([delegateKeypair]);
+      const sig = await connection.sendRawTransaction(tx.serialize(), {
+        skipPreflight: false,
+        maxRetries: 3,
+      });
+      await connection.confirmTransaction(sig, "confirmed");
+
+      const routeLabel = isSell
+        ? `${bot.ticker} -> ${bot.fundingAsset} sell`
+        : `${bot.fundingAsset} -> ${bot.ticker} buy`;
+      const rec = makeRecord({
+        mode: "LIVE",
+        status: "EXECUTED",
+        signal: resolvedSignal,
+        inputMint: swapInputMint,
+        outputMint: swapOutputMint,
+        orderUsd: effectiveOrderUsd,
+        inputAmountUi: Number(inputAmountUi.toFixed(6)),
+        estimatedOutputUi: Number(estimatedOutputUi.toFixed(6)),
+        basisBps: absBasisBps,
+        signature: sig,
+        explorerUrl: `https://solscan.io/tx/${sig}`,
+        reason: `Atomic ${routeLabel} verified onchain by temper_firewall.`,
+      });
       updateBotStatus(bot.id, { lastEvaluatedAt: nowIso, lastBarTimeSec: latestBarTime }, options.storePath);
       appendBotExecution(bot.id, rec, options.storePath);
       return rec;
@@ -480,6 +629,10 @@ export async function executeBotTick(
       const failRec = makeRecord({
         mode: "LIVE",
         status: "BLOCKED",
+        signal: resolvedSignal,
+        inputMint: swapInputMint,
+        outputMint: swapOutputMint,
+        orderUsd: effectiveOrderUsd,
         basisBps: absBasisBps,
         reason: friendlyReason,
       });
@@ -496,14 +649,21 @@ export async function executeBotTick(
     }
   }
 
-  // 7. Paper / Shadow simulated execution receipt
+  // 8. Paper / Shadow simulated execution receipt
+  const simRoute = isSell
+    ? `${bot.ticker} -> ${bot.fundingAsset} sell`
+    : `${bot.fundingAsset} -> ${bot.ticker} buy`;
   const simRec = makeRecord({
     mode: "PAPER",
     status: "SIMULATED",
+    signal: resolvedSignal,
+    inputMint: swapInputMint,
+    outputMint: swapOutputMint,
+    orderUsd: effectiveOrderUsd,
     inputAmountUi: Number(inputAmountUi.toFixed(6)),
     estimatedOutputUi: Number(estimatedOutputUi.toFixed(6)),
     basisBps: absBasisBps,
-    reason: `Simulated ${bot.fundingAsset} -> ${bot.ticker} DCA fill within ±${bot.maxBasisBps} bps CoinGecko attestation.`,
+    reason: `Simulated ${simRoute} fill within ±${bot.maxBasisBps} bps CoinGecko attestation.`,
   });
   updateBotStatus(bot.id, { lastEvaluatedAt: nowIso, lastBarTimeSec: latestBarTime }, options.storePath);
   appendBotExecution(bot.id, simRec, options.storePath);
@@ -593,19 +753,31 @@ export async function buildUnsignedBotSetupTxBase64(params: {
         ? BigInt(Math.max(1, Math.round((params.dailySpendCapUsd / solUsd) * 1e9)))
         : BigInt(Math.max(1, Math.round(params.dailySpendCapUsd * 1e6)));
 
+    const outputMintPk = new PublicKey(params.outputMint);
+    const outputMintInfo = await connection
+      .getAccountInfo(outputMintPk, "confirmed")
+      .catch(() => null);
+    const outputTokenProgramId = outputMintInfo?.owner ?? SPL_TOKEN_PROGRAM_ID;
+    // Bounded Token-2022/SPL equity sell allowance (8dp): covers full daily cap exits
+    const sellAllowanceBaseUnits = BigInt(
+      Math.max(10_000_000, Math.round((params.dailySpendCapUsd / 10) * 1e8))
+    );
+
     const built = buildOwnerSetupTransaction({
       owner: new PublicKey(params.ownerWallet),
       policyId: params.policyId,
       delegate: new PublicKey(params.delegatePubkey),
       oracleSigner: new PublicKey(params.oraclePubkey),
       fundingAsset: params.fundingAsset,
-      outputMint: new PublicKey(params.outputMint),
+      outputMint: outputMintPk,
+      outputTokenProgramId,
       maxOrderUsdE6: BigInt(Math.round(params.maxOrderUsd * 1_000_000)),
       dailySpendCapUsdE6: BigInt(Math.round(params.dailySpendCapUsd * 1_000_000)),
       maxBasisBps: params.maxBasisBps,
       maxAttestationAgeSec: 60,
       scriptSha256: sha256HexToBytes(params.scriptSha256),
       allowanceBaseUnits,
+      sellAllowanceBaseUnits,
       initialWrapSolLamports:
         params.fundingAsset === "SOL" ? allowanceBaseUnits : undefined,
       recentBlockhash: blockhash,

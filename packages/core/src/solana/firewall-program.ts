@@ -22,6 +22,9 @@ export const WSOL_MINT_ADDRESS = "So11111111111111111111111111111111111111112";
 export const SPL_TOKEN_PROGRAM_ID = new PublicKey(
   "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
 );
+export const SPL_TOKEN_2022_PROGRAM_ID = new PublicKey(
+  "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+);
 export const ASSOCIATED_TOKEN_PROGRAM_ID = new PublicKey(
   "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
 );
@@ -419,10 +422,11 @@ export function buildSplApproveInstruction(params: {
 }
 
 /**
- * Builds a single atomic owner setup VersionedTransaction:
- * 1. `temper_firewall::initialize_policy` (allows BOTH WSOL & USDC -> equityMint)
+ * Builds a single atomic owner setup VersionedTransaction for two-way BUY + SELL trading:
+ * 1. `temper_firewall::initialize_policy` (allowlists [fundingMint, equityMint] in BOTH directions)
  * 2. If fundingAsset === "SOL": CreateIdempotent(WSOL ATA) + SystemProgram.transfer + SyncNative + SPL Approve
  *    If fundingAsset === "USDC": CreateIdempotent(USDC ATA) + SPL Approve
+ * 3. CreateIdempotent(equity ATA) + bounded SPL/Token-2022 Approve on equity ATA for automated SELL signals
  */
 export function buildOwnerSetupTransaction(params: {
   owner: PublicKey;
@@ -431,26 +435,36 @@ export function buildOwnerSetupTransaction(params: {
   oracleSigner: PublicKey;
   fundingAsset: "SOL" | "USDC";
   outputMint: PublicKey;
+  outputTokenProgramId?: PublicKey;
   maxOrderUsdE6: bigint;
   dailySpendCapUsdE6: bigint;
   maxBasisBps: number;
   maxAttestationAgeSec: number;
   scriptSha256: Buffer;
   allowanceBaseUnits: bigint;
+  sellAllowanceBaseUnits?: bigint;
   initialWrapSolLamports?: bigint;
   recentBlockhash: string;
   programId?: PublicKey;
-}): { transaction: VersionedTransaction; policyPda: PublicKey; fundingAta: PublicKey } {
+}): {
+  transaction: VersionedTransaction;
+  policyPda: PublicKey;
+  fundingAta: PublicKey;
+  equityAta: PublicKey;
+} {
   const wsolMint = new PublicKey(WSOL_MINT_ADDRESS);
   const usdcMint = new PublicKey(USDC_MINT_ADDRESS);
+  const fundingMint = params.fundingAsset === "SOL" ? wsolMint : usdcMint;
 
+  // MAX_INPUT_MINTS = 2 on-chain, so [fundingMint, outputMint] in both allowlists
+  // enables both BUY (funding -> equity) and SELL (equity -> funding) atomically.
   const { instruction: initPolicyIx, policyPda } = buildInitializePolicyInstruction({
     owner: params.owner,
     policyId: params.policyId,
     delegate: params.delegate,
     oracleSigner: params.oracleSigner,
-    allowedInputMints: [usdcMint, wsolMint],
-    allowedOutputMints: [params.outputMint],
+    allowedInputMints: [fundingMint, params.outputMint],
+    allowedOutputMints: [params.outputMint, fundingMint],
     maxOrderUsdE6: params.maxOrderUsdE6,
     dailySpendCapUsdE6: params.dailySpendCapUsdE6,
     maxBasisBps: params.maxBasisBps,
@@ -460,7 +474,6 @@ export function buildOwnerSetupTransaction(params: {
   });
 
   const instructions: TransactionInstruction[] = [initPolicyIx];
-  const fundingMint = params.fundingAsset === "SOL" ? wsolMint : usdcMint;
   const { instruction: createAtaIx, ata: fundingAta } = buildCreateAtaIdempotentInstruction({
     payer: params.owner,
     owner: params.owner,
@@ -490,6 +503,27 @@ export function buildOwnerSetupTransaction(params: {
     );
   }
 
+  const outputTokenProgramId = params.outputTokenProgramId ?? SPL_TOKEN_PROGRAM_ID;
+  const { instruction: createEquityAtaIx, ata: equityAta } = buildCreateAtaIdempotentInstruction({
+    payer: params.owner,
+    owner: params.owner,
+    mint: params.outputMint,
+    tokenProgramId: outputTokenProgramId,
+  });
+  instructions.push(createEquityAtaIx);
+
+  if (params.sellAllowanceBaseUnits && params.sellAllowanceBaseUnits > 0n) {
+    instructions.push(
+      buildSplApproveInstruction({
+        sourceAta: equityAta,
+        delegate: policyPda,
+        owner: params.owner,
+        amountBaseUnits: params.sellAllowanceBaseUnits,
+        tokenProgramId: outputTokenProgramId,
+      })
+    );
+  }
+
   const msg = new TransactionMessage({
     payerKey: params.owner,
     recentBlockhash: params.recentBlockhash,
@@ -500,6 +534,7 @@ export function buildOwnerSetupTransaction(params: {
     transaction: new VersionedTransaction(msg),
     policyPda,
     fundingAta,
+    equityAta,
   };
 }
 

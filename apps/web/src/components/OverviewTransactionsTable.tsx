@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { Fragment, useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
   Anchor,
   CheckCircle2,
+  ChevronDown,
   ExternalLink,
   RefreshCw,
   ShieldAlert,
@@ -58,6 +59,7 @@ export function OverviewTransactionsTable({
   const [onlyMyWallet, setOnlyMyWallet] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [page, setPage] = useState(1);
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const pageSize = 10;
 
   const handleRefresh = useCallback(async () => {
@@ -90,6 +92,7 @@ export function OverviewTransactionsTable({
               executedAt: string;
               mode: "LIVE" | "PAPER";
               status: "EXECUTED" | "SIMULATED" | "BLOCKED" | "SKIPPED";
+              signal?: "BUY" | "SELL" | "NONE";
               fundingAsset: "SOL" | "USDC";
               ticker: string;
               orderUsd: number;
@@ -163,7 +166,7 @@ export function OverviewTransactionsTable({
               strategyName: bot.name,
               ticker: exec.ticker,
               ownerWallet: bot.ownerWallet,
-              fundingLabel: `${exec.fundingAsset} to ${exec.ticker}`,
+              fundingLabel: exec.signal === "SELL" ? `${exec.ticker} to ${exec.fundingAsset}` : `${exec.fundingAsset} to ${exec.ticker}`,
               notionalUsd: exec.orderUsd,
               statusLabel: isExecuted
                 ? "Confirmed"
@@ -377,89 +380,127 @@ export function OverviewTransactionsTable({
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {visibleRows.map((row) => (
-                <tr
-                  key={row.id}
-                  className="transition-colors hover:bg-surface-2/40"
-                >
-                  <td className="whitespace-nowrap px-5 py-3.5 text-muted tabular-nums">
-                    {formatHumanDateTime(row.timestamp)}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3.5">
-                    <span className="inline-flex items-center gap-1.5 font-medium text-fg">
-                      {row.category === "blocked" ? (
-                        <ShieldAlert className="size-3.5 text-danger" aria-hidden="true" />
-                      ) : row.category === "passport" ? (
-                        <Anchor className="size-3.5 text-accent" aria-hidden="true" />
-                      ) : (
-                        <CheckCircle2 className="size-3.5 text-success" aria-hidden="true" />
-                      )}
-                      {row.typeLabel}
-                    </span>
-                  </td>
-                  <td className="max-w-[220px] px-4 py-3.5">
-                    <Link
-                      href={row.detailHref}
-                      className="block truncate font-medium text-fg hover:text-accent"
-                    >
-                      {row.strategyName}
-                    </Link>
-                    <span className="text-[11px] text-muted">{row.ticker}</span>
-                  </td>
-                  <td className="max-w-[240px] px-4 py-3.5">
-                    <div className="truncate text-fg">{row.fundingLabel}</div>
-                    <div className="truncate text-[11px] text-muted">{row.note}</div>
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3.5 text-right font-medium text-fg tabular-nums">
-                    {row.notionalUsd !== null ? formatUiUsd(row.notionalUsd) : "—"}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3.5">
-                    <span
-                      className={cn(
-                        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
-                        row.statusTone === "success" &&
-                          "border-success/30 bg-success-bg text-success",
-                        row.statusTone === "accent" &&
-                          "border-accent/30 bg-accent/10 text-accent",
-                        row.statusTone === "warning" &&
-                          "border-warning/30 bg-warning-bg text-warning",
-                        row.statusTone === "danger" &&
-                          "border-danger/30 bg-danger-bg text-danger",
-                        row.statusTone === "muted" &&
-                          "border-line bg-surface-2 text-muted"
-                      )}
-                    >
-                      {row.statusLabel}
-                    </span>
-                  </td>
-                  <td className="whitespace-nowrap px-5 py-3.5 text-right">
-                    {row.signature ? (
-                      <div className="inline-flex items-center justify-end gap-2">
-                        <CopyableHash
-                          value={row.signature}
-                          head={4}
-                          tail={4}
-                          label="Copy transaction signature"
-                        />
-                        {row.explorerUrl ? (
-                          <a
-                            href={row.explorerUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label="View transaction on Solscan"
-                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent hover:underline"
+              {visibleRows.map((row) => {
+                const isClippable = row.note.trim().length > 42;
+                const isExpanded = Boolean(expandedIds[row.id]);
+                const toggleRow = () =>
+                  setExpandedIds((prev) => ({ ...prev, [row.id]: !prev[row.id] }));
+
+                return (
+                  <Fragment key={row.id}>
+                    <tr className="transition-colors hover:bg-surface-2/40">
+                      <td className="whitespace-nowrap px-5 py-3.5 text-muted tabular-nums">
+                        {formatHumanDateTime(row.timestamp)}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5">
+                        <span className="inline-flex items-center gap-1.5 font-medium text-fg">
+                          {row.category === "blocked" ? (
+                            <ShieldAlert className="size-3.5 text-danger" aria-hidden="true" />
+                          ) : row.category === "passport" ? (
+                            <Anchor className="size-3.5 text-accent" aria-hidden="true" />
+                          ) : (
+                            <CheckCircle2 className="size-3.5 text-success" aria-hidden="true" />
+                          )}
+                          {row.typeLabel}
+                        </span>
+                      </td>
+                      <td className="max-w-[220px] px-4 py-3.5">
+                        <Link
+                          href={row.detailHref}
+                          className="block truncate font-medium text-fg hover:text-accent"
+                        >
+                          {row.strategyName}
+                        </Link>
+                        <span className="text-[11px] text-muted">{row.ticker}</span>
+                      </td>
+                      <td className="max-w-[260px] px-4 py-3.5">
+                        <div className="truncate text-fg">{row.fundingLabel}</div>
+                        {isClippable ? (
+                          <button
+                            type="button"
+                            onClick={toggleRow}
+                            aria-expanded={isExpanded}
+                            aria-label={isExpanded ? "Hide full detail message" : "Show full detail message"}
+                            className="mt-0.5 inline-flex max-w-full items-center gap-1 text-left text-[11px] text-muted transition-colors hover:text-fg"
                           >
-                            Solscan
-                            <ExternalLink className="size-3" aria-hidden="true" />
-                          </a>
-                        ) : null}
-                      </div>
-                    ) : (
-                      <span className="text-[11px] text-muted">Offchain</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
+                            <span className="truncate">{row.note}</span>
+                            <ChevronDown
+                              className={cn(
+                                "size-3.5 shrink-0 transition-transform duration-200",
+                                isExpanded && "rotate-180 text-fg"
+                              )}
+                            />
+                          </button>
+                        ) : (
+                          <div className="text-[11px] text-muted">{row.note}</div>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5 text-right font-medium text-fg tabular-nums">
+                        {row.notionalUsd !== null ? formatUiUsd(row.notionalUsd) : "—"}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5">
+                        <span
+                          className={cn(
+                            "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
+                            row.statusTone === "success" &&
+                              "border-success/30 bg-success-bg text-success",
+                            row.statusTone === "accent" &&
+                              "border-accent/30 bg-accent/10 text-accent",
+                            row.statusTone === "warning" &&
+                              "border-warning/30 bg-warning-bg text-warning",
+                            row.statusTone === "danger" &&
+                              "border-danger/30 bg-danger-bg text-danger",
+                            row.statusTone === "muted" &&
+                              "border-line bg-surface-2 text-muted"
+                          )}
+                        >
+                          {row.statusLabel}
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-3.5 text-right">
+                        {row.signature ? (
+                          <div className="inline-flex items-center justify-end gap-2">
+                            <CopyableHash
+                              value={row.signature}
+                              head={4}
+                              tail={4}
+                              label="Copy transaction signature"
+                            />
+                            {row.explorerUrl ? (
+                              <a
+                                href={row.explorerUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label="View transaction on Solscan"
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent hover:underline"
+                              >
+                                Solscan
+                                <ExternalLink className="size-3" aria-hidden="true" />
+                              </a>
+                            ) : null}
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-muted">Offchain</span>
+                        )}
+                      </td>
+                    </tr>
+                    {isClippable && isExpanded ? (
+                      <tr className="bg-surface-2/35">
+                        <td colSpan={7} className="px-5 py-2.5">
+                          <div
+                            className={cn(
+                              "border-l-2 pl-3 text-xs leading-relaxed text-fg whitespace-normal break-words",
+                              row.category === "blocked" ? "border-danger/60" : "border-accent/60"
+                            )}
+                          >
+                            {row.note}
+                          </div>
+                        </td>
+                      </tr>
+                    ) : null}
+                  </Fragment>
+                );
+              })}
             </tbody>
           </table>
         </div>

@@ -1,6 +1,6 @@
 import test from "node:test";
-import { classifyLiveSwapError } from "../bots/runner.js";
-import { buildExecuteGuardedSwapInstruction, deriveAssociatedTokenAddress } from "../solana/firewall-program.js";
+import { classifyLiveSwapError, resolveBotSignalFromBacktest } from "../bots/runner.js";
+import { buildExecuteGuardedSwapInstruction, buildOwnerSetupTransaction, deriveAssociatedTokenAddress, SPL_TOKEN_2022_PROGRAM_ID } from "../solana/firewall-program.js";
 import assert from "node:assert/strict";
 import { Keypair, PublicKey } from "@solana/web3.js";
 import { fetchClmmDepthLadder } from "../clmm/depth.js";
@@ -397,4 +397,137 @@ test("classifyLiveSwapError cleanly separates 0-SOL fee payer, System 0x1, Jupit
     classifyLiveSwapError(new Error("Error Code: PolicyNotTokenDelegate. custom program error: 0x1782"), del),
     /newer bot/i
   );
+});
+
+
+test("resolveBotSignalFromBacktest resolves BUY, SELL (short & long exit), and NONE accurately", () => {
+  const now = 1_760_000_000;
+  // Open long -> BUY
+  assert.equal(
+    resolveBotSignalFromBacktest(
+      { openPosition: { size: 1, avgPrice: 130, entryTime: now - 300 }, trades: [] },
+      now,
+      "5m",
+      false
+    ),
+    "BUY"
+  );
+  // Open short -> SELL
+  assert.equal(
+    resolveBotSignalFromBacktest(
+      { openPosition: { size: -1, avgPrice: 130, entryTime: now - 300 }, trades: [] },
+      now,
+      "5m",
+      false
+    ),
+    "SELL"
+  );
+  // Closed long on latest bar -> SELL
+  assert.equal(
+    resolveBotSignalFromBacktest(
+      {
+        openPosition: null,
+        trades: [
+          {
+            id: "t1",
+            direction: "long",
+            entryTime: now - 1800,
+            entryPrice: 128,
+            exitTime: now - 60,
+            exitPrice: 132,
+            qty: 1,
+            pnl: 4,
+          },
+        ],
+      },
+      now,
+      "5m",
+      false
+    ),
+    "SELL"
+  );
+  // Stale closed trade -> NONE (or BUY when forced)
+  assert.equal(
+    resolveBotSignalFromBacktest(
+      {
+        openPosition: null,
+        trades: [
+          {
+            id: "t2",
+            direction: "long",
+            entryTime: now - 7200,
+            entryPrice: 128,
+            exitTime: now - 3600,
+            exitPrice: 132,
+            qty: 1,
+            pnl: 4,
+          },
+        ],
+      },
+      now,
+      "5m",
+      false
+    ),
+    "NONE"
+  );
+  assert.equal(
+    resolveBotSignalFromBacktest({ openPosition: null, trades: [] }, now, "5m", true),
+    "BUY"
+  );
+});
+
+test("classifyLiveSwapError decodes Anchor temper_firewall custom error codes", () => {
+  const err0x1783 = {
+    message: "Transaction simulation failed: Error processing Instruction 2: custom program error: 0x1783",
+    transactionLogs: [
+      "Program CepDtkCzjkvJxqYqU4djbYaUG3auV8gdwjAWeZWSuwL4 invoke [1]",
+      "Program CepDtkCzjkvJxqYqU4djbYaUG3auV8gdwjAWeZWSuwL4 failed: custom program error: 0x1783",
+    ],
+  };
+  assert.match(classifyLiveSwapError(err0x1783), /slipped below minimum threshold/i);
+
+  const err0x177b = {
+    message: "Simulation failed",
+    transactionLogs: [
+      "Program CepDtkCzjkvJxqYqU4djbYaUG3auV8gdwjAWeZWSuwL4 failed: custom program error: 0x177b",
+    ],
+  };
+  assert.match(classifyLiveSwapError(err0x177b), /basis spread cap/i);
+
+  const err0x1772 = {
+    message: "Simulation failed",
+    transactionLogs: [
+      "Program CepDtkCzjkvJxqYqU4djbYaUG3auV8gdwjAWeZWSuwL4 failed: custom program error: 0x1772",
+    ],
+  };
+  assert.match(classifyLiveSwapError(err0x1772), /two-way BUY & SELL/i);
+});
+
+test("buildOwnerSetupTransaction configures two-way BUY + SELL allowlists and equity ATA delegation", () => {
+  const owner = Keypair.generate().publicKey;
+  const delegate = Keypair.generate().publicKey;
+  const oracle = Keypair.generate().publicKey;
+  const equityMint = new PublicKey(ALLOWLISTED_XSTOCKS_MINTS.NVDAx!);
+
+  const built = buildOwnerSetupTransaction({
+    owner,
+    policyId: 42n,
+    delegate,
+    oracleSigner: oracle,
+    fundingAsset: "USDC",
+    outputMint: equityMint,
+    outputTokenProgramId: SPL_TOKEN_2022_PROGRAM_ID,
+    maxOrderUsdE6: 1_000_000n,
+    dailySpendCapUsdE6: 5_000_000n,
+    maxBasisBps: 75,
+    maxAttestationAgeSec: 60,
+    scriptSha256: Buffer.alloc(32, 7),
+    allowanceBaseUnits: 5_000_000n,
+    sellAllowanceBaseUnits: 50_000_000n,
+    recentBlockhash: "11111111111111111111111111111111",
+  });
+
+  assert.ok(built.equityAta);
+  // 5 instructions: initPolicy + createFundingAta + approveFunding + createEquityAta + approveEquity
+  assert.equal(built.transaction.message.compiledInstructions.length, 5);
 });

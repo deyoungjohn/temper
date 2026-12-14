@@ -1,6 +1,7 @@
 export type BotFundingAsset = "SOL" | "USDC";
 export type BotStatus = "ACTIVE" | "PAUSED" | "REVOKED";
 export type BotExecutionMode = "LIVE" | "PAPER";
+export type BotExecutionSignal = "BUY" | "SELL" | "NONE";
 
 export interface EncryptedScriptEnvelope {
   algorithm: "aes-256-gcm";
@@ -14,6 +15,7 @@ export interface BotExecutionRecord {
   executedAt: string;
   mode: BotExecutionMode;
   status: "EXECUTED" | "SIMULATED" | "BLOCKED" | "SKIPPED";
+  signal?: BotExecutionSignal;
   fundingAsset: BotFundingAsset;
   inputMint: string;
   outputMint: string;

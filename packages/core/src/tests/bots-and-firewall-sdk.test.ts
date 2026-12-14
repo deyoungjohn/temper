@@ -114,8 +114,8 @@ test("buildOwnerSetupTransaction supports both SOL (WSOL wrap + approve) and USD
     initialWrapSolLamports: 500_000_000n,
     recentBlockhash: FAKE_BLOCKHASH,
   });
-  // initialize_policy + createAtaIdempotent + SystemProgram.transfer + SyncNative + SPL Approve = 5 ixs
-  assert.equal(solTx.transaction.message.compiledInstructions.length, 5);
+  // initialize_policy + createFundingAta + SystemProgram.transfer + SyncNative + SPL Approve + createEquityAta = 6 ixs
+  assert.equal(solTx.transaction.message.compiledInstructions.length, 6);
   // F-05: SPL Approve (last instruction) must delegate to policyPda, not EOA delegate
   const approveIx = solTx.transaction.message.compiledInstructions[4]!;
   const approvedDelegateKey = solTx.transaction.message.staticAccountKeys[approveIx.accountKeyIndexes[1]!]!;
@@ -137,8 +137,8 @@ test("buildOwnerSetupTransaction supports both SOL (WSOL wrap + approve) and USD
     allowanceBaseUnits: 100_000_000n,
     recentBlockhash: FAKE_BLOCKHASH,
   });
-  // initialize_policy + createAtaIdempotent + SPL Approve = 3 ixs
-  assert.equal(usdcTx.transaction.message.compiledInstructions.length, 3);
+  // initialize_policy + createFundingAta + SPL Approve + createEquityAta = 4 ixs
+  assert.equal(usdcTx.transaction.message.compiledInstructions.length, 4);
 });
 
 test("BotStore persists encrypted bots, redacts ciphertext in public listings, and tracks executions", () => {

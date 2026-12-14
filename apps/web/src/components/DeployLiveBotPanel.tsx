@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import type { GateEvaluationResult, OhlcvTimeframe, PublicLiveBotRecord } from "@temper/core";
 import {
   Bot,
+  ChevronDown,
   ExternalLink,
   Lock,
   Pause,
@@ -18,6 +19,7 @@ import {
 import { RangeSlider } from "@/components/motion/range-slider";
 import { MotionPagination } from "@/components/motion/pagination";
 import { AgentProgress } from "@/components/motion/agent-progress";
+import { useToast } from "@/components/motion/animated-toast-stack";
 import { CopyableHash } from "@/components/ui/copyable-hash";
 import { formatHumanDateTime } from "@/lib/ui-labels";
 import { playTabTick } from "@/lib/sound";
@@ -106,8 +108,8 @@ export function DeployLiveBotPanel({
 
   const [deploying, setDeploying] = useState(false);
   const [busyBotId, setBusyBotId] = useState<string | null>(null);
-  const [statusNotice, setStatusNotice] = useState<string | null>(null);
-  const [errorNotice, setErrorNotice] = useState<string | null>(null);
+  const toast = useToast();
+  const [expandedBotIds, setExpandedBotIds] = useState<Record<string, boolean>>({});
 
   const preflightUnlocked = Boolean(gateEval?.passed && !scriptEditedSincePass);
 
@@ -143,7 +145,6 @@ export function DeployLiveBotPanel({
   }, [hasActiveBots, fetchBots]);
 
   const handleConnectWallet = () => {
-    setErrorNotice(null);
     openWalletSheet();
   };
 
@@ -151,8 +152,6 @@ export function DeployLiveBotPanel({
 
   const handleDeployBot = async () => {
     if (deploying || lintBlocked || !hasScript) return;
-    setErrorNotice(null);
-    setStatusNotice(null);
     playTabTick();
 
     const owner = (connectedWallet ?? walletAddress).trim();
@@ -165,7 +164,7 @@ export function DeployLiveBotPanel({
     try {
       const authed = await ensureAuthenticatedSession();
       if (!authed) {
-        setErrorNotice("Sign the wallet ownership challenge to deploy an automated bot.");
+        toast.error("Sign the wallet ownership challenge to deploy an automated bot.");
         return;
       }
       const createRes = await fetch("/api/bots", {
@@ -194,7 +193,7 @@ export function DeployLiveBotPanel({
       };
 
       if (!createRes.ok || !created.bot) {
-        setErrorNotice(
+        toast.error(
           created.error ?? "Unable to deploy automated bot. Please check your parameters."
         );
         return;
@@ -215,24 +214,24 @@ export function DeployLiveBotPanel({
               headers: { "content-type": "application/json" },
               body: JSON.stringify({ setupSignature: sig }),
             });
-            setStatusNotice(
+            toast.success(
               "Encrypted strategy saved and onchain Policy PDA initialized."
             );
           }
         } catch {
-          setStatusNotice(
+          toast.success(
             "Encrypted strategy saved. Onchain policy signature was skipped and can be signed anytime."
           );
         }
       } else {
-        setStatusNotice(
+        toast.success(
           "Encrypted strategy saved. Worker is ready to evaluate scheduled bars."
         );
       }
 
       await fetchBots();
     } catch {
-      setErrorNotice("Could not reach the bot service. Please try again.");
+      toast.error("Could not reach the bot service. Please try again.");
     } finally {
       setDeploying(false);
     }
@@ -240,12 +239,11 @@ export function DeployLiveBotPanel({
 
   const handleTogglePause = async (bot: PublicLiveBotRecord) => {
     setBusyBotId(bot.id);
-    setErrorNotice(null);
     playTabTick();
     try {
       const authed = await ensureAuthenticatedSession();
       if (!authed) {
-        setErrorNotice("Sign the wallet ownership challenge to manage your bot.");
+        toast.error("Sign the wallet ownership challenge to manage your bot.");
         return;
       }
       const nextStatus = bot.status === "ACTIVE" ? "PAUSED" : "ACTIVE";
@@ -255,7 +253,7 @@ export function DeployLiveBotPanel({
         body: JSON.stringify({ status: nextStatus }),
       });
       if (!res.ok) {
-        setErrorNotice("Unable to update bot state.");
+        toast.error("Unable to update bot state.");
         return;
       }
       await fetchBots();
@@ -266,12 +264,11 @@ export function DeployLiveBotPanel({
 
   const handleRevokeBot = async (bot: PublicLiveBotRecord) => {
     setBusyBotId(bot.id);
-    setErrorNotice(null);
     playTabTick();
     try {
       const authed = await ensureAuthenticatedSession();
       if (!authed) {
-        setErrorNotice("Sign the wallet ownership challenge to revoke your bot.");
+        toast.error("Sign the wallet ownership challenge to revoke your bot.");
         return;
       }
       let revokeSig: string | undefined;
@@ -300,7 +297,7 @@ export function DeployLiveBotPanel({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ status: "REVOKED", revokeSignature: revokeSig }),
       });
-      setStatusNotice("Bot policy revoked and execution halted.");
+      toast.success("Bot policy revoked and execution halted.");
       await fetchBots();
     } finally {
       setBusyBotId(null);
@@ -309,13 +306,11 @@ export function DeployLiveBotPanel({
 
   const handleRunTickNow = async (bot: PublicLiveBotRecord) => {
     setBusyBotId(bot.id);
-    setErrorNotice(null);
-    setStatusNotice(null);
     playTabTick();
     try {
       const authed = await ensureAuthenticatedSession();
       if (!authed) {
-        setErrorNotice("Sign the wallet ownership challenge to run a manual bot tick.");
+        toast.error("Sign the wallet ownership challenge to run a manual bot tick.");
         return;
       }
       const res = await fetch(`/api/bots/${encodeURIComponent(bot.id)}/tick`, {
@@ -326,13 +321,18 @@ export function DeployLiveBotPanel({
         error?: string;
       };
       if (!res.ok) {
-        setErrorNotice(data.error ?? "Unable to run bot evaluation tick.");
+        toast.error(data.error ?? "Unable to run bot evaluation tick.");
         return;
       }
-      setStatusNotice(data.execution?.reason ?? "Bot evaluation tick completed.");
+      const tickMsg = data.execution?.reason ?? "Bot evaluation tick completed.";
+      if (data.execution?.status === "BLOCKED") {
+        toast.error(tickMsg);
+      } else {
+        toast.success(tickMsg);
+      }
       await fetchBots();
     } catch {
-      setErrorNotice("Unable to run bot evaluation tick right now.");
+      toast.error("Unable to run bot evaluation tick right now.");
     } finally {
       setBusyBotId(null);
     }
@@ -539,17 +539,7 @@ export function DeployLiveBotPanel({
           </div>
         </div>
 
-        {errorNotice ? (
-          <div className="mt-3 rounded-lg border border-danger/35 bg-danger-bg px-3.5 py-2.5 text-xs text-danger">
-            {errorNotice}
-          </div>
-        ) : null}
 
-        {statusNotice ? (
-          <div className="mt-3 rounded-lg border border-success/35 bg-success-bg px-3.5 py-2.5 text-xs text-success">
-            {statusNotice}
-          </div>
-        ) : null}
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <div className="text-xs text-muted">
@@ -611,8 +601,14 @@ export function DeployLiveBotPanel({
                   {pagedBots.map((bot) => {
                     const latest = bot.executions[0] ?? null;
                     const isBusy = busyBotId === bot.id;
+                    const hasTxLink = Boolean(latest?.explorerUrl && latest?.signature);
+                    const isClippable = Boolean(latest && !hasTxLink && latest.reason.trim().length > 40);
+                    const isExpanded = Boolean(expandedBotIds[bot.id]);
+                    const toggleBotRow = () =>
+                      setExpandedBotIds((prev) => ({ ...prev, [bot.id]: !prev[bot.id] }));
                     return (
-                      <tr key={bot.id} className="hover:bg-surface-2/50">
+                      <Fragment key={bot.id}>
+                      <tr className="hover:bg-surface-2/50">
                         <td className="px-3.5 py-3">
                           <Link
                             href={`/app/terminal/${encodeURIComponent(bot.policyPda)}`}
@@ -684,8 +680,23 @@ export function DeployLiveBotPanel({
                                   </span>
                                   <ExternalLink className="size-3" />
                                 </a>
+                              ) : isClippable ? (
+                                <button
+                                  type="button"
+                                  onClick={toggleBotRow}
+                                  aria-expanded={isExpanded}
+                                  aria-label={isExpanded ? "Hide full execution detail" : "Show full execution detail"}
+                                  className="inline-flex max-w-[260px] items-center gap-1 text-left text-[11px] text-muted transition-colors hover:text-fg"
+                                >
+                                  <span className="truncate">{latest.reason}</span>
+                                  <ChevronDown
+                                    className={`size-3.5 shrink-0 transition-transform duration-200 ${
+                                      isExpanded ? "rotate-180 text-fg" : ""
+                                    }`}
+                                  />
+                                </button>
                               ) : (
-                                <div className="max-w-[240px] truncate text-[11px] text-muted">
+                                <div className="text-[11px] text-muted">
                                   {latest.reason}
                                 </div>
                               )}
@@ -741,6 +752,20 @@ export function DeployLiveBotPanel({
                           </div>
                         </td>
                       </tr>
+                      {isClippable && isExpanded && latest ? (
+                        <tr className="bg-surface-2/35">
+                          <td colSpan={5} className="px-4 py-2.5">
+                            <div
+                              className={`border-l-2 pl-3 text-xs leading-relaxed text-fg whitespace-normal break-words ${
+                                latest.status === "BLOCKED" ? "border-danger/60" : "border-accent/60"
+                              }`}
+                            >
+                              {latest.reason}
+                            </div>
+                          </td>
+                        </tr>
+                      ) : null}
+                      </Fragment>
                     );
                   })}
                 </tbody>
