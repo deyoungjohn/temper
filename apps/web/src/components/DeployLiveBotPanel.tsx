@@ -37,6 +37,8 @@ interface WorkerPublicConfig {
 interface DeployLiveBotPanelProps {
   source: string;
   strategyName: string;
+  presetId?: string;
+  presetSyncVersion?: number;
   ticker: string;
   poolAddress: string;
   timeframe: OhlcvTimeframe;
@@ -48,6 +50,8 @@ interface DeployLiveBotPanelProps {
 export function DeployLiveBotPanel({
   source,
   strategyName,
+  presetId,
+  presetSyncVersion = 0,
   ticker,
   poolAddress,
   timeframe,
@@ -141,6 +145,61 @@ export function DeployLiveBotPanel({
     if (sec >= 60 && sec % 60 === 0) return `Every ${sec / 60}m`;
     return `Every ${sec}s`;
   };
+
+  // Auto-update all levers whenever the user selects a preset from the dropdown
+  useEffect(() => {
+    if (!presetSyncVersion || !presetId || presetId === "__none__") return;
+    if (presetId === "nvdax-5m-dca-test") {
+      setTradeDirection("BUY");
+      setFreqUnit("mins");
+      setFreqValue(5);
+      setOrderUsd(0.5);
+      setDailySpendCapUsd(2);
+      setMaxBasisBps(75);
+      setMaxDrawdownPct(10);
+    } else if (presetId === "nvdax-5m-sell-test") {
+      setTradeDirection("SELL");
+      setFreqUnit("mins");
+      setFreqValue(5);
+      setOrderUsd(0.5);
+      setDailySpendCapUsd(2);
+      setMaxBasisBps(75);
+      setMaxDrawdownPct(10);
+    } else if (presetId === "nvdax-hourly-dca") {
+      setTradeDirection("BUY");
+      setFreqUnit("hours");
+      setFreqValue(1);
+      setOrderUsd(10);
+      setDailySpendCapUsd(50);
+      setMaxBasisBps(75);
+      setMaxDrawdownPct(10);
+    } else {
+      // Two-way Pine strategy presets (e.g. US Session Guarded, EMA Crossover)
+      setTradeDirection("AUTO");
+      setFreqUnit("candle");
+      setOrderUsd(10);
+      setDailySpendCapUsd(50);
+      setMaxBasisBps(75);
+      setMaxDrawdownPct(10);
+    }
+  }, [
+    presetSyncVersion,
+    presetId,
+    setTradeDirection,
+    setFreqUnit,
+    setFreqValue,
+    setOrderUsd,
+    setDailySpendCapUsd,
+    setMaxBasisBps,
+    setMaxDrawdownPct,
+  ]);
+
+  const assetLeverLabel =
+    tradeDirection === "SELL"
+      ? "Target Asset"
+      : tradeDirection === "BUY"
+      ? "Funding Asset"
+      : "Settlement Asset";
 
   const [deploying, setDeploying] = useState(false);
   const [busyBotId, setBusyBotId] = useState<string | null>(null);
@@ -435,58 +494,13 @@ export function DeployLiveBotPanel({
         {/* Funding Asset + Mode Row */}
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="space-y-4 rounded-control border border-line bg-bg-soft/60 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-fg">Funding Asset</span>
-              <div className="inline-flex rounded-lg border border-line bg-surface p-0.5 text-xs">
-                {(["SOL", "USDC"] as const).map((asset) => (
-                  <button
-                    key={asset}
-                    type="button"
-                    onClick={() => {
-                      playTabTick();
-                      setFundingAsset(asset);
-                    }}
-                    className={`rounded-md px-3 py-1 font-semibold transition ${
-                      fundingAsset === asset
-                        ? "bg-accent text-accent-ink"
-                        : "text-muted hover:text-fg"
-                    }`}
-                  >
-                    {asset === "SOL" ? "SOL (WSOL)" : "USDC"}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-              <span className="text-xs font-semibold text-fg">Execution Mode</span>
-              <div className="grid w-full grid-cols-2 rounded-lg border border-line bg-surface p-0.5 text-xs lg:inline-flex lg:w-auto">
-                {(["LIVE", "PAPER"] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => {
-                      playTabTick();
-                      setExecutionMode(mode);
-                    }}
-                    className={`w-full rounded-md px-3 py-1.5 text-center font-semibold transition lg:w-auto lg:py-1 ${
-                      executionMode === mode
-                        ? "bg-accent text-accent-ink"
-                        : "text-muted hover:text-fg"
-                    }`}
-                  >
-                    {mode === "LIVE" ? "Live Onchain" : "Paper Shadow"}
-                  </button>
-                ))}
-              </div>
-            </div>
-
+            {/* 1. Trade Direction (top of hierarchy — decides Funding vs Target asset) */}
             <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
               <span className="text-xs font-semibold text-fg">Trade Direction</span>
               <div className="grid w-full grid-cols-3 rounded-lg border border-line bg-surface p-0.5 text-xs lg:inline-flex lg:w-auto">
                 {(
                   [
-                    { id: "AUTO", label: "Auto (Pine)" },
+                    { id: "AUTO", label: "Buy & Sell (Pine)" },
                     { id: "BUY", label: "Buy Only" },
                     { id: "SELL", label: "Sell Only" },
                   ] as const
@@ -510,8 +524,57 @@ export function DeployLiveBotPanel({
               </div>
             </div>
 
+            {/* 2. Funding / Target / Settlement Asset (driven by Trade Direction) */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-fg">{assetLeverLabel}</span>
+              <div className="inline-flex rounded-lg border border-line bg-surface p-0.5 text-xs">
+                {(["SOL", "USDC"] as const).map((asset) => (
+                  <button
+                    key={asset}
+                    type="button"
+                    onClick={() => {
+                      playTabTick();
+                      setFundingAsset(asset);
+                    }}
+                    className={`rounded-md px-3 py-1 font-semibold transition ${
+                      fundingAsset === asset
+                        ? "bg-accent text-accent-ink"
+                        : "text-muted hover:text-fg"
+                    }`}
+                  >
+                    {asset === "SOL" ? "SOL (WSOL)" : "USDC"}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* 3. Execution Mode */}
             <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-              <span className="text-xs font-semibold text-fg">Frequency</span>
+              <span className="text-xs font-semibold text-fg">Execution Mode</span>
+              <div className="grid w-full grid-cols-2 rounded-lg border border-line bg-surface p-0.5 text-xs lg:inline-flex lg:w-auto">
+                {(["LIVE", "PAPER"] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => {
+                      playTabTick();
+                      setExecutionMode(mode);
+                    }}
+                    className={`w-full rounded-md px-3 py-1.5 text-center font-semibold transition lg:w-auto lg:py-1 ${
+                      executionMode === mode
+                        ? "bg-accent text-accent-ink"
+                        : "text-muted hover:text-fg"
+                    }`}
+                  >
+                    {mode === "LIVE" ? "Live Onchain" : "Paper Shadow"}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* 4. Trade Frequency */}
+            <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+              <span className="text-xs font-semibold text-fg">Trade Frequency</span>
               <div className="flex flex-wrap items-center gap-1.5">
                 {freqUnit !== "candle" ? (
                   <input
@@ -666,7 +729,7 @@ export function DeployLiveBotPanel({
           <div className="text-xs text-muted">
             Target: <strong className="text-fg">{ticker}</strong> · Side:{" "}
             <strong className="text-fg">
-              {tradeDirection === "AUTO" ? "Auto (Pine)" : tradeDirection === "BUY" ? "Buy Only" : "Sell Only"}
+              {tradeDirection === "AUTO" ? "Buy & Sell (Pine)" : tradeDirection === "BUY" ? "Buy Only" : "Sell Only"}
             </strong>{" "}
             · Schedule:{" "}
             <strong className="text-fg">
