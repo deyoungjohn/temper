@@ -727,7 +727,7 @@ export function DeployLiveBotPanel({
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <div className="text-xs text-muted">
-            Target: <strong className="text-fg">{ticker}</strong> · Side:{" "}
+            Equity: <strong className="text-fg">{ticker}</strong> · Side:{" "}
             <strong className="text-fg">
               {tradeDirection === "AUTO" ? "Buy & Sell (Pine)" : tradeDirection === "BUY" ? "Buy Only" : "Sell Only"}
             </strong>{" "}
@@ -779,181 +779,267 @@ export function DeployLiveBotPanel({
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-line bg-bg-soft text-[11px] uppercase text-muted">
                   <tr>
-                    <th className="px-3.5 py-2.5">Bot &amp; Policy PDA</th>
-                    <th className="px-3.5 py-2.5">Funding &amp; Caps</th>
-                    <th className="px-3.5 py-2.5">Status</th>
-                    <th className="px-3.5 py-2.5">Latest Fill / Solscan</th>
-                    <th className="px-3.5 py-2.5 text-right">Controls</th>
+                    <th className="px-3.5 py-2.5">Bot &amp; Pair</th>
+                    <th className="whitespace-nowrap px-3.5 py-2.5">24h Spend</th>
+                    <th className="whitespace-nowrap px-3.5 py-2.5">Status</th>
+                    <th className="whitespace-nowrap px-3.5 py-2.5">Latest Activity</th>
+                    <th className="whitespace-nowrap px-3.5 py-2.5 text-right">Controls</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
                   {pagedBots.map((bot) => {
                     const latest = bot.executions[0] ?? null;
                     const isBusy = busyBotId === bot.id;
-                    const hasTxLink = Boolean(latest?.explorerUrl && latest?.signature);
-                    const isClippable = Boolean(latest && !hasTxLink && latest.reason.trim().length > 40);
                     const isExpanded = Boolean(expandedBotIds[bot.id]);
                     const toggleBotRow = () =>
                       setExpandedBotIds((prev) => ({ ...prev, [bot.id]: !prev[bot.id] }));
+                    const pairLabel =
+                      bot.tradeDirection === "SELL"
+                        ? `${bot.ticker} → ${bot.fundingAsset}`
+                        : bot.tradeDirection === "BUY"
+                        ? `${bot.fundingAsset} → ${bot.ticker}`
+                        : `${bot.fundingAsset} ⇄ ${bot.ticker}`;
+                    const directionLabel =
+                      bot.tradeDirection === "SELL"
+                        ? "Sell Only"
+                        : bot.tradeDirection === "BUY"
+                        ? "Buy Only"
+                        : "Buy & Sell (Pine)";
                     return (
                       <Fragment key={bot.id}>
-                      <tr className="hover:bg-surface-2/50">
-                        <td className="px-3.5 py-3">
-                          <Link
-                            href={`/app/terminal/${encodeURIComponent(bot.policyPda)}`}
-                            className="inline-flex items-center gap-1.5 font-semibold text-fg transition-colors hover:text-accent"
-                          >
-                            <span>{bot.name}</span>
-                            <ExternalLink className="size-3 text-muted" />
-                          </Link>
-                          <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-muted">
-                            <CopyableHash
-                              value={bot.policyPda}
-                              head={4}
-                              tail={4}
-                              label="Copy Policy PDA"
-                            />
-                            <span>·</span>
-                            <span>{formatFrequencyLabel(bot.frequencySec, bot.timeframe)}</span>
-                            <span>·</span>
-                            <span className="text-success">AES-256-GCM</span>
-                          </div>
-                        </td>
-                        <td className="px-3.5 py-3 tabular-nums">
-                          <div className="font-medium text-fg">
-                            {bot.tradeDirection === "SELL" ? `${bot.ticker} to ${bot.fundingAsset}` : `${bot.fundingAsset} to ${bot.ticker}`} · ${bot.orderUsd.toFixed(2)}/fill
-                          </div>
-                          <div className="mt-0.5 text-[11px] text-muted">
-                            Spent ${bot.dailySpentUsd.toFixed(2)} / ${bot.dailySpendCapUsd.toFixed(2)} · ±{bot.maxBasisBps} bps
-                          </div>
-                        </td>
-                        <td className="px-3.5 py-3">
-                          <span
-                            className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                              bot.status === "ACTIVE"
-                                ? "bg-success-bg text-success"
-                                : bot.status === "PAUSED"
-                                ? "bg-warn-bg text-warn"
-                                : "bg-danger-bg text-danger"
-                            }`}
-                          >
-                            {bot.status === "ACTIVE"
-                              ? `Active · ${bot.executionMode === "LIVE" ? "Live" : "Paper"}`
-                              : bot.status === "PAUSED"
-                              ? "Paused"
-                              : "Revoked"}
-                          </span>
-                        </td>
-                        <td className="px-3.5 py-3">
-                          {latest ? (
-                            <div className="space-y-0.5">
-                              <div className="text-fg">
-                                {latest.status === "EXECUTED"
-                                  ? "Executed"
-                                  : latest.status === "SIMULATED"
-                                  ? "Simulated"
-                                  : latest.status === "BLOCKED"
-                                  ? "Blocked"
-                                  : "Skipped"}{" "}
-                                · {formatHumanDateTime(latest.executedAt)}
-                              </div>
-                              {latest.explorerUrl && latest.signature ? (
-                                <a
-                                  href={latest.explorerUrl}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="inline-flex items-center gap-1 text-[11px] font-medium text-accent hover:underline"
-                                >
-                                  <span>
-                                    {latest.signature.slice(0, 4)}…{latest.signature.slice(-4)}
-                                  </span>
-                                  <ExternalLink className="size-3" />
-                                </a>
-                              ) : isClippable ? (
-                                <button
-                                  type="button"
-                                  onClick={toggleBotRow}
-                                  aria-expanded={isExpanded}
-                                  aria-label={isExpanded ? "Hide full execution detail" : "Show full execution detail"}
-                                  className="inline-flex max-w-[260px] items-center gap-1 text-left text-[11px] text-muted transition-colors hover:text-fg"
-                                >
-                                  <span className="truncate">{latest.reason}</span>
-                                  <ChevronDown
-                                    className={`size-3.5 shrink-0 transition-transform duration-200 ${
-                                      isExpanded ? "rotate-180 text-fg" : ""
-                                    }`}
-                                  />
-                                </button>
-                              ) : (
-                                <div className="text-[11px] text-muted">
-                                  {latest.reason}
-                                </div>
-                              )}
-                            </div>
-                          ) : (
-                            <span className="text-[11px] text-muted">Awaiting next bar</span>
-                          )}
-                        </td>
-                        <td className="px-3.5 py-3 text-right">
-                          <div className="inline-flex items-center gap-1.5">
-                            {bot.status === "ACTIVE" ? (
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => handleRunTickNow(bot)}
-                                className="inline-flex h-7 items-center gap-1 rounded-md border border-accent/40 bg-accent/10 px-2.5 text-[11px] font-semibold text-accent transition hover:bg-accent/20 disabled:opacity-50"
+                        <tr
+                          onClick={toggleBotRow}
+                          aria-expanded={isExpanded}
+                          className="cursor-pointer transition-colors hover:bg-surface-2/50"
+                        >
+                          <td className="px-3.5 py-3">
+                            <div className="flex items-center gap-1.5">
+                              <Link
+                                href={`/app/terminal/${encodeURIComponent(bot.policyPda)}`}
+                                onClick={(e) => e.stopPropagation()}
+                                className="inline-flex items-center gap-1.5 font-semibold text-fg transition-colors hover:text-accent"
                               >
-                                <Zap className="size-3" />
-                                Run Tick
-                              </button>
-                            ) : null}
-                            {bot.status !== "REVOKED" ? (
-                              <>
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => handleTogglePause(bot)}
-                                  className="inline-flex h-7 items-center gap-1 rounded-md border border-line bg-bg-soft px-2 text-[11px] font-medium text-fg transition hover:border-line-strong disabled:opacity-50"
-                                >
-                                  {bot.status === "ACTIVE" ? (
-                                    <>
-                                      <Pause className="size-3" />
-                                      Pause
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Play className="size-3" />
-                                      Resume
-                                    </>
-                                  )}
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => handleRevokeBot(bot)}
-                                  className="inline-flex h-7 items-center gap-1 rounded-md border border-danger/35 bg-danger-bg px-2 text-[11px] font-semibold text-danger transition hover:opacity-90 disabled:opacity-50"
-                                >
-                                  <ShieldOff className="size-3" />
-                                  Revoke
-                                </button>
-                              </>
-                            ) : null}
-                          </div>
-                        </td>
-                      </tr>
-                      {isClippable && isExpanded && latest ? (
-                        <tr className="bg-surface-2/35">
-                          <td colSpan={5} className="px-4 py-2.5">
-                            <div
-                              className={`border-l-2 pl-3 text-xs leading-relaxed text-fg whitespace-normal break-words ${
-                                latest.status === "BLOCKED" ? "border-danger/60" : "border-accent/60"
+                                <span>{bot.name}</span>
+                                <ExternalLink className="size-3 shrink-0 text-muted" />
+                              </Link>
+                            </div>
+                            <div className="mt-0.5 text-[11px] tabular-nums text-muted">
+                              {pairLabel} · ${bot.orderUsd.toFixed(2)}/fill
+                            </div>
+                          </td>
+                          <td className="whitespace-nowrap px-3.5 py-3 tabular-nums">
+                            <span className="font-medium text-fg">
+                              ${bot.dailySpentUsd.toFixed(2)}
+                            </span>
+                            <span className="text-muted">
+                              {" "}
+                              / ${bot.dailySpendCapUsd.toFixed(2)}
+                            </span>
+                          </td>
+                          <td className="whitespace-nowrap px-3.5 py-3">
+                            <span
+                              className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                                bot.status === "ACTIVE"
+                                  ? "bg-success-bg text-success"
+                                  : bot.status === "PAUSED"
+                                  ? "bg-warn-bg text-warn"
+                                  : "bg-danger-bg text-danger"
                               }`}
                             >
-                              {latest.reason}
+                              {bot.status === "ACTIVE"
+                                ? bot.executionMode === "LIVE"
+                                  ? "Active"
+                                  : "Paper"
+                                : bot.status === "PAUSED"
+                                ? "Paused"
+                                : "Revoked"}
+                            </span>
+                          </td>
+                          <td className="whitespace-nowrap px-3.5 py-3">
+                            {latest ? (
+                              <div className="flex items-center gap-1.5 text-fg">
+                                <span
+                                  className={
+                                    latest.status === "EXECUTED" || latest.status === "SIMULATED"
+                                      ? "font-medium text-success"
+                                      : latest.status === "BLOCKED"
+                                      ? "font-medium text-danger"
+                                      : "text-muted"
+                                  }
+                                >
+                                  {latest.status === "EXECUTED"
+                                    ? "Executed"
+                                    : latest.status === "SIMULATED"
+                                    ? "Simulated"
+                                    : latest.status === "BLOCKED"
+                                    ? "Blocked"
+                                    : "Skipped"}
+                                </span>
+                                <span className="text-muted">·</span>
+                                <span className="text-[11px] text-muted">
+                                  {formatHumanDateTime(latest.executedAt)}
+                                </span>
+                              </div>
+                            ) : (
+                              <span className="text-[11px] text-muted">Awaiting next bar</span>
+                            )}
+                          </td>
+                          <td className="whitespace-nowrap px-3.5 py-3 text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                              {bot.status === "ACTIVE" ? (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    void handleRunTickNow(bot);
+                                  }}
+                                  className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-accent/40 bg-accent/10 px-2.5 text-[11px] font-semibold text-accent transition hover:bg-accent/20 disabled:opacity-50"
+                                >
+                                  <Zap className="size-3 shrink-0" />
+                                  Run Tick
+                                </button>
+                              ) : null}
+                              {bot.status !== "REVOKED" ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      void handleTogglePause(bot);
+                                    }}
+                                    className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-line bg-bg-soft px-2 text-[11px] font-medium text-fg transition hover:border-line-strong disabled:opacity-50"
+                                  >
+                                    {bot.status === "ACTIVE" ? (
+                                      <>
+                                        <Pause className="size-3 shrink-0" />
+                                        Pause
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Play className="size-3 shrink-0" />
+                                        Resume
+                                      </>
+                                    )}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      void handleRevokeBot(bot);
+                                    }}
+                                    className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-danger/35 bg-danger-bg px-2 text-[11px] font-semibold text-danger transition hover:opacity-90 disabled:opacity-50"
+                                  >
+                                    <ShieldOff className="size-3 shrink-0" />
+                                    Revoke
+                                  </button>
+                                </>
+                              ) : null}
+                              <span
+                                aria-hidden="true"
+                                className="ml-1 inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:text-fg"
+                              >
+                                <ChevronDown
+                                  className={`size-4 transition-transform duration-200 ${
+                                    isExpanded ? "rotate-180 text-fg" : ""
+                                  }`}
+                                />
+                              </span>
                             </div>
                           </td>
                         </tr>
-                      ) : null}
+                        {isExpanded ? (
+                          <tr className="bg-surface-2/35">
+                            <td colSpan={5} className="px-4 py-3">
+                              <div className="grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                                <div className="space-y-1">
+                                  <div className="text-[11px] font-medium text-muted">
+                                    Policy PDA
+                                  </div>
+                                  <div
+                                    className="flex flex-wrap items-center gap-2"
+                                    onClick={(e) => e.stopPropagation()}
+                                  >
+                                    <CopyableHash
+                                      value={bot.policyPda}
+                                      head={6}
+                                      tail={6}
+                                      label="Copy Policy PDA"
+                                    />
+                                    <Link
+                                      href={`/app/terminal/${encodeURIComponent(bot.policyPda)}`}
+                                      className="inline-flex items-center gap-1 text-[11px] font-medium text-accent hover:underline"
+                                    >
+                                      Dashboard
+                                      <ExternalLink className="size-3" />
+                                    </Link>
+                                  </div>
+                                </div>
+
+                                <div className="space-y-1">
+                                  <div className="text-[11px] font-medium text-muted">
+                                    Schedule &amp; Mode
+                                  </div>
+                                  <div className="font-medium text-fg">
+                                    {formatFrequencyLabel(bot.frequencySec, bot.timeframe)} ·{" "}
+                                    {bot.executionMode === "LIVE" ? "Live Onchain" : "Paper Shadow"}
+                                  </div>
+                                  <div className="text-[11px] text-muted">{directionLabel}</div>
+                                </div>
+
+                                <div className="space-y-1">
+                                  <div className="text-[11px] font-medium text-muted">
+                                    Guardrails &amp; Security
+                                  </div>
+                                  <div className="font-medium tabular-nums text-fg">
+                                    ±{bot.maxBasisBps} bps basis cap
+                                  </div>
+                                  <div className="text-[11px] text-success">
+                                    AES-256-GCM encrypted
+                                  </div>
+                                </div>
+
+                                <div className="space-y-1">
+                                  <div className="text-[11px] font-medium text-muted">
+                                    Latest Execution Detail
+                                  </div>
+                                  {latest ? (
+                                    latest.explorerUrl && latest.signature ? (
+                                      <a
+                                        href={latest.explorerUrl}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        onClick={(e) => e.stopPropagation()}
+                                        className="inline-flex items-center gap-1 font-medium text-accent hover:underline"
+                                      >
+                                        <span>
+                                          {latest.signature.slice(0, 6)}…{latest.signature.slice(-6)}
+                                        </span>
+                                        <ExternalLink className="size-3" />
+                                      </a>
+                                    ) : (
+                                      <div
+                                        className={`border-l-2 pl-2.5 text-xs leading-relaxed text-fg whitespace-normal break-words ${
+                                          latest.status === "BLOCKED"
+                                            ? "border-danger/60"
+                                            : "border-accent/60"
+                                        }`}
+                                      >
+                                        {latest.reason}
+                                      </div>
+                                    )
+                                  ) : (
+                                    <div className="text-[11px] text-muted">
+                                      No executions recorded yet.
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+                        ) : null}
                       </Fragment>
                     );
                   })}
