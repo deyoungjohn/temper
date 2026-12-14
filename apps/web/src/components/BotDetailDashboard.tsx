@@ -553,7 +553,7 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
                   className={cn(
                     "rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors",
                     statusFilter === tab.id
-                      ? "bg-surface text-fg shadow-xs"
+                      ? "bg-accent text-accent-ink shadow-xs"
                       : "text-muted hover:text-fg"
                   )}
                 >
