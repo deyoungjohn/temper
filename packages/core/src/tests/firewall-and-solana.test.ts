@@ -393,4 +393,8 @@ test("classifyLiveSwapError cleanly separates 0-SOL fee payer, System 0x1, Jupit
     classifyLiveSwapError(new Error("custom program error: 0x65"), del),
     /needs upgrade to execute_guarded_swap/i
   );
+  assert.match(
+    classifyLiveSwapError(new Error("Error Code: PolicyNotTokenDelegate. custom program error: 0x1782"), del),
+    /newer bot/i
+  );
 });
