@@ -63,6 +63,8 @@ interface BotRecordItem {
   dailySpentUsd: number;
   maxBasisBps: number;
   timeframe: string;
+  tradeDirection?: "AUTO" | "BUY" | "SELL";
+  frequencySec?: number | null;
   status: "ACTIVE" | "PAUSED" | "REVOKED";
   totalExecutions: number;
   setupSignature: string | null;
@@ -352,7 +354,7 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
             <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
               <h1 className="text-xl font-semibold tracking-tight text-fg">{bot.name}</h1>
               <span className="rounded-full border border-line bg-bg-soft px-2.5 py-0.5 text-[11px] font-medium text-fg">
-                {bot.fundingAsset} → {bot.ticker}
+                {bot.tradeDirection === "SELL" ? `${bot.ticker} → ${bot.fundingAsset}` : bot.tradeDirection === "BUY" ? `${bot.fundingAsset} → ${bot.ticker}` : `${bot.fundingAsset} ⇄ ${bot.ticker}`}
               </span>
               <span
                 className={cn(
@@ -387,7 +389,15 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
                 <ExternalLink className="size-3" />
               </a>
               <span>·</span>
-              <span>{bot.timeframe} candles</span>
+              <span>
+                {bot.frequencySec && bot.frequencySec > 0
+                  ? bot.frequencySec >= 3600 && bot.frequencySec % 3600 === 0
+                    ? `Every ${bot.frequencySec / 3600}h`
+                    : bot.frequencySec >= 60 && bot.frequencySec % 60 === 0
+                    ? `Every ${bot.frequencySec / 60}m`
+                    : `Every ${bot.frequencySec}s`
+                  : `${bot.timeframe} candles`}
+              </span>
               <span>·</span>
               <span className="text-success">AES-256-GCM encrypted</span>
             </div>

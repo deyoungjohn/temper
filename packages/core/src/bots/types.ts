@@ -2,6 +2,7 @@ export type BotFundingAsset = "SOL" | "USDC";
 export type BotStatus = "ACTIVE" | "PAUSED" | "REVOKED";
 export type BotExecutionMode = "LIVE" | "PAPER";
 export type BotExecutionSignal = "BUY" | "SELL" | "NONE";
+export type BotTradeDirection = "AUTO" | "BUY" | "SELL";
 
 export interface EncryptedScriptEnvelope {
   algorithm: "aes-256-gcm";
@@ -44,6 +45,8 @@ export interface LiveBotRecord {
   ticker: string;
   poolAddress: string;
   timeframe: "5m" | "15m" | "1h" | "1d";
+  tradeDirection?: BotTradeDirection;
+  frequencySec?: number | null;
   orderUsd: number;
   maxOrderUsd: number;
   dailySpendCapUsd: number;

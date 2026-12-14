@@ -282,17 +282,7 @@ export function TrustShowcase() {
                               setActive((n) => (n + 1) % points.length)
                             }
                           />
-                          <span
-                            key={`${p.id}-${active}-bar`}
-                            aria-hidden="true"
-                            className="temper-progress-fill pointer-events-none absolute inset-x-0 bottom-0 h-[3px]"
-                            style={
-                              {
-                                "--progress-duration": `${ADVANCE_MS}ms`,
-                                backgroundColor: "var(--accent)",
-                              } as CSSProperties
-                            }
-                          />
+
                         </>
                       ) : null}
 
