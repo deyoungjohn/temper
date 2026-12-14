@@ -29,6 +29,9 @@ export interface CycleSimulationNode {
   offsetLabel: string;
   headline: string;
   detail: string;
+  soldLabel: string | null;
+  boughtLabel: string | null;
+  balanceWarning: string | null;
   notionalUsd: number | null;
   assetDelta: string | null;
   balancesAfter: SimulationBalances;
@@ -182,11 +185,13 @@ export async function simulateOneCycle(input: SimulateCycleInput): Promise<Cycle
   const latestClose = bars[bars.length - 1]?.close ?? basis.solanaPoolPriceUsd ?? 100;
   const equityUsdPrice = latestClose > 0 ? latestClose : 100;
 
+  const effectiveOrderUsd = Math.max(0.5, Math.min(input.orderUsd, input.dailySpendCapUsd));
+
   // Estimate live SOL/USD price via Jupiter dry quote (or safe fallback)
   let fundingUsdPrice = input.fundingAsset === "USDC" ? 1 : 140;
   let quoteSource: "jupiter-v1" | "spot-estimate" = "spot-estimate";
-  let buyOutEquityPerOrder = input.orderUsd / equityUsdPrice;
-  let sellOutFundingPerOrder = input.orderUsd / fundingUsdPrice;
+  let buyOutEquityPerOrder = effectiveOrderUsd / equityUsdPrice;
+  let sellOutFundingPerOrder = effectiveOrderUsd / fundingUsdPrice;
   let buyPriceImpactBps: number | null = null;
   let sellPriceImpactBps: number | null = null;
 
@@ -203,7 +208,7 @@ export async function simulateOneCycle(input: SimulateCycleInput): Promise<Cycle
         const px = Number(solPriceQuote.outAmount) / 1_000_000;
         if (Number.isFinite(px) && px > 1) {
           fundingUsdPrice = px;
-          sellOutFundingPerOrder = input.orderUsd / fundingUsdPrice;
+          sellOutFundingPerOrder = effectiveOrderUsd / fundingUsdPrice;
         }
       } catch {
         // Fallback to default estimate
@@ -212,11 +217,11 @@ export async function simulateOneCycle(input: SimulateCycleInput): Promise<Cycle
 
     const buyInBase = Math.max(
       1,
-      Math.round((input.orderUsd / fundingUsdPrice) * Math.pow(10, fundingDecimals))
+      Math.round((effectiveOrderUsd / fundingUsdPrice) * Math.pow(10, fundingDecimals))
     );
     const sellInBase = Math.max(
       1,
-      Math.round((input.orderUsd / equityUsdPrice) * Math.pow(10, equityDecimals))
+      Math.round((effectiveOrderUsd / equityUsdPrice) * Math.pow(10, equityDecimals))
     );
 
     const [buyQ, sellQ] = await Promise.all([
@@ -295,10 +300,10 @@ export async function simulateOneCycle(input: SimulateCycleInput): Promise<Cycle
       : TIMEFRAME_SEC[input.timeframe];
   const nowMs = Date.now();
   const scheduleLabel = formatScheduleLabel(input.frequencySec, input.timeframe);
-  const totalFillsIn24hCap = Math.max(1, Math.floor(input.dailySpendCapUsd / input.orderUsd));
+  const totalFillsIn24hCap = Math.max(1, Math.floor(input.dailySpendCapUsd / effectiveOrderUsd));
 
-  const fundingPerOrder = input.orderUsd / fundingUsdPrice;
-  const equityPerOrder = input.orderUsd / equityUsdPrice;
+  const fundingPerOrder = effectiveOrderUsd / fundingUsdPrice;
+  const equityPerOrder = effectiveOrderUsd / equityUsdPrice;
 
   const current: SimulationBalances = { ...startingBalances };
   const nodes: CycleSimulationNode[] = [];
@@ -317,9 +322,12 @@ export async function simulateOneCycle(input: SimulateCycleInput): Promise<Cycle
       current.equityAmount,
       current.equitySymbol
     )}`,
-    detail: `Policy PDA cap $${input.dailySpendCapUsd.toFixed(2)}/24h · $${input.orderUsd.toFixed(
+    detail: `Cap $${input.dailySpendCapUsd.toFixed(2)}/24h · $${effectiveOrderUsd.toFixed(
       2
     )}/fill · ±${input.maxBasisBps} bps (${scheduleLabel}).`,
+    soldLabel: null,
+    boughtLabel: null,
+    balanceWarning: null,
     notionalUsd: null,
     assetDelta: null,
     balancesAfter: { ...current },
@@ -337,8 +345,17 @@ export async function simulateOneCycle(input: SimulateCycleInput): Promise<Cycle
         timestampIso: tsIso,
         offsetLabel: formatOffset(offsetSec),
         headline: `${side} halted by basis cap`,
-        detail: `Live basis (${absBasisBps} bps) exceeds your ±${input.maxBasisBps} bps Policy PDA limit. Zero funds move.`,
-        notionalUsd: input.orderUsd,
+        detail: `Live basis (${absBasisBps} bps) exceeds your ±${input.maxBasisBps} bps Policy PDA limit.`,
+        soldLabel:
+          side === "BUY"
+            ? `${fmtAsset(fundingPerOrder, current.fundingSymbol)} ($${effectiveOrderUsd.toFixed(2)})`
+            : `${fmtAsset(equityPerOrder, current.equitySymbol)} ($${effectiveOrderUsd.toFixed(2)})`,
+        boughtLabel:
+          side === "BUY"
+            ? fmtAsset(buyOutEquityPerOrder, current.equitySymbol)
+            : fmtAsset(sellOutFundingPerOrder, current.fundingSymbol),
+        balanceWarning: "Blocked by onchain basis cap",
+        notionalUsd: effectiveOrderUsd,
         assetDelta: null,
         balancesAfter: { ...current },
         quoteLabel: `Basis ${absBasisBps} > ${input.maxBasisBps} bps`,
@@ -347,27 +364,14 @@ export async function simulateOneCycle(input: SimulateCycleInput): Promise<Cycle
     }
 
     if (side === "BUY") {
-      if (current.fundingAmount + 1e-9 < fundingPerOrder) {
-        nodes.push({
-          step: stepCounter++,
-          kind: "BLOCKED",
-          badge: "Balance Limit",
-          timestampIso: tsIso,
-          offsetLabel: formatOffset(offsetSec),
-          headline: `Insufficient ${current.fundingSymbol} for BUY`,
-          detail: `Needs ${fmtAsset(fundingPerOrder, current.fundingSymbol)} ($${input.orderUsd.toFixed(
-            2
-          )}), wallet holds ${fmtAsset(current.fundingAmount, current.fundingSymbol)}.`,
-          notionalUsd: input.orderUsd,
-          assetDelta: null,
-          balancesAfter: { ...current },
-          quoteLabel: "Skipped before swap",
-        });
-        return false;
-      }
+      const hasEnough = current.fundingAmount + 1e-9 >= fundingPerOrder;
+      const balanceWarning = hasEnough
+        ? null
+        : `Wallet short (${fmtAsset(current.fundingAmount, current.fundingSymbol)} avail)`;
+
       current.fundingAmount = Math.max(0, current.fundingAmount - fundingPerOrder);
       current.equityAmount += buyOutEquityPerOrder;
-      totalSimulatedUsd += input.orderUsd;
+      totalSimulatedUsd += effectiveOrderUsd;
       fillsExecuted += 1;
 
       nodes.push({
@@ -376,42 +380,29 @@ export async function simulateOneCycle(input: SimulateCycleInput): Promise<Cycle
         badge: `Buy ${pool.ticker}`,
         timestampIso: tsIso,
         offsetLabel: formatOffset(offsetSec),
-        headline: `-${fmtAsset(fundingPerOrder, current.fundingSymbol)} → +${fmtAsset(
-          buyOutEquityPerOrder,
-          current.equitySymbol
-        )}`,
+        headline: `Buy ${pool.ticker} with ${current.fundingSymbol}`,
         detail: triggerDetail,
-        notionalUsd: input.orderUsd,
+        soldLabel: `${fmtAsset(fundingPerOrder, current.fundingSymbol)} ($${effectiveOrderUsd.toFixed(2)})`,
+        boughtLabel: fmtAsset(buyOutEquityPerOrder, current.equitySymbol),
+        balanceWarning,
+        notionalUsd: effectiveOrderUsd,
         assetDelta: `+${fmtAsset(buyOutEquityPerOrder, current.equitySymbol)}`,
         balancesAfter: { ...current },
         quoteLabel:
           quoteSource === "jupiter-v1"
-            ? `Jupiter V1 dry quote${buyPriceImpactBps !== null ? ` · ${buyPriceImpactBps} bps impact` : ""}`
+            ? `Jupiter V1${buyPriceImpactBps !== null ? ` · ${buyPriceImpactBps} bps` : ""}`
             : "Spot estimate",
       });
       return true;
     } else {
-      if (current.equityAmount + 1e-9 < equityPerOrder) {
-        nodes.push({
-          step: stepCounter++,
-          kind: "BLOCKED",
-          badge: "Balance Limit",
-          timestampIso: tsIso,
-          offsetLabel: formatOffset(offsetSec),
-          headline: `Insufficient ${current.equitySymbol} for SELL`,
-          detail: `Needs ${fmtAsset(equityPerOrder, current.equitySymbol)} ($${input.orderUsd.toFixed(
-            2
-          )}), wallet holds ${fmtAsset(current.equityAmount, current.equitySymbol)}.`,
-          notionalUsd: input.orderUsd,
-          assetDelta: null,
-          balancesAfter: { ...current },
-          quoteLabel: "Skipped before swap",
-        });
-        return false;
-      }
+      const hasEnough = current.equityAmount + 1e-9 >= equityPerOrder;
+      const balanceWarning = hasEnough
+        ? null
+        : `Wallet short (${fmtAsset(current.equityAmount, current.equitySymbol)} avail)`;
+
       current.equityAmount = Math.max(0, current.equityAmount - equityPerOrder);
       current.fundingAmount += sellOutFundingPerOrder;
-      totalSimulatedUsd += input.orderUsd;
+      totalSimulatedUsd += effectiveOrderUsd;
       fillsExecuted += 1;
 
       nodes.push({
@@ -420,17 +411,17 @@ export async function simulateOneCycle(input: SimulateCycleInput): Promise<Cycle
         badge: `Sell ${pool.ticker}`,
         timestampIso: tsIso,
         offsetLabel: formatOffset(offsetSec),
-        headline: `-${fmtAsset(equityPerOrder, current.equitySymbol)} → +${fmtAsset(
-          sellOutFundingPerOrder,
-          current.fundingSymbol
-        )}`,
+        headline: `Sell ${pool.ticker} for ${current.fundingSymbol}`,
         detail: triggerDetail,
-        notionalUsd: input.orderUsd,
+        soldLabel: `${fmtAsset(equityPerOrder, current.equitySymbol)} ($${effectiveOrderUsd.toFixed(2)})`,
+        boughtLabel: fmtAsset(sellOutFundingPerOrder, current.fundingSymbol),
+        balanceWarning,
+        notionalUsd: effectiveOrderUsd,
         assetDelta: `+${fmtAsset(sellOutFundingPerOrder, current.fundingSymbol)}`,
         balancesAfter: { ...current },
         quoteLabel:
           quoteSource === "jupiter-v1"
-            ? `Jupiter V1 dry quote${sellPriceImpactBps !== null ? ` · ${sellPriceImpactBps} bps impact` : ""}`
+            ? `Jupiter V1${sellPriceImpactBps !== null ? ` · ${sellPriceImpactBps} bps` : ""}`
             : "Spot estimate",
       });
       return true;
@@ -438,7 +429,6 @@ export async function simulateOneCycle(input: SimulateCycleInput): Promise<Cycle
   };
 
   if (input.tradeDirection === "AUTO") {
-    // Determine entry side & hold bars from latest completed Pine trade (default: BUY -> SELL)
     const lastTrade =
       evalRes && evalRes.trades.length > 0 ? evalRes.trades[evalRes.trades.length - 1]! : null;
     const entrySide: "BUY" | "SELL" =
@@ -453,30 +443,23 @@ export async function simulateOneCycle(input: SimulateCycleInput): Promise<Cycle
     const leg1Ok = pushTxLeg(
       entrySide,
       stepSec,
-      `Pine script ${entrySide === "BUY" ? "long entry" : "short entry"} signal ($${input.orderUsd.toFixed(
-        2
-      )}) routed through Policy PDA.`
+      `Pine ${entrySide === "BUY" ? "long entry" : "short entry"} routed via Policy PDA.`
     );
 
-    if (leg1Ok && totalSimulatedUsd + input.orderUsd <= input.dailySpendCapUsd + 1e-6) {
+    if (leg1Ok && totalSimulatedUsd + effectiveOrderUsd <= input.dailySpendCapUsd + 1e-6) {
       pushTxLeg(
         exitSide,
         stepSec * (1 + holdBars),
-        `Pine script exit signal after ~${holdBars} ${holdBars === 1 ? "interval" : "intervals"} ($${input.orderUsd.toFixed(
-          2
-        )}) closing the cycle.`
+        `Pine exit after ~${holdBars} ${holdBars === 1 ? "bar" : "bars"} closing the cycle.`
       );
     }
   } else {
-    // One-way Buy Only or Sell Only: simulate up to 4 fills in this cycle (clean 6-node serpentine)
     const plannedFills = Math.min(4, totalFillsIn24hCap);
     for (let i = 1; i <= plannedFills; i++) {
       const ok = pushTxLeg(
         input.tradeDirection,
         stepSec * i,
-        `Scheduled fill ${i} of ${totalFillsIn24hCap} ($${input.orderUsd.toFixed(2)}) · Spent $${(
-          i * input.orderUsd
-        ).toFixed(2)} / $${input.dailySpendCapUsd.toFixed(2)}.`
+        `Fill ${i} of ${totalFillsIn24hCap} · $${(i * effectiveOrderUsd).toFixed(2)} / $${input.dailySpendCapUsd.toFixed(2)} cap.`
       );
       if (!ok) break;
     }
@@ -511,17 +494,20 @@ export async function simulateOneCycle(input: SimulateCycleInput): Promise<Cycle
       remainingInCap > 0 && fillsExecuted > 0 && input.tradeDirection !== "AUTO"
         ? `Previewed ${fillsExecuted} of ${totalFillsIn24hCap} fills ($${totalSimulatedUsd.toFixed(
             2
-          )} / $${input.dailySpendCapUsd.toFixed(2)} daily cap).`
+          )} / $${input.dailySpendCapUsd.toFixed(2)} cap).`
         : `${fillsExecuted} simulated ${fillsExecuted === 1 ? "fill" : "fills"} · $${totalSimulatedUsd.toFixed(
             2
-          )} / $${input.dailySpendCapUsd.toFixed(2)} 24h cap.`,
+          )} / $${input.dailySpendCapUsd.toFixed(2)} cap.`,
+    soldLabel: null,
+    boughtLabel: null,
+    balanceWarning: null,
     notionalUsd: totalSimulatedUsd,
     assetDelta: `${fmtSigned(equityDelta, current.equitySymbol)}`,
     balancesAfter: { ...current },
     quoteLabel:
       walletBalanceSource === "live"
-        ? "Grounded in live wallet balance"
-        : "Connect wallet for live balances",
+        ? "Grounded in live wallet"
+        : "Reference balance",
   });
 
   return {

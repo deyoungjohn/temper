@@ -388,11 +388,7 @@ export default function LandingPage() {
                   return (
                     <div
                       key={feat.title}
-                      className={`rounded-card border p-6 ${
-                        feat.featured
-                          ? "border-line bg-surface-2"
-                          : "border-line bg-surface"
-                      }`}
+                      className="rounded-card border border-line bg-surface-2 p-6"
                     >
                       <div className="flex items-center justify-between">
                         <Icon className="h-4 w-4 text-muted" aria-hidden="true" />
