@@ -19,6 +19,12 @@ import { MorphSelect } from "./motion/morph-select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./motion/tabs";
 import { AgentProgress } from "./motion/agent-progress";
 import { useLocalStorageState } from "@/lib/use-local-state";
+import {
+  CUSTOM_PINE_PRESET_ID,
+  consumePendingBacktesterReplay,
+  getBacktesterMemory,
+  setBacktesterMemory,
+} from "@/lib/workspace-memory";
 
 export interface TerminalHeaderKpis {
   verifiedPoolCount: number;
@@ -39,33 +45,68 @@ export function PineTerminal({
   initialBasis,
   headerKpis,
 }: PineTerminalProps) {
+  // Capture pending Terminal -> Backtester replay handoff OR prior in-memory session once on mount
+  const bootState = useRef<{
+    pendingReplay: ReturnType<typeof consumePendingBacktesterReplay>;
+    savedMemory: ReturnType<typeof getBacktesterMemory>;
+  } | null>(null);
+  if (bootState.current === null) {
+    const pendingReplay = consumePendingBacktesterReplay();
+    const savedMemory = pendingReplay ? null : getBacktesterMemory();
+    bootState.current = { pendingReplay, savedMemory };
+  }
+  const { pendingReplay, savedMemory } = bootState.current;
+
   const [availablePools, setAvailablePools] = useState<XStockPoolConfig[]>(pools);
-  const [selectedPoolAddress, setSelectedPoolAddress] = useState(initialPoolAddress);
+  const [selectedPoolAddress, setSelectedPoolAddress] = useState<string>(() => {
+    const candidate = pendingReplay?.poolAddress ?? savedMemory?.poolAddress;
+    if (candidate && pools.some((p) => p.poolAddress === candidate)) {
+      return candidate;
+    }
+    return initialPoolAddress;
+  });
   const searchCacheRef = useRef<Map<string, PoolSearchResult>>(new Map());
-  const [timeframe, setTimeframe] = useState<OhlcvTimeframe>("1h");
+  const [timeframe, setTimeframe] = useState<OhlcvTimeframe>(
+    () => pendingReplay?.timeframe ?? savedMemory?.timeframe ?? "1h"
+  );
   const [dockTab, setDockTab] = useLocalStorageState<"gate" | "shadow">(
     "temper:ui:backtester:dockTab",
     "gate",
     (v): v is "gate" | "shadow" => v === "gate" || v === "shadow"
   );
-  const [selectedPresetId, setSelectedPresetId] = useState(PINE_PRESETS[0]!.id);
-  const [importedFileName, setImportedFileName] = useState<string | null>(null);
-  const [source, setSource] = useState(PINE_PRESETS[0]!.source);
+  const [selectedPresetId, setSelectedPresetId] = useState<string>(
+    () => pendingReplay?.presetId ?? savedMemory?.presetId ?? PINE_PRESETS[0]!.id
+  );
+  const [importedFileName, setImportedFileName] = useState<string | null>(
+    () => pendingReplay?.customName ?? savedMemory?.customName ?? null
+  );
+  const [source, setSource] = useState<string>(
+    () => pendingReplay?.source ?? savedMemory?.source ?? PINE_PRESETS[0]!.source
+  );
 
   const [bars, setBars] = useState<OhlcvBar[]>(initialBars);
   const [basis, setBasis] = useState<BasisSnapshot | null>(initialBasis);
   const [loadingMarket, setLoadingMarket] = useState(false);
 
   const [lintReport, setLintReport] = useState<LintReport>(() =>
-    lintPineScript(PINE_PRESETS[0]!.source)
+    lintPineScript(pendingReplay?.source ?? savedMemory?.source ?? PINE_PRESETS[0]!.source)
   );
-  const [execResult, setExecResult] = useState<PineExecutionResult | null>(null);
+  const [execResult, setExecResult] = useState<PineExecutionResult | null>(
+    () => savedMemory?.execResult ?? null
+  );
   const [runningWorker, setRunningWorker] = useState(false);
-  const [workerDurationMs, setWorkerDurationMs] = useState<number | null>(null);
-  const [gateEval, setGateEval] = useState<GateEvaluationResult | null>(null);
+  const [workerDurationMs, setWorkerDurationMs] = useState<number | null>(
+    () => savedMemory?.workerDurationMs ?? null
+  );
+  const [gateEval, setGateEval] = useState<GateEvaluationResult | null>(
+    () => savedMemory?.gateEval ?? null
+  );
   const [gateError, setGateError] = useState<string | null>(null);
   const [evaluatingGate, setEvaluatingGate] = useState(false);
-  const [lastEvaluatedSource, setLastEvaluatedSource] = useState<string | null>(null);
+  const [lastEvaluatedSource, setLastEvaluatedSource] = useState<string | null>(
+    () => savedMemory?.lastEvaluatedSource ?? null
+  );
+  const [replayTrigger, setReplayTrigger] = useState(0);
 
   const abortRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
@@ -81,9 +122,40 @@ export function PineTerminal({
     setLintReport(lintPineScript(source));
   }, [source]);
 
+  // Persist backtester script, pool, timeframe, and results in client memory until page reload
+  useEffect(() => {
+    setBacktesterMemory({
+      poolAddress: selectedPoolAddress,
+      timeframe,
+      presetId: selectedPresetId,
+      source,
+      customName: importedFileName,
+      execResult,
+      workerDurationMs,
+      gateEval,
+      lastEvaluatedSource,
+    });
+  }, [
+    selectedPoolAddress,
+    timeframe,
+    selectedPresetId,
+    source,
+    importedFileName,
+    execResult,
+    workerDurationMs,
+    gateEval,
+    lastEvaluatedSource,
+  ]);
+
   // Execute Pine in the server-side worker_threads sandbox (CSP-safe without browser unsafe-eval)
   const runInWorker = useCallback(
-    (scriptSource: string, ohlcvBars: OhlcvBar[], pool: XStockPoolConfig, tf: OhlcvTimeframe) => {
+    (
+      scriptSource: string,
+      ohlcvBars: OhlcvBar[],
+      pool: XStockPoolConfig,
+      tf: OhlcvTimeframe,
+      options?: { animateReplay?: boolean }
+    ) => {
       if (ohlcvBars.length === 0 || !scriptSource.trim()) return;
       abortRef.current?.abort();
       const controller = new AbortController();
@@ -128,6 +200,9 @@ export function PineTerminal({
           if (json.lint) setLintReport(json.lint);
           if (json.result) setExecResult(json.result);
           if (typeof json.durationMs === "number") setWorkerDurationMs(json.durationMs);
+          if (options?.animateReplay && json.result) {
+            setReplayTrigger((n) => n + 1);
+          }
         } catch {
           // Ignore aborted requests
         } finally {
@@ -140,49 +215,86 @@ export function PineTerminal({
     []
   );
 
-  // Run initial evaluation on mount
+  const handleMarketChange = useCallback(
+    async (
+      nextPoolAddress: string,
+      nextTf: OhlcvTimeframe,
+      overrideSource?: string,
+      options?: { animateReplay?: boolean; keepGate?: boolean }
+    ) => {
+      const reqId = ++marketReqIdRef.current;
+      setSelectedPoolAddress(nextPoolAddress);
+      setTimeframe(nextTf);
+      if (!options?.keepGate) {
+        setGateEval(null);
+        setGateError(null);
+        setLastEvaluatedSource(null);
+      }
+      setLoadingMarket(true);
+      try {
+        const [ohlcvRes, basisRes] = await Promise.all([
+          fetch(`/api/pools/${nextPoolAddress}/ohlcv?timeframe=${nextTf}`),
+          fetch(`/api/pools/${nextPoolAddress}/basis`),
+        ]);
+        if (reqId !== marketReqIdRef.current) return;
+        if (ohlcvRes.ok) {
+          const ohlcvJson = (await ohlcvRes.json()) as { bars?: OhlcvBar[] };
+          const nextBars = ohlcvJson.bars ?? [];
+          setBars(nextBars);
+          const nextPool =
+            availablePools.find((p) => p.poolAddress === nextPoolAddress) ?? selectedPool;
+          runInWorker(overrideSource ?? source, nextBars, nextPool, nextTf, {
+            animateReplay: options?.animateReplay,
+          });
+        }
+        if (basisRes.ok) {
+          const basisJson = (await basisRes.json()) as BasisSnapshot;
+          if (typeof basisJson.basisBps === "number") {
+            setBasis(basisJson);
+          }
+        }
+      } finally {
+        if (reqId === marketReqIdRef.current) {
+          setLoadingMarket(false);
+        }
+      }
+    },
+    [availablePools, runInWorker, selectedPool, source]
+  );
+
+  // Run initial evaluation / pending Terminal replay / restore memory on mount
   useEffect(() => {
-    runInWorker(source, bars, selectedPool, timeframe);
+    const needsFreshMarket =
+      selectedPoolAddress !== initialPoolAddress || timeframe !== "1h";
+
+    if (pendingReplay) {
+      if (needsFreshMarket) {
+        void handleMarketChange(selectedPoolAddress, timeframe, pendingReplay.source, {
+          animateReplay: pendingReplay.autoPlay,
+        });
+      } else {
+        runInWorker(pendingReplay.source, bars, selectedPool, timeframe, {
+          animateReplay: pendingReplay.autoPlay,
+        });
+      }
+    } else if (savedMemory) {
+      if (needsFreshMarket) {
+        void handleMarketChange(selectedPoolAddress, timeframe, savedMemory.source, {
+          keepGate: true,
+        });
+      } else if (!savedMemory.execResult) {
+        runInWorker(savedMemory.source, bars, selectedPool, timeframe);
+      }
+    } else {
+      runInWorker(source, bars, selectedPool, timeframe);
+    }
+
     return () => {
       abortRef.current?.abort();
     };
     // Run once on mount; subsequent runs triggered explicitly or on market change
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const handleMarketChange = async (nextPoolAddress: string, nextTf: OhlcvTimeframe) => {
-    const reqId = ++marketReqIdRef.current;
-    setSelectedPoolAddress(nextPoolAddress);
-    setTimeframe(nextTf);
-    setGateEval(null);
-    setGateError(null);
-    setLastEvaluatedSource(null);
-    setLoadingMarket(true);
-    try {
-      const [ohlcvRes, basisRes] = await Promise.all([
-        fetch(`/api/pools/${nextPoolAddress}/ohlcv?timeframe=${nextTf}`),
-        fetch(`/api/pools/${nextPoolAddress}/basis`),
-      ]);
-      if (reqId !== marketReqIdRef.current) return;
-      if (ohlcvRes.ok) {
-        const ohlcvJson = (await ohlcvRes.json()) as { bars?: OhlcvBar[] };
-        const nextBars = ohlcvJson.bars ?? [];
-        setBars(nextBars);
-        const nextPool = availablePools.find((p) => p.poolAddress === nextPoolAddress) ?? selectedPool;
-        runInWorker(source, nextBars, nextPool, nextTf);
-      }
-      if (basisRes.ok) {
-        const basisJson = (await basisRes.json()) as BasisSnapshot;
-        if (typeof basisJson.basisBps === "number") {
-          setBasis(basisJson);
-        }
-      }
-    } finally {
-      if (reqId === marketReqIdRef.current) {
-        setLoadingMarket(false);
-      }
-    }
-  };
 
   const handleLoadRawPoolAddress = async (addr: string) => {
     const q = addr.trim();
@@ -291,13 +403,29 @@ export function PineTerminal({
   }, [availablePools]);
 
   const handlePresetChange = (presetId: string) => {
+    if (presetId === CUSTOM_PINE_PRESET_ID) {
+      setSelectedPresetId(CUSTOM_PINE_PRESET_ID);
+      return;
+    }
     const preset = PINE_PRESETS.find((p) => p.id === presetId);
     if (!preset) return;
     setSelectedPresetId(preset.id);
+    setImportedFileName(null);
     setSource(preset.source);
     setGateEval(null);
     setLastEvaluatedSource(null);
-    runInWorker(preset.source, bars, selectedPool, timeframe);
+    runInWorker(preset.source, bars, selectedPool, timeframe, { animateReplay: true });
+  };
+
+  const handleSourceChange = (nextSource: string) => {
+    setSource(nextSource);
+    const activePreset = PINE_PRESETS.find((p) => p.id === selectedPresetId);
+    if (activePreset && nextSource !== activePreset.source) {
+      setSelectedPresetId(CUSTOM_PINE_PRESET_ID);
+      if (!importedFileName) {
+        setImportedFileName(null);
+      }
+    }
   };
 
   const evaluateGate = async (scriptToEvaluate: string, poolAddr = selectedPoolAddress, tf = timeframe) => {
@@ -339,13 +467,34 @@ export function PineTerminal({
 
   const handleApplyPatchAndRetest = async (patchedSource: string) => {
     setSource(patchedSource);
-    runInWorker(patchedSource, bars, selectedPool, timeframe);
+    setSelectedPresetId(CUSTOM_PINE_PRESET_ID);
+    runInWorker(patchedSource, bars, selectedPool, timeframe, { animateReplay: true });
     await evaluateGate(patchedSource);
   };
 
   const scriptEditedSincePass = Boolean(
     gateEval?.passed && lastEvaluatedSource !== null && source !== lastEvaluatedSource
   );
+
+  const isCustomScript = selectedPresetId === CUSTOM_PINE_PRESET_ID;
+  const presetOptions = useMemo(() => {
+    const base = PINE_PRESETS.map((preset) => ({
+      value: preset.id,
+      label: preset.name,
+      badge: preset.expectedLintStatus,
+    }));
+    if (isCustomScript) {
+      return [
+        {
+          value: CUSTOM_PINE_PRESET_ID,
+          label: importedFileName ? `Custom: ${importedFileName}` : "Custom Pine Script",
+          badge: "Custom",
+        },
+        ...base,
+      ];
+    }
+    return base;
+  }, [isCustomScript, importedFileName]);
 
   const xStocksCount = availablePools.filter((p) => (p.issuer ?? "xStocks") === "xStocks").length;
   const backpackCount = availablePools.filter((p) => p.issuer === "Backpack").length;
@@ -422,11 +571,7 @@ export function PineTerminal({
               label="Strategy Preset"
               value={selectedPresetId}
               onValueChange={handlePresetChange}
-              options={PINE_PRESETS.map((preset) => ({
-                value: preset.id,
-                label: preset.name,
-                badge: preset.expectedLintStatus,
-              }))}
+              options={presetOptions}
               className="w-full min-w-[160px] flex-1"
             />
 
@@ -434,7 +579,9 @@ export function PineTerminal({
               <button
                 type="button"
                 disabled={runningWorker || loadingMarket}
-                onClick={() => runInWorker(source, bars, selectedPool, timeframe)}
+                onClick={() =>
+                  runInWorker(source, bars, selectedPool, timeframe, { animateReplay: true })
+                }
                 className="h-9 whitespace-nowrap rounded-control bg-accent px-3.5 text-xs font-semibold text-accent-ink transition hover:bg-accent-hover disabled:opacity-50"
               >
                 {runningWorker
@@ -527,20 +674,23 @@ export function PineTerminal({
         <div className="relative flex min-w-0 flex-col lg:col-span-5">
           <PineCodeEditor
             source={source}
-            onChange={setSource}
+            onChange={handleSourceChange}
             lintReport={lintReport}
             compileErrors={execResult?.compileErrors ?? []}
             presetName={
-              importedFileName ??
-              PINE_PRESETS.find((p) => p.id === selectedPresetId)?.name
+              isCustomScript
+                ? importedFileName ?? "Custom Pine Script"
+                : PINE_PRESETS.find((p) => p.id === selectedPresetId)?.name
             }
             onImportFile={(content, fileName) => {
-              setImportedFileName(fileName.replace(/\.(pine|txt)$/i, ""));
+              const cleanName = fileName.replace(/\.(pine|txt)$/i, "");
+              setImportedFileName(cleanName);
+              setSelectedPresetId(CUSTOM_PINE_PRESET_ID);
               setSource(content);
               setGateEval(null);
               setGateError(null);
               setLastEvaluatedSource(null);
-              runInWorker(content, bars, selectedPool, timeframe);
+              runInWorker(content, bars, selectedPool, timeframe, { animateReplay: true });
             }}
           />
         </div>
@@ -554,6 +704,7 @@ export function PineTerminal({
             series={execResult?.series ?? []}
             trades={execResult?.trades ?? []}
             basis={basis}
+            replayTrigger={replayTrigger}
           />
 
           {/* Strategy Performance Summary */}
@@ -637,7 +788,11 @@ export function PineTerminal({
               ticker={selectedPool.ticker}
               poolAddress={selectedPoolAddress}
               timeframe={timeframe}
-              strategyName={PINE_PRESETS.find((p) => p.id === selectedPresetId)?.name ?? "Custom Pine Strategy"}
+              strategyName={
+                isCustomScript
+                  ? importedFileName ?? "Custom Pine Strategy"
+                  : PINE_PRESETS.find((p) => p.id === selectedPresetId)?.name ?? "Custom Pine Strategy"
+              }
               latestPriceUsd={bars[bars.length - 1]?.close ?? basis?.solanaPoolPriceUsd ?? 133.5}
               basisBps={basis?.basisBps ?? 0}
               gateEval={gateEval}
