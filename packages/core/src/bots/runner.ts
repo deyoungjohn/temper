@@ -99,6 +99,7 @@ const FIREWALL_ERROR_MESSAGES: Record<string, string> = {
   "0x1781": "Owner token account is missing or mismatched for this Policy PDA.",
   "0x1782": "Token account delegate points to a newer bot — pause or revoke this older bot.",
   "0x1783": "Swap output slipped below minimum threshold during simulation — will retry on next bar.",
+  "0xbc4": "Policy PDA is still confirming on Solana — will retry automatically on the next tick.",
 };
 
 export function classifyLiveSwapError(err: unknown, delegatePubkey?: string): string {
@@ -162,6 +163,12 @@ export function classifyLiveSwapError(err: unknown, delegatePubkey?: string): st
     )
   ) {
     return "Insufficient delegated token balance or allowance on Policy PDA.";
+  }
+  if (/Blockhash not found|block height exceeded/i.test(combined)) {
+    return "Solana blockhash expired before confirmation — will retry on the next tick.";
+  }
+  if (/AlreadyProcessed|AccountInUse/i.test(combined)) {
+    return "Concurrent tick overlapped an in-flight swap — skipped duplicate execution.";
   }
   const simMatch = rawMsg.match(/Transaction simulation failed:\s*([^\n.]+)/i);
   if (simMatch) {
@@ -607,6 +614,13 @@ export async function executeBotTick(
       const oracleKeypair =
         loadOptionalKeypair("TEMPER_ORACLE_SECRET_KEY") ?? delegateKeypair;
       const policyPda = new PublicKey(bot.policyPda);
+      // Wait briefly if a brand-new Policy PDA transaction is still propagating across RPC nodes (avoids immediate 0xbc4)
+      let pdaInfo = await connection.getAccountInfo(policyPda, "confirmed").catch(() => null);
+      if (!pdaInfo) {
+        await new Promise((r) => setTimeout(r, 2_000));
+        pdaInfo = await connection.getAccountInfo(policyPda, "confirmed").catch(() => null);
+      }
+
       const slot = await connection.getSlot("confirmed");
       const clusterTime = await connection.getBlockTime(slot).catch(() => null);
       const attestedAtUnix = BigInt(

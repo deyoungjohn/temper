@@ -810,12 +810,16 @@ export function DeployLiveBotPanel({
                 <div className="mt-2 flex flex-wrap items-center gap-3 border-t border-line pt-2">
                   <span className="inline-flex items-center gap-1">
                     Program:
-                    <CopyableHash
-                      value={config.programId}
-                      head={4}
-                      tail={4}
-                      label="Copy onchain firewall program ID"
-                    />
+                    <a
+                      href={`https://solscan.io/account/${config.programId}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-medium text-accent transition-colors hover:underline"
+                      title={`View ${config.programId} on Solscan`}
+                    >
+                      <span>{`${config.programId.slice(0, 4)}...${config.programId.slice(-4)}`}</span>
+                      <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
+                    </a>
                   </span>
                   <span className="inline-flex items-center gap-1">
                     Pair: <strong className="text-fg">{tradeDirection === "SELL" ? `${ticker} → ${fundingAsset}` : tradeDirection === "BUY" ? `${fundingAsset} → ${ticker}` : `${fundingAsset} ⇄ ${ticker}`}</strong>
