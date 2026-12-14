@@ -75,6 +75,7 @@ export function OverviewTransactionsTable({
         const botsJson = (await botsRes.json()) as {
           bots?: Array<{
             id: string;
+            policyPda?: string;
             name: string;
             ticker: string;
             ownerWallet: string;
@@ -115,7 +116,7 @@ export function OverviewTransactionsTable({
               statusTone: "accent",
               signature: bot.setupSignature,
               explorerUrl: `https://solscan.io/tx/${bot.setupSignature}`,
-              detailHref: "/app/terminal",
+              detailHref: bot.policyPda ? `/app/terminal/${encodeURIComponent(bot.policyPda)}` : "/app/terminal",
               note: "Onchain Risk Firewall Policy PDA initialized.",
             });
           }
@@ -135,13 +136,19 @@ export function OverviewTransactionsTable({
               statusTone: "warning",
               signature: bot.revokeSignature,
               explorerUrl: `https://solscan.io/tx/${bot.revokeSignature}`,
-              detailHref: "/app/terminal",
+              detailHref: bot.policyPda ? `/app/terminal/${encodeURIComponent(bot.policyPda)}` : "/app/terminal",
               note: "Owner revoked automated delegate authority onchain.",
             });
           }
 
+          const seenBotBlocks = new Set<string>();
           for (const exec of bot.executions ?? []) {
             const isBlocked = exec.status === "BLOCKED";
+            if (isBlocked) {
+              const blkKey = `${exec.executedAt.slice(0, 10)}::${exec.reason}`;
+              if (seenBotBlocks.has(blkKey)) continue;
+              seenBotBlocks.add(blkKey);
+            }
             const isExecuted = exec.status === "EXECUTED";
             const isSimulated = exec.status === "SIMULATED";
             nextRows.push({
@@ -176,7 +183,7 @@ export function OverviewTransactionsTable({
               explorerUrl:
                 exec.explorerUrl ??
                 (exec.signature ? `https://solscan.io/tx/${exec.signature}` : null),
-              detailHref: "/app/terminal",
+              detailHref: bot.policyPda ? `/app/terminal/${encodeURIComponent(bot.policyPda)}` : "/app/terminal",
               note: exec.reason,
             });
           }

@@ -118,13 +118,16 @@ export function appendBotExecution(
   if (idx < 0) return null;
   const existing = all[idx]!;
   const isSuccess = execution.status === "EXECUTED" || execution.status === "SIMULATED";
+  const prevUtcDay = existing.lastEvaluatedAt ? existing.lastEvaluatedAt.slice(0, 10) : null;
+  const currUtcDay = execution.executedAt.slice(0, 10);
+  const baseDailySpent = prevUtcDay && prevUtcDay !== currUtcDay ? 0 : existing.dailySpentUsd;
   const nextExecutions = [execution, ...existing.executions].slice(0, 100);
   const updated: LiveBotRecord = {
     ...existing,
     lastEvaluatedAt: execution.executedAt,
     dailySpentUsd: isSuccess
-      ? Number((existing.dailySpentUsd + execution.orderUsd).toFixed(2))
-      : existing.dailySpentUsd,
+      ? Number((baseDailySpent + execution.orderUsd).toFixed(2))
+      : baseDailySpent,
     totalExecutions: isSuccess ? existing.totalExecutions + 1 : existing.totalExecutions,
     executions: nextExecutions,
     updatedAt: new Date().toISOString(),

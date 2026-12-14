@@ -49,7 +49,7 @@ export default async function AppOverviewPage() {
         statusTone: "accent",
         signature: bot.setupSignature,
         explorerUrl: `https://solscan.io/tx/${bot.setupSignature}`,
-        detailHref: "/app/terminal",
+        detailHref: bot.policyPda ? `/app/terminal/${encodeURIComponent(bot.policyPda)}` : "/app/terminal",
         note: "Onchain Risk Firewall Policy PDA initialized.",
       });
     }
@@ -69,13 +69,19 @@ export default async function AppOverviewPage() {
         statusTone: "warning",
         signature: bot.revokeSignature,
         explorerUrl: `https://solscan.io/tx/${bot.revokeSignature}`,
-        detailHref: "/app/terminal",
+        detailHref: bot.policyPda ? `/app/terminal/${encodeURIComponent(bot.policyPda)}` : "/app/terminal",
         note: "Owner revoked automated delegate authority onchain.",
       });
     }
 
+    const seenBotBlocks = new Set<string>();
     for (const exec of bot.executions) {
       const isBlocked = exec.status === "BLOCKED";
+      if (isBlocked) {
+        const blkKey = `${exec.executedAt.slice(0, 10)}::${exec.reason}`;
+        if (seenBotBlocks.has(blkKey)) continue;
+        seenBotBlocks.add(blkKey);
+      }
       const isExecuted = exec.status === "EXECUTED";
       const isSimulated = exec.status === "SIMULATED";
       initialRows.push({
@@ -110,7 +116,7 @@ export default async function AppOverviewPage() {
         explorerUrl:
           exec.explorerUrl ??
           (exec.signature ? `https://solscan.io/tx/${exec.signature}` : null),
-        detailHref: "/app/terminal",
+        detailHref: bot.policyPda ? `/app/terminal/${encodeURIComponent(bot.policyPda)}` : "/app/terminal",
         note: exec.reason,
       });
     }

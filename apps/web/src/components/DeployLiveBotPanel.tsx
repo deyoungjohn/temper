@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useCallback, useEffect, useState } from "react";
 import type { GateEvaluationResult, OhlcvTimeframe, PublicLiveBotRecord } from "@temper/core";
 import {
@@ -612,7 +614,13 @@ export function DeployLiveBotPanel({
                     return (
                       <tr key={bot.id} className="hover:bg-surface-2/50">
                         <td className="px-3.5 py-3">
-                          <div className="font-semibold text-fg">{bot.name}</div>
+                          <Link
+                            href={`/app/terminal/${encodeURIComponent(bot.policyPda)}`}
+                            className="inline-flex items-center gap-1.5 font-semibold text-fg transition-colors hover:text-accent"
+                          >
+                            <span>{bot.name}</span>
+                            <ExternalLink className="size-3 text-muted" />
+                          </Link>
                           <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-muted">
                             <CopyableHash
                               value={bot.policyPda}
