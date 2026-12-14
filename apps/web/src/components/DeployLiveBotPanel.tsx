@@ -728,7 +728,12 @@ export function DeployLiveBotPanel({
                   max={250}
                   step={0.5}
                   value={orderUsd}
-                  onValueChange={setOrderUsd}
+                  onValueChange={(next) => {
+                    setOrderUsd(next);
+                    if (next > dailySpendCapUsd) {
+                      setDailySpendCapUsd(Math.ceil(next));
+                    }
+                  }}
                 />
               </div>
 
@@ -744,7 +749,12 @@ export function DeployLiveBotPanel({
                   max={1000}
                   step={1}
                   value={dailySpendCapUsd}
-                  onValueChange={setDailySpendCapUsd}
+                  onValueChange={(next) => {
+                    setDailySpendCapUsd(next);
+                    if (orderUsd > next) {
+                      setOrderUsd(Math.max(0.5, Math.floor(next * 2) / 2));
+                    }
+                  }}
                 />
               </div>
             </div>
@@ -818,6 +828,25 @@ export function DeployLiveBotPanel({
 
 
 
+        {orderUsd > dailySpendCapUsd ? (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-danger/40 bg-danger-bg/80 px-3 py-2 text-[11px] text-danger">
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+              <span>
+                Per-Order Size (${orderUsd.toFixed(2)}) exceeds your 24h Daily Spend Cap ($
+                {dailySpendCapUsd.toFixed(2)}) — every swap would be blocked onchain.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setOrderUsd(Math.max(0.5, Math.floor(dailySpendCapUsd * 2) / 2))}
+              className="whitespace-nowrap rounded-md border border-danger/40 bg-surface px-2 py-0.5 text-[11px] font-semibold text-danger transition hover:bg-danger-bg"
+            >
+              Match ${dailySpendCapUsd.toFixed(2)} cap
+            </button>
+          </div>
+        ) : null}
+
         {leverConflicts.length > 0 ? (
           <div className="mt-3 space-y-1.5 rounded-lg border border-warn/35 bg-warn-bg/60 px-3 py-2 text-[11px] text-warn">
             {leverConflicts.map((c, idx) => (
@@ -859,7 +888,7 @@ export function DeployLiveBotPanel({
             ) : (
               <button
                 type="button"
-                disabled={(!isSimpleMode && lintBlocked) || deploying}
+                disabled={(!isSimpleMode && lintBlocked) || deploying || orderUsd > dailySpendCapUsd}
                 onClick={handleDeployBot}
                 className="inline-flex h-9 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-control bg-accent px-4 text-xs font-semibold text-accent-ink transition hover:bg-accent-hover disabled:opacity-50 lg:flex-none"
               >
