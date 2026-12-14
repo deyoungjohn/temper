@@ -334,7 +334,7 @@ export async function simulateOneCycle(input: SimulateCycleInput): Promise<Cycle
     quoteLabel: `Live basis: ${absBasisBps} bps`,
   });
 
-  const pushTxLeg = (side: "BUY" | "SELL", offsetSec: number, triggerDetail: string): boolean => {
+  const pushTxLeg = (side: "BUY" | "SELL", offsetSec: number, triggerDetail: string, exactSellEquityAmount?: number): boolean => {
     const tsIso = new Date(nowMs + offsetSec * 1000).toISOString();
 
     if (!basisPassed) {
@@ -395,12 +395,13 @@ export async function simulateOneCycle(input: SimulateCycleInput): Promise<Cycle
       });
       return true;
     } else {
-      const hasEnough = current.equityAmount + 1e-9 >= equityPerOrder;
+      const sellQty = exactSellEquityAmount ?? equityPerOrder;
+      const hasEnough = current.equityAmount + 1e-9 >= sellQty;
       const balanceWarning = hasEnough
         ? null
         : `Wallet short (${fmtAsset(current.equityAmount, current.equitySymbol)} avail)`;
 
-      current.equityAmount = Math.max(0, current.equityAmount - equityPerOrder);
+      current.equityAmount = Math.max(0, current.equityAmount - sellQty);
       current.fundingAmount += sellOutFundingPerOrder;
       totalSimulatedUsd += effectiveOrderUsd;
       fillsExecuted += 1;
@@ -413,7 +414,7 @@ export async function simulateOneCycle(input: SimulateCycleInput): Promise<Cycle
         offsetLabel: formatOffset(offsetSec),
         headline: `Sell ${pool.ticker} for ${current.fundingSymbol}`,
         detail: triggerDetail,
-        soldLabel: `${fmtAsset(equityPerOrder, current.equitySymbol)} ($${effectiveOrderUsd.toFixed(2)})`,
+        soldLabel: `${fmtAsset(sellQty, current.equitySymbol)} ($${effectiveOrderUsd.toFixed(2)})`,
         boughtLabel: fmtAsset(sellOutFundingPerOrder, current.fundingSymbol),
         balanceWarning,
         notionalUsd: effectiveOrderUsd,
@@ -450,7 +451,8 @@ export async function simulateOneCycle(input: SimulateCycleInput): Promise<Cycle
       pushTxLeg(
         exitSide,
         stepSec * (1 + holdBars),
-        `Pine exit after ~${holdBars} ${holdBars === 1 ? "bar" : "bars"} closing the cycle.`
+        `Pine exit after ~${holdBars} ${holdBars === 1 ? "bar" : "bars"} closing the cycle.`,
+        entrySide === "BUY" ? buyOutEquityPerOrder : undefined
       );
     }
   } else {

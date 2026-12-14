@@ -179,10 +179,18 @@ export function CycleSimulationCanvas({
   onRefresh,
   onClose,
 }: CycleSimulationCanvasProps) {
+  // Keep 3-4 node cycles on a single clean horizontal row; chunk 5+ nodes into 3-column serpentine rows
+  const colsPerRow = simulation.nodes.length <= 4 ? Math.max(1, simulation.nodes.length) : 3;
   const rows: CycleSimulationNode[][] = [];
-  for (let i = 0; i < simulation.nodes.length; i += 3) {
-    rows.push(simulation.nodes.slice(i, i + 3));
+  for (let i = 0; i < simulation.nodes.length; i += colsPerRow) {
+    rows.push(simulation.nodes.slice(i, i + colsPerRow));
   }
+  const gridColsClass =
+    colsPerRow === 4
+      ? "grid-cols-4 gap-4"
+      : colsPerRow === 2
+      ? "grid-cols-2 gap-6"
+      : "grid-cols-3 gap-6";
 
   return (
     <motion.div
@@ -257,19 +265,19 @@ export function CycleSimulationCanvas({
 
       {/* Desktop Serpentine Winding Canvas (continuous animated lines, uniform fixed-height cards) */}
       <div className="mt-6 hidden lg:block">
-        <div className="space-y-1">
+        <div className={rows.length > 1 ? "space-y-8 pr-6" : ""}>
           {rows.map((row, rowIdx) => {
             const isReversed = rowIdx % 2 === 1;
             const hasNextRow = rowIdx < rows.length - 1;
             const displaySlots: (CycleSimulationNode | null)[] = isReversed
-              ? [...Array(Math.max(0, 3 - row.length)).fill(null), ...[...row].reverse()]
-              : [...row, ...Array(Math.max(0, 3 - row.length)).fill(null)];
+              ? [...Array(Math.max(0, colsPerRow - row.length)).fill(null), ...[...row].reverse()]
+              : [...row, ...Array(Math.max(0, colsPerRow - row.length)).fill(null)];
             const lastRowStep = row[row.length - 1]?.step ?? 1;
 
             return (
               <div key={rowIdx} className="relative">
                 {/* Fixed-height Cards Row */}
-                <div className="grid grid-cols-3 items-stretch gap-6">
+                <div className={`grid items-stretch ${gridColsClass}`}>
                   {displaySlots.map((node, colIdx) =>
                     node ? (
                       <NodeCard key={node.step} node={node} />
@@ -280,7 +288,7 @@ export function CycleSimulationCanvas({
                 </div>
 
                 {/* Continuous Solid Track + Concentric Nodes Directly Underneath */}
-                <div className="relative mt-4 grid grid-cols-3 items-center gap-6 py-2">
+                <div className={`relative mt-4 grid items-center py-2 ${gridColsClass}`}>
                   {displaySlots.map((node, colIdx) => {
                     const nextSlot = displaySlots[colIdx + 1] ?? null;
                     const showSegmentRight = Boolean(node && nextSlot);
@@ -342,45 +350,33 @@ export function CycleSimulationCanvas({
                       </div>
                     );
                   })}
-                </div>
 
-                {/* Continuous Solid Serpentine U-Turn Curve into Next Row */}
-                {hasNextRow ? (
-                  <div
-                    aria-hidden="true"
-                    className={`pointer-events-none relative h-9 w-full ${
-                      isReversed ? "pl-[16.66%]" : "pr-[16.66%]"
-                    }`}
-                  >
+                  {/* Full-Height Continuous Serpentine Right-Edge Connector down to Next Row's Node Track */}
+                  {hasNextRow && !isReversed ? (
                     <svg
-                      viewBox="0 0 100 40"
+                      aria-hidden="true"
+                      viewBox="0 0 180 292"
                       preserveAspectRatio="none"
-                      className={`h-full w-16 text-accent ${
-                        isReversed ? "mr-auto" : "ml-auto"
-                      }`}
+                      className="pointer-events-none absolute -right-6 top-1/2 h-[292px] w-[calc(16.66%+24px)] text-accent"
                       fill="none"
                     >
                       <motion.path
-                        d={
-                          isReversed
-                            ? "M 50 0 C 12 0, 12 40, 50 40"
-                            : "M 50 0 C 88 0, 88 40, 50 40"
-                        }
+                        d="M 14 2 H 152 Q 174 2 174 24 V 268 Q 174 290 152 290 H 14"
                         stroke="currentColor"
-                        strokeWidth="2.25"
+                        strokeWidth="2"
                         strokeOpacity="0.78"
                         strokeLinecap="round"
                         initial={{ pathLength: 0, opacity: 0 }}
                         animate={{ pathLength: 1, opacity: 1 }}
                         transition={{
-                          duration: 0.48,
+                          duration: 0.6,
                           delay: Math.min(0.85, (lastRowStep - 1) * 0.14 + 0.14),
                           ease: EASE_SMOOTH,
                         }}
                       />
                     </svg>
-                  </div>
-                ) : null}
+                  ) : null}
+                </div>
               </div>
             );
           })}
