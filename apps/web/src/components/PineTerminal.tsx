@@ -11,16 +11,13 @@ import {
   type PineCandle,
   type PineExecutionResult,
 } from "@temper/core/pine";
-import type { PineWorkerRequest, PineWorkerResponse } from "../workers/pine.worker";
 import { TemperChart } from "./TemperChart";
 import { PineCodeEditor } from "./PineCodeEditor";
 import { PreFlightGatePanel } from "./PreFlightGatePanel";
 import { ShadowWebhookPanel } from "./ShadowWebhookPanel";
 import { MorphSelect } from "./motion/morph-select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./motion/tabs";
-import { MotionPagination } from "./motion/pagination";
 import { AgentProgress } from "./motion/agent-progress";
-import { formatHumanDateTime } from "@/lib/ui-labels";
 import { useLocalStorageState } from "@/lib/use-local-state";
 
 export interface TerminalHeaderKpis {
@@ -35,11 +32,6 @@ interface PineTerminalProps {
   headerKpis?: TerminalHeaderKpis;
 }
 
-function formatTradePrice(px: number): string {
-  if (!Number.isFinite(px) || px === 0) return "$0.00";
-  return `$${px.toFixed(2)}`;
-}
-
 export function PineTerminal({
   pools,
   initialPoolAddress,
@@ -51,12 +43,10 @@ export function PineTerminal({
   const [selectedPoolAddress, setSelectedPoolAddress] = useState(initialPoolAddress);
   const searchCacheRef = useRef<Map<string, PoolSearchResult>>(new Map());
   const [timeframe, setTimeframe] = useState<OhlcvTimeframe>("1h");
-  const [fillsPage, setFillsPage] = useState(1);
-  const [dockTab, setDockTab] = useLocalStorageState<"gate" | "fills" | "shadow">(
+  const [dockTab, setDockTab] = useLocalStorageState<"gate" | "shadow">(
     "temper:ui:backtester:dockTab",
     "gate",
-    (v): v is "gate" | "fills" | "shadow" =>
-      v === "gate" || v === "fills" || v === "shadow"
+    (v): v is "gate" | "shadow" => v === "gate" || v === "shadow"
   );
   const [selectedPresetId, setSelectedPresetId] = useState(PINE_PRESETS[0]!.id);
   const [importedFileName, setImportedFileName] = useState<string | null>(null);
@@ -77,7 +67,7 @@ export function PineTerminal({
   const [evaluatingGate, setEvaluatingGate] = useState(false);
   const [lastEvaluatedSource, setLastEvaluatedSource] = useState<string | null>(null);
 
-  const workerRef = useRef<Worker | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
   const marketReqIdRef = useRef(0);
 
@@ -91,9 +81,14 @@ export function PineTerminal({
     setLintReport(lintPineScript(source));
   }, [source]);
 
+  // Execute Pine in the server-side worker_threads sandbox (CSP-safe without browser unsafe-eval)
   const runInWorker = useCallback(
     (scriptSource: string, ohlcvBars: OhlcvBar[], pool: XStockPoolConfig, tf: OhlcvTimeframe) => {
-      if (!workerRef.current || ohlcvBars.length === 0) return;
+      if (ohlcvBars.length === 0 || !scriptSource.trim()) return;
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
       const reqId = ++requestIdRef.current;
       setRunningWorker(true);
 
@@ -106,41 +101,50 @@ export function PineTerminal({
         volume: b.volumeUsd,
       }));
 
-      const payload: PineWorkerRequest = {
-        id: reqId,
-        source: scriptSource,
-        candles,
-        options: {
-          symbol: pool.pairLabel,
-          timeframe: tf,
-          timezone: "UTC",
-          currency: "USDC",
-        },
-      };
-      workerRef.current.postMessage(payload);
+      void (async () => {
+        try {
+          const res = await fetch("/api/pine/run", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            signal: controller.signal,
+            body: JSON.stringify({
+              source: scriptSource,
+              candles,
+              symbol: pool.pairLabel,
+              timeframe: tf,
+            }),
+          });
+          if (reqId !== requestIdRef.current) return;
+          if (!res.ok) {
+            setRunningWorker(false);
+            return;
+          }
+          const json = (await res.json()) as {
+            lint?: LintReport;
+            result?: PineExecutionResult;
+            durationMs?: number;
+          };
+          if (reqId !== requestIdRef.current) return;
+          if (json.lint) setLintReport(json.lint);
+          if (json.result) setExecResult(json.result);
+          if (typeof json.durationMs === "number") setWorkerDurationMs(json.durationMs);
+        } catch {
+          // Ignore aborted requests
+        } finally {
+          if (reqId === requestIdRef.current) {
+            setRunningWorker(false);
+          }
+        }
+      })();
     },
     []
   );
 
-  // Initialize Web Worker
+  // Run initial evaluation on mount
   useEffect(() => {
-    const worker = new Worker(new URL("../workers/pine.worker.ts", import.meta.url));
-    workerRef.current = worker;
-
-    worker.onmessage = (event: MessageEvent<PineWorkerResponse>) => {
-      const { id, lint, result, durationMs } = event.data;
-      if (id !== requestIdRef.current) return;
-      setLintReport(lint);
-      setExecResult(result);
-      setWorkerDurationMs(durationMs);
-      setRunningWorker(false);
-    };
-
     runInWorker(source, bars, selectedPool, timeframe);
-
     return () => {
-      worker.terminate();
-      workerRef.current = null;
+      abortRef.current?.abort();
     };
     // Run once on mount; subsequent runs triggered explicitly or on market change
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -149,7 +153,6 @@ export function PineTerminal({
   const handleMarketChange = async (nextPoolAddress: string, nextTf: OhlcvTimeframe) => {
     const reqId = ++marketReqIdRef.current;
     setSelectedPoolAddress(nextPoolAddress);
-    setFillsPage(1);
     setTimeframe(nextTf);
     setGateEval(null);
     setGateError(null);
@@ -597,7 +600,7 @@ export function PineTerminal({
 
       {/* Unified Horizontal BeUI Tabs Analysis Dock (Eliminates scattered cards; <= 10 rows enforced) */}
       <div className="min-w-0 rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
-        <Tabs value={dockTab} onValueChange={(v) => setDockTab(v as "gate" | "fills" | "shadow")} sound variant="segment" className="space-y-4">
+        <Tabs value={dockTab} onValueChange={(v) => setDockTab(v as "gate" | "shadow")} sound variant="segment" className="space-y-4">
           <TabsList className="flex w-full flex-nowrap justify-start gap-1 overflow-x-auto rounded-2xl p-1 [scrollbar-width:none] [-webkit-overflow-scrolling:touch]">
             <TabsTrigger value="gate" className="shrink-0 gap-1.5 whitespace-nowrap px-3 py-1.5 text-xs">
               <span
@@ -610,12 +613,6 @@ export function PineTerminal({
                 }`}
               />
               Preflight Gate
-            </TabsTrigger>
-            <TabsTrigger value="fills" className="shrink-0 gap-1.5 whitespace-nowrap px-3 py-1.5 text-xs">
-              Simulated Fills
-              <span className="rounded-full bg-surface-2 px-1.5 py-0.5 text-[10px] text-muted">
-                {execResult?.trades.length ?? 0}
-              </span>
             </TabsTrigger>
             <TabsTrigger value="shadow" className="shrink-0 gap-1.5 whitespace-nowrap px-3 py-1.5 text-xs">
               <span className="h-2 w-2 shrink-0 rounded-full bg-preview" />
@@ -632,81 +629,6 @@ export function PineTerminal({
               onRunGate={() => evaluateGate(source)}
               onApplyPatchAndRetest={handleApplyPatchAndRetest}
             />
-          </TabsContent>
-
-          <TabsContent value="fills">
-            {!execResult || execResult.trades.length === 0 ? (
-              <div className="rounded-control border border-line bg-bg-soft p-6 text-center text-xs text-muted">
-                No closed simulated fills on the current window yet. Run Pine or switch timeframe.
-              </div>
-            ) : (
-              (() => {
-                const ordered = execResult.trades.toReversed();
-                const pageSize = 10;
-                const safePage = Math.min(
-                  fillsPage,
-                  Math.max(1, Math.ceil(ordered.length / pageSize))
-                );
-                const pageRows = ordered.slice(
-                  (safePage - 1) * pageSize,
-                  safePage * pageSize
-                );
-                return (
-                  <div className="space-y-3">
-                    <div
-                      tabIndex={0}
-                      role="region"
-                      aria-label="Simulated trade fills"
-                      className="overflow-x-auto rounded-control border border-line"
-                    >
-                      <table className="w-full min-w-[460px] text-left text-xs">
-                        <caption className="sr-only">Simulated trade fills</caption>
-                        <thead className="border-b border-line bg-bg-soft text-xs text-muted">
-                          <tr>
-                            <th scope="col" className="px-4 py-2.5">Side</th>
-                            <th scope="col" className="px-4 py-2.5">Entry UTC</th>
-                            <th scope="col" className="px-4 py-2.5 text-right">Entry Px</th>
-                            <th scope="col" className="px-4 py-2.5 text-right">Exit Px</th>
-                            <th scope="col" className="px-4 py-2.5 text-right">PnL</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-line">
-                          {pageRows.map((t, idx) => (
-                            <tr key={`${t.id}-${idx}`} className="hover:bg-surface-2/60">
-                              <td className="px-4 py-2.5 font-semibold uppercase text-success">
-                                {t.direction}
-                              </td>
-                              <td className="px-4 py-2.5 text-muted">
-                                {formatHumanDateTime(t.entryTime * 1000)}
-                              </td>
-                              <td className="px-4 py-2.5 text-right text-fg tabular-nums">
-                                {formatTradePrice(t.entryPrice)}
-                              </td>
-                              <td className="px-4 py-2.5 text-right text-fg tabular-nums">
-                                {formatTradePrice(t.exitPrice)}
-                              </td>
-                              <td
-                                className={`px-4 py-2.5 text-right font-medium tabular-nums ${
-                                  t.pnl >= 0 ? "text-success" : "text-danger"
-                                }`}
-                              >
-                                {t.pnl >= 0 ? "+" : ""}${t.pnl.toFixed(2)}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                    <MotionPagination
-                      page={safePage}
-                      totalItems={ordered.length}
-                      pageSize={pageSize}
-                      onPageChange={setFillsPage}
-                    />
-                  </div>
-                );
-              })()
-            )}
           </TabsContent>
 
           <TabsContent value="shadow">
