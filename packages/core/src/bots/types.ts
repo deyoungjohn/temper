@@ -15,7 +15,7 @@ export interface BotExecutionRecord {
   id: string;
   executedAt: string;
   mode: BotExecutionMode;
-  status: "EXECUTED" | "SIMULATED" | "BLOCKED" | "SKIPPED";
+  status: "EXECUTED" | "SIMULATED" | "BLOCKED" | "FAILED" | "SKIPPED";
   signal?: BotExecutionSignal;
   fundingAsset: BotFundingAsset;
   inputMint: string;

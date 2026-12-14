@@ -520,7 +520,7 @@ export function DeployLiveBotPanel({
         return;
       }
       const tickMsg = data.execution?.reason ?? "Bot evaluation tick completed.";
-      if (data.execution?.status === "BLOCKED") {
+      if (data.execution?.status === "BLOCKED" || data.execution?.status === "FAILED") {
         toast.error(tickMsg);
       } else {
         toast.success(tickMsg);
@@ -1026,6 +1026,8 @@ export function DeployLiveBotPanel({
                                     latest.status === "EXECUTED" || latest.status === "SIMULATED"
                                       ? "font-medium text-success"
                                       : latest.status === "BLOCKED"
+                                      ? "font-medium text-warn"
+                                      : latest.status === "FAILED"
                                       ? "font-medium text-danger"
                                       : "text-muted"
                                   }
@@ -1036,6 +1038,8 @@ export function DeployLiveBotPanel({
                                     ? "Simulated"
                                     : latest.status === "BLOCKED"
                                     ? "Blocked"
+                                    : latest.status === "FAILED"
+                                    ? "Failed"
                                     : "Skipped"}
                                 </span>
                                 <span className="text-muted">·</span>
@@ -1185,7 +1189,7 @@ export function DeployLiveBotPanel({
                                     ) : (
                                       <div
                                         className={`border-l-2 pl-2.5 text-xs leading-relaxed text-fg whitespace-normal break-words ${
-                                          latest.status === "BLOCKED"
+                                          (latest.status === "BLOCKED" || latest.status === "FAILED")
                                             ? "border-danger/60"
                                             : "border-accent/60"
                                         }`}

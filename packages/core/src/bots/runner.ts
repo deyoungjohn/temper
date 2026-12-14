@@ -167,6 +167,9 @@ export function classifyLiveSwapError(err: unknown, delegatePubkey?: string): st
   if (/Blockhash not found|block height exceeded/i.test(combined)) {
     return "Solana blockhash expired before confirmation — will retry on the next tick.";
   }
+  if (/decoded data too large|encoding overruns|VersionedTransaction.*too large/i.test(combined)) {
+    return "Swap route exceeded Solana's 1,232-byte transaction limit — will retry with a compact route.";
+  }
   if (/AlreadyProcessed|AccountInUse/i.test(combined)) {
     return "Concurrent tick overlapped an in-flight swap — skipped duplicate execution.";
   }
@@ -175,6 +178,12 @@ export function classifyLiveSwapError(err: unknown, delegatePubkey?: string): st
     return `Onchain swap simulation failed: ${simMatch[1].trim()}.`;
   }
   return "Onchain swap simulation failed — check worker logs for details.";
+}
+
+function isFirewallPolicyBlockReason(reason: string): boolean {
+  return /spend cap|basis spread|allowlist|paused or revoked|newer bot|Insufficient delegated|firewall rejected|not configured for two-way|single-order cap/i.test(
+    reason
+  );
 }
 
 /**
@@ -290,7 +299,7 @@ export async function executeBotTick(
   const effectiveDailySpent = lastEvalDay && lastEvalDay !== todayUtcDay ? 0 : bot.dailySpentUsd;
   const latestExec = bot.executions[0] ?? null;
   const isDuplicateScheduledBlock = (reason: string): boolean => {
-    if (options.force || !latestExec || latestExec.status !== "BLOCKED") return false;
+    if (options.force || !latestExec || (latestExec.status !== "BLOCKED" && latestExec.status !== "FAILED")) return false;
     return latestExec.reason === reason && latestExec.executedAt.slice(0, 10) === todayUtcDay;
   };
 
@@ -641,12 +650,17 @@ export async function executeBotTick(
 
       const ownerInputAta = deriveAssociatedTokenAddress(ownerPk, inputMintPk, inputTokenProgramId);
       const ownerOutputAta = deriveAssociatedTokenAddress(ownerPk, outputMintPk, outputTokenProgramId);
-      const { instruction: ensureOutputAtaIx } = buildCreateAtaIdempotentInstruction({
-        payer: delegateKeypair.publicKey,
-        owner: ownerPk,
-        mint: outputMintPk,
-        tokenProgramId: outputTokenProgramId,
-      });
+      const outputAtaInfo = await connection.getAccountInfo(ownerOutputAta, "confirmed").catch(() => null);
+      const preSwapSetupInstructions = outputAtaInfo
+        ? []
+        : [
+            buildCreateAtaIdempotentInstruction({
+              payer: delegateKeypair.publicKey,
+              owner: ownerPk,
+              mint: outputMintPk,
+              tokenProgramId: outputTokenProgramId,
+            }).instruction,
+          ];
 
       const swapIxs = await fetchJupiterSwapInstructions({
         quoteResponse: quote,
@@ -699,7 +713,7 @@ export async function executeBotTick(
         payer: delegateKeypair.publicKey,
         ed25519AttestationIx: ed25519Ix,
         guardedSwapIx,
-        preSwapSetupInstructions: [ensureOutputAtaIx],
+        preSwapSetupInstructions,
         swapInstructions: swapIxs,
         receipt: null,
       });
@@ -736,7 +750,7 @@ export async function executeBotTick(
       console.error(`[temper-worker] Live swap failed for bot ${bot.id}:`, liveErr);
       const failRec = makeRecord({
         mode: "LIVE",
-        status: "BLOCKED",
+        status: isFirewallPolicyBlockReason(friendlyReason) ? "BLOCKED" : "FAILED",
         signal: resolvedSignal,
         inputMint: swapInputMint,
         outputMint: swapOutputMint,
@@ -814,7 +828,7 @@ export async function runActiveBotsCycle(storePath?: string): Promise<{
           basisBps: 0,
           signature: null,
           explorerUrl: null,
-          status: "BLOCKED",
+          status: "FAILED",
           reason: friendly,
         },
         storePath

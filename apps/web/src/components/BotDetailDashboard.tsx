@@ -35,7 +35,7 @@ interface BotExecutionItem {
   id: string;
   executedAt: string;
   mode: "LIVE" | "PAPER";
-  status: "EXECUTED" | "SIMULATED" | "BLOCKED" | "SKIPPED";
+  status: "EXECUTED" | "SIMULATED" | "BLOCKED" | "FAILED" | "SKIPPED";
   signal: "BUY" | "SELL" | "NONE";
   fundingAsset: "SOL" | "USDC";
   ticker: string;
@@ -75,7 +75,7 @@ interface BotRecordItem {
   executions: BotExecutionItem[];
 }
 
-type StatusFilter = "all" | "executed" | "blocked";
+type StatusFilter = "all" | "executed" | "blocked" | "failed";
 const PAGE_SIZE = MAX_ROWS_PER_PAGE;
 
 export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
@@ -171,7 +171,7 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
         toast.error(json.error ?? "Manual tick could not be executed.");
       } else {
         const msg = json.execution?.reason ?? "Tick evaluated.";
-        if (json.execution?.status === "BLOCKED") {
+        if (json.execution?.status === "BLOCKED" || json.execution?.status === "FAILED") {
           toast.error(msg);
         } else {
           toast.success(msg);
@@ -236,8 +236,8 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
     const seenBlocks = new Set<string>();
     const out: BotExecutionItem[] = [];
     for (const ex of bot.executions ?? []) {
-      if (ex.status === "BLOCKED") {
-        const key = `${ex.executedAt.slice(0, 10)}::${ex.reason}`;
+      if (ex.status === "BLOCKED" || ex.status === "FAILED") {
+        const key = `${ex.status}::${ex.executedAt.slice(0, 10)}::${ex.reason}`;
         if (seenBlocks.has(key)) continue;
         seenBlocks.add(key);
       }
@@ -265,6 +265,7 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
     let soldUnits = 0;
     let executedCount = 0;
     let blockedCount = 0;
+    let failedCount = 0;
 
     for (const ex of rangeExecutions) {
       if (ex.status === "EXECUTED" || ex.status === "SIMULATED") {
@@ -278,6 +279,8 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
         }
       } else if (ex.status === "BLOCKED") {
         blockedCount += 1;
+      } else if (ex.status === "FAILED") {
+        failedCount += 1;
       }
     }
     return {
@@ -288,6 +291,7 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
       soldUnits,
       executedCount,
       blockedCount,
+      failedCount,
     };
   }, [rangeExecutions]);
 
@@ -297,6 +301,9 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
       return rangeExecutions.filter(
         (ex) => ex.status === "EXECUTED" || ex.status === "SIMULATED"
       );
+    }
+    if (statusFilter === "failed") {
+      return rangeExecutions.filter((ex) => ex.status === "FAILED");
     }
     return rangeExecutions.filter((ex) => ex.status === "BLOCKED");
   }, [rangeExecutions, statusFilter]);
@@ -528,7 +535,7 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
             />
           </div>
           <p className="mt-1.5 text-[11px] text-muted tabular-nums">
-            ±{bot.maxBasisBps} bps max basis · {metrics.blockedCount} blocked
+            ±{bot.maxBasisBps} bps max basis · {metrics.blockedCount} blocked{metrics.failedCount > 0 ? ` · ${metrics.failedCount} failed` : ""}
           </p>
         </div>
       </div>
@@ -553,6 +560,7 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
                   { id: "all", label: "All" },
                   { id: "executed", label: "Executed" },
                   { id: "blocked", label: "Blocked" },
+                  { id: "failed", label: "Failed" },
                 ] as const
               ).map((tab) => (
                 <button
@@ -607,6 +615,7 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
                   {pagedRows.map((ex) => {
                     const isExec = ex.status === "EXECUTED" || ex.status === "SIMULATED";
                     const isBlocked = ex.status === "BLOCKED";
+                    const isFailed = ex.status === "FAILED";
                     const isSell = ex.signal === "SELL";
                     const hasTxLink = Boolean(ex.explorerUrl && ex.signature);
                     const isClippable = !hasTxLink && ex.reason.trim().length > 42;
@@ -663,6 +672,8 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
                                 isExec
                                   ? "bg-success-bg text-success"
                                   : isBlocked
+                                  ? "bg-warn-bg text-warn"
+                                  : isFailed
                                   ? "bg-danger-bg text-danger"
                                   : "bg-surface-2 text-muted"
                               )}
@@ -673,6 +684,8 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
                                 ? "Simulated"
                                 : ex.status === "BLOCKED"
                                 ? "Blocked"
+                                : ex.status === "FAILED"
+                                ? "Failed"
                                 : "Skipped"}
                             </span>
                           </td>
