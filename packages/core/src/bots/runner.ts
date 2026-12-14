@@ -313,6 +313,7 @@ export async function executeBotTick(
         maxAccounts: 24,
         dexes: CPI_SAFE_DEXES,
         onlyDirectRoutes: true,
+        instructionVersion: "V1",
       });
     } catch {
       quote = await fetchJupiterQuote({
@@ -322,6 +323,7 @@ export async function executeBotTick(
         slippageBps: Math.min(100, bot.maxBasisBps),
         maxAccounts: 24,
         dexes: CPI_SAFE_DEXES,
+        instructionVersion: "V1",
       });
     }
     estimatedOutputUi = Number(quote.outAmount) / Math.pow(10, outputDecimals);
@@ -404,7 +406,7 @@ export async function executeBotTick(
     const swapIxs = await fetchJupiterSwapInstructions({
       quoteResponse: quote,
       userPublicKey: policyPda.toBase58(),
-      destinationTokenAccount: ownerOutputAta.toBase58(),
+      useSharedAccounts: true,
       wrapAndUnwrapSol: false,
     });
 

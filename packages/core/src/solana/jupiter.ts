@@ -87,6 +87,7 @@ export async function fetchJupiterQuote(params: {
   maxAccounts?: number;
   dexes?: string;
   onlyDirectRoutes?: boolean;
+  instructionVersion?: "V1" | "V2";
   jupiterBaseUrl?: string;
   fetchFn?: typeof fetch;
 }): Promise<JupiterQuoteResponse> {
@@ -102,7 +103,7 @@ export async function fetchJupiterQuote(params: {
     outputMint: params.outputMint,
     amount: String(Math.max(1, Math.round(params.amountBaseUnits))),
     slippageBps: String(slippage),
-    instructionVersion: "V2",
+    ...(params.instructionVersion === "V1" ? {} : { instructionVersion: params.instructionVersion ?? "V2" }),
     ...(params.maxAccounts ? { maxAccounts: String(params.maxAccounts) } : {}),
     ...(params.dexes ? { dexes: params.dexes } : {}),
     ...(params.onlyDirectRoutes ? { onlyDirectRoutes: "true" } : {}),
@@ -124,6 +125,7 @@ export async function fetchJupiterSwapInstructions(params: {
   quoteResponse: JupiterQuoteResponse;
   userPublicKey: string;
   destinationTokenAccount?: string;
+  useSharedAccounts?: boolean;
   wrapAndUnwrapSol?: boolean;
   jupiterBaseUrl?: string;
   fetchFn?: typeof fetch;
@@ -140,6 +142,7 @@ export async function fetchJupiterSwapInstructions(params: {
       quoteResponse: params.quoteResponse,
       userPublicKey: params.userPublicKey,
       ...(params.destinationTokenAccount ? { destinationTokenAccount: params.destinationTokenAccount } : {}),
+      ...(params.useSharedAccounts !== undefined ? { useSharedAccounts: params.useSharedAccounts } : {}),
       wrapAndUnwrapSol: params.wrapAndUnwrapSol ?? true,
       dynamicComputeUnitLimit: true,
     }),
