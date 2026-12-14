@@ -1,6 +1,8 @@
 import test from "node:test";
+import { classifyLiveSwapError } from "../bots/runner.js";
+import { buildExecuteGuardedSwapInstruction, deriveAssociatedTokenAddress } from "../solana/firewall-program.js";
 import assert from "node:assert/strict";
-import { Keypair } from "@solana/web3.js";
+import { Keypair, PublicKey } from "@solana/web3.js";
 import { fetchClmmDepthLadder } from "../clmm/depth.js";
 import {
   ALLOWLISTED_XSTOCKS_MINTS,
@@ -294,4 +296,101 @@ test("buildMemoAnchorTransaction and buildBlinkMirrorTransaction produce genuine
   assert.equal(updated?.solscanMemoTxSignature, fakeValidSig);
   assert.equal(getPassportById("nvda-us-session-v1")?.solscanMemoTxSignature, fakeValidSig);
   assert.throws(() => recordPassportAnchorSignature("nvda-us-session-v1", "bad-sig!"));
+});
+
+test("buildExecuteGuardedSwapInstruction rewrites policyInputAta and Token-2022 policyOutputAta to owner ATAs", () => {
+  const delegate = Keypair.generate().publicKey;
+  const owner = Keypair.generate().publicKey;
+  const policyPda = Keypair.generate().publicKey;
+  const inputMint = new PublicKey("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
+  const outputMint = new PublicKey("Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh");
+  const token2022 = new PublicKey("TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb");
+
+  const ownerInputAta = deriveAssociatedTokenAddress(owner, inputMint);
+  const ownerOutputAta = deriveAssociatedTokenAddress(owner, outputMint, token2022);
+  const policyInputAta = deriveAssociatedTokenAddress(policyPda, inputMint);
+  const policyOutputAta = deriveAssociatedTokenAddress(policyPda, outputMint, token2022);
+
+  const ix = buildExecuteGuardedSwapInstruction({
+    delegate,
+    policyPda,
+    ownerInputAta,
+    ownerOutputAta,
+    inputMint,
+    outputMint,
+    inputAmountBase: 500_000n,
+    inputDecimals: 6,
+    expectedOutputAmountBase: 389_000n,
+    outputDecimals: 8,
+    inputUsdPriceE6: 1_000_000n,
+    outputUsdPriceE6: 130_000_000n,
+    attestedAtUnix: 1700000000n,
+    scriptSha256: Buffer.alloc(32, 1),
+    outputTokenProgramId: token2022,
+    swapInstruction: {
+      programId: "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4",
+      data: Buffer.from([1, 2, 3, 4]).toString("base64"),
+      accounts: [
+        { pubkey: token2022.toBase58(), isSigner: false, isWritable: false },
+        { pubkey: policyPda.toBase58(), isSigner: true, isWritable: false },
+        { pubkey: policyInputAta.toBase58(), isSigner: false, isWritable: true },
+        { pubkey: policyOutputAta.toBase58(), isSigner: false, isWritable: true },
+      ],
+    },
+  });
+
+  // Fixed keys occupy indices 0..5; remainingAccounts start at index 6
+  const remaining = ix.keys.slice(6);
+  assert.equal(remaining[1].pubkey.toBase58(), policyPda.toBase58());
+  assert.equal(remaining[1].isSigner, false);
+  assert.equal(remaining[2].pubkey.toBase58(), ownerInputAta.toBase58());
+  assert.equal(remaining[2].isWritable, true);
+  assert.equal(remaining[3].pubkey.toBase58(), ownerOutputAta.toBase58());
+  assert.equal(remaining[3].isWritable, true);
+});
+
+test("classifyLiveSwapError cleanly separates 0-SOL fee payer, System 0x1, Jupiter 0x1789, SPL 0x1, and Anchor 0x65", () => {
+  const del = "5DvaZcjojibpm4Xbr7ueoCTwJV4NAMwjiaHSMg7B8LCv";
+  assert.match(
+    classifyLiveSwapError(new Error("Transaction simulation failed: This account may not be used to pay transaction fees."), del),
+    /5Dva\.\.\.8LCv.*0 SOL/i
+  );
+  assert.match(
+    classifyLiveSwapError(
+      Object.assign(new Error("Simulation failed"), {
+        transactionLogs: [
+          "Transfer: insufficient lamports 0, need 2074080",
+          "Program 11111111111111111111111111111111 failed: custom program error: 0x1",
+        ],
+      }),
+      del
+    ),
+    /5Dva\.\.\.8LCv.*insufficient SOL/i
+  );
+  assert.match(
+    classifyLiveSwapError(
+      Object.assign(new Error("Simulation failed"), {
+        transactionLogs: [
+          "Program JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4 failed: custom program error: 0x1789",
+        ],
+      }),
+      del
+    ),
+    /Jupiter swap failed \(0x1789: InvalidTokenAccount\)/
+  );
+  assert.match(
+    classifyLiveSwapError(
+      Object.assign(new Error("Simulation failed"), {
+        transactionLogs: [
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA failed: custom program error: 0x1",
+        ],
+      }),
+      del
+    ),
+    /Insufficient delegated token balance or allowance/i
+  );
+  assert.match(
+    classifyLiveSwapError(new Error("custom program error: 0x65"), del),
+    /needs upgrade to execute_guarded_swap/i
+  );
 });

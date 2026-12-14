@@ -76,6 +76,62 @@ export async function fetchSolUsdSpotPrice(): Promise<number> {
   return 150;
 }
 
+const JUPITER_ERROR_NAMES: Record<string, string> = {
+  "0x1771": "SlippageToleranceExceeded",
+  "0x1778": "NotEnoughAccountKeys",
+  "0x177e": "IncorrectTokenProgramID",
+  "0x1788": "InsufficientFunds",
+  "0x1789": "InvalidTokenAccount",
+};
+
+export function classifyLiveSwapError(err: unknown, delegatePubkey?: string): string {
+  const rawMsg = err instanceof Error ? err.message : String(err ?? "Onchain swap execution failed.");
+  const logs =
+    typeof err === "object" && err !== null && Array.isArray((err as { transactionLogs?: unknown }).transactionLogs)
+      ? (err as { transactionLogs: string[] }).transactionLogs
+      : [];
+  const combined = `${rawMsg}\n${logs.join("\n")}`;
+  const shortDel = delegatePubkey
+    ? `${delegatePubkey.slice(0, 4)}...${delegatePubkey.slice(-4)}`
+    : "delegate";
+
+  if (/may not be used to pay transaction fees|Attempt to debit an account but found no record of a prior credit/i.test(combined)) {
+    return `Worker execution wallet (${shortDel}) has 0 SOL and cannot pay transaction fees.`;
+  }
+  if (
+    /insufficient lamports|Program 11111111111111111111111111111111 failed: custom program error: 0x1/i.test(
+      combined
+    )
+  ) {
+    return `Worker execution wallet (${shortDel}) has insufficient SOL for transaction fees or ATA rent.`;
+  }
+  if (/InstructionFallbackNotFound|custom program error: 0x65/i.test(combined)) {
+    return "Onchain firewall program needs upgrade to execute_guarded_swap.";
+  }
+  const jupMatch = combined.match(
+    /Program JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4 failed: custom program error: (0x[0-9a-f]+)/i
+  );
+  if (jupMatch) {
+    const code = jupMatch[1].toLowerCase();
+    const label = JUPITER_ERROR_NAMES[code];
+    return label
+      ? `Jupiter swap failed (${code}: ${label}).`
+      : `Jupiter swap failed (${code}).`;
+  }
+  if (
+    /Program (TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA|TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb) failed: custom program error: 0x1|Error: insufficient funds|OwnerMismatch|InvalidDelegate/i.test(
+      combined
+    )
+  ) {
+    return "Insufficient delegated token balance or allowance on Policy PDA.";
+  }
+  const simMatch = rawMsg.match(/Transaction simulation failed:\s*([^\n.]+)/i);
+  if (simMatch) {
+    return `Onchain swap simulation failed: ${simMatch[1].trim()}.`;
+  }
+  return "Onchain swap simulation failed — check worker logs for details.";
+}
+
 export function getWorkerPublicConfig(): {
   programId: string;
   delegatePubkey: string;
@@ -355,6 +411,7 @@ export async function executeBotTick(
       scriptSha256: sha256HexToBytes(bot.scriptSha256),
       swapInstruction: swapIxs.swapInstruction,
       inputTokenProgramId,
+      outputTokenProgramId,
       programId: new PublicKey(bot.programId),
     });
 
@@ -389,14 +446,7 @@ export async function executeBotTick(
       appendBotExecution(bot.id, rec, options.storePath);
       return rec;
     } catch (liveErr) {
-      const rawMsg = liveErr instanceof Error ? liveErr.message : "Onchain swap execution failed.";
-      const isFallbackErr = /InstructionFallbackNotFound|0x65|custom program error: 0x65/i.test(rawMsg);
-      const isAllowanceErr = /insufficient funds|custom program error: 0x1|OwnerMismatch|InvalidDelegate/i.test(rawMsg);
-      const friendlyReason = isFallbackErr
-        ? "Onchain firewall program needs upgrade to execute_guarded_swap."
-        : isAllowanceErr
-        ? "Insufficient delegated token balance or allowance on Policy PDA."
-        : "Onchain swap simulation failed — check worker logs for details.";
+      const friendlyReason = classifyLiveSwapError(liveErr, delegateKeypair.publicKey.toBase58());
       console.error(`[temper-worker] Live swap failed for bot ${bot.id}:`, liveErr);
       const failRec = makeRecord({
         mode: "LIVE",
