@@ -8,7 +8,6 @@ import { GlassSearch, type GlassSearchLayer } from "./ui/glass-search";
 import { lintPineScript, type LintReport } from "@temper/core/linter";
 import {
   PINE_PRESETS,
-  type PineCandle,
   type PineExecutionResult,
 } from "@temper/core/pine";
 import { TemperChart } from "./TemperChart";
@@ -107,6 +106,11 @@ export function PineTerminal({
     () => savedMemory?.lastEvaluatedSource ?? null
   );
   const [replayTrigger, setReplayTrigger] = useState(0);
+  const [workerError, setWorkerError] = useState<string | null>(null);
+  const [replayProgress, setReplayProgress] = useState<{
+    active: boolean;
+    currentTimestampSec: number | null;
+  }>({ active: false, currentTimestampSec: null });
 
   const abortRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
@@ -163,15 +167,7 @@ export function PineTerminal({
 
       const reqId = ++requestIdRef.current;
       setRunningWorker(true);
-
-      const candles: PineCandle[] = ohlcvBars.map((b) => ({
-        time: b.timestampSec,
-        open: b.open,
-        high: b.high,
-        low: b.low,
-        close: b.close,
-        volume: b.volumeUsd,
-      }));
+      setWorkerError(null);
 
       void (async () => {
         try {
@@ -181,13 +177,20 @@ export function PineTerminal({
             signal: controller.signal,
             body: JSON.stringify({
               source: scriptSource,
-              candles,
+              poolAddress: pool.poolAddress,
               symbol: pool.pairLabel,
               timeframe: tf,
             }),
           });
           if (reqId !== requestIdRef.current) return;
           if (!res.ok) {
+            setWorkerError(
+              res.status === 429
+                ? "Too many Pine runs in a short window. Wait a few seconds and retry."
+                : res.status === 413
+                  ? "Pine script exceeds the maximum size limit."
+                  : "Pine backtest failed to run. Check syntax or retry."
+            );
             setRunningWorker(false);
             return;
           }
@@ -203,8 +206,11 @@ export function PineTerminal({
           if (options?.animateReplay && json.result) {
             setReplayTrigger((n) => n + 1);
           }
-        } catch {
-          // Ignore aborted requests
+        } catch (err) {
+          if (err instanceof DOMException && err.name === "AbortError") return;
+          if (reqId === requestIdRef.current) {
+            setWorkerError("Network error while running Pine backtest. Please retry.");
+          }
         } finally {
           if (reqId === requestIdRef.current) {
             setRunningWorker(false);
@@ -496,6 +502,42 @@ export function PineTerminal({
     return base;
   }, [isCustomScript, importedFileName]);
 
+  // Live streaming KPI metrics during TradingView Bar Replay; full final metrics when idle
+  const displayedPerformance = useMemo(() => {
+    if (!execResult) return null;
+    if (!replayProgress.active || replayProgress.currentTimestampSec === null) {
+      return execResult.performance;
+    }
+    const cutoff = replayProgress.currentTimestampSec;
+    let netProfit = 0;
+    let closedTrades = 0;
+    let winningTrades = 0;
+    for (const t of execResult.trades) {
+      if (t.exitTime <= cutoff) {
+        closedTrades += 1;
+        netProfit += t.pnl;
+        if (t.pnl > 0) winningTrades += 1;
+      }
+    }
+    let peak = -Infinity;
+    let maxDrawdownPercent = 0;
+    for (const pt of execResult.equity) {
+      if (pt.time > cutoff) break;
+      if (pt.equity > peak) peak = pt.equity;
+      if (peak > 0) {
+        const ddPct = ((peak - pt.equity) / peak) * 100;
+        if (ddPct > maxDrawdownPercent) maxDrawdownPercent = ddPct;
+      }
+    }
+    return {
+      ...execResult.performance,
+      netProfit,
+      closedTrades,
+      winRate: closedTrades > 0 ? (winningTrades / closedTrades) * 100 : 0,
+      maxDrawdownPercent,
+    };
+  }, [execResult, replayProgress]);
+
   const xStocksCount = availablePools.filter((p) => (p.issuer ?? "xStocks") === "xStocks").length;
   const backpackCount = availablePools.filter((p) => p.issuer === "Backpack").length;
   const preStocksCount = availablePools.filter((p) => p.issuer === "PreStocks").length;
@@ -705,43 +747,55 @@ export function PineTerminal({
             trades={execResult?.trades ?? []}
             basis={basis}
             replayTrigger={replayTrigger}
+            onReplayProgress={setReplayProgress}
           />
 
-          {/* Strategy Performance Summary */}
+          {workerError && (
+            <div className="rounded-control border border-danger/30 bg-danger-bg px-3 py-2 text-xs text-danger">
+              {workerError}
+            </div>
+          )}
+
+          {/* Strategy Performance Summary (ticks live during Bar Replay) */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-xl border border-line bg-surface p-3">
-              <div className="text-[11px] uppercase text-muted">Net Profit</div>
+              <div className="flex items-center justify-between text-[11px] uppercase text-muted">
+                <span>Net Profit</span>
+                {replayProgress.active && (
+                  <span className="size-1.5 animate-pulse rounded-full bg-accent" />
+                )}
+              </div>
               <div
-                className={`mt-1 text-base font-semibold ${
-                  (execResult?.performance?.netProfit ?? 0) >= 0
+                className={`mt-1 text-base font-semibold tabular-nums ${
+                  (displayedPerformance?.netProfit ?? 0) >= 0
                     ? "text-emerald-300"
                     : "text-rose-300"
                 }`}
               >
-                {execResult?.performance
-                  ? `${execResult.performance.netProfit >= 0 ? "+" : ""}$${execResult.performance.netProfit.toFixed(2)}`
+                {displayedPerformance
+                  ? `${displayedPerformance.netProfit >= 0 ? "+" : ""}$${displayedPerformance.netProfit.toFixed(2)}`
                   : "—"}
               </div>
             </div>
             <div className="rounded-xl border border-line bg-surface p-3">
               <div className="text-[11px] uppercase text-muted">Closed Trades</div>
-              <div className="mt-1 text-base font-semibold text-fg">
-                {execResult?.performance ? execResult.performance.closedTrades : "—"}
+              <div className="mt-1 text-base font-semibold text-fg tabular-nums">
+                {displayedPerformance ? displayedPerformance.closedTrades : "—"}
               </div>
             </div>
             <div className="rounded-xl border border-line bg-surface p-3">
               <div className="text-[11px] uppercase text-muted">Win Rate</div>
-              <div className="mt-1 text-base font-semibold text-sky-300">
-                {execResult?.performance
-                  ? `${execResult.performance.winRate.toFixed(1)}%`
+              <div className="mt-1 text-base font-semibold text-sky-300 tabular-nums">
+                {displayedPerformance
+                  ? `${displayedPerformance.winRate.toFixed(1)}%`
                   : "—"}
               </div>
             </div>
             <div className="rounded-xl border border-line bg-surface p-3">
               <div className="text-[11px] uppercase text-muted">Max Drawdown</div>
-              <div className="mt-1 text-base font-semibold text-amber-300">
-                {execResult?.performance
-                  ? `${execResult.performance.maxDrawdownPercent.toFixed(2)}%`
+              <div className="mt-1 text-base font-semibold text-amber-300 tabular-nums">
+                {displayedPerformance
+                  ? `${displayedPerformance.maxDrawdownPercent.toFixed(2)}%`
                   : "—"}
               </div>
             </div>
