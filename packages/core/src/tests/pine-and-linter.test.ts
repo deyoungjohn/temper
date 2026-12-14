@@ -50,14 +50,14 @@ if close > htf
 });
 
 test("Static linter passes both naive and US-session guarded presets with zero errors", () => {
-  for (const id of ["nasdaq-ema-naive", "us-session-guarded"]) {
+  for (const id of ["nasdaq-ema-naive", "us-session-guarded", "nvdax-5m-dca-test", "nvdax-5m-sell-test"]) {
     const preset = getPinePresetById(id);
     assert.ok(preset);
     const report = lintPineScript(preset.source);
     assert.equal(report.errorCount, 0, `${id} should have 0 lint errors`);
     assert.equal(report.blocksLiveGate, false);
   }
-  assert.equal(PINE_PRESETS.length, 5);
+  assert.equal(PINE_PRESETS.length, 6);
 });
 
 test("OpenPineScript executes deterministically on NVDAx 1h fixture candles", () => {

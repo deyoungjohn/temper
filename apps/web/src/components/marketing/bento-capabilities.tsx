@@ -17,21 +17,21 @@ const CARDS: readonly BentoCardItem[] = [
     titleLines: ["Execution that", "prevents mistakes"],
     body: "Onchain basis spread caps, daily spend limits, allowlisted equity mints, and Jupiter V1 slippage floors enforced atomically before Solana capital moves.",
     glowStyle:
-      "radial-gradient(ellipse 68% 72% at 6% 4%, rgba(22, 199, 132, 0.42) 0%, rgba(29, 107, 255, 0.38) 38%, transparent 74%)",
+      "radial-gradient(ellipse 68% 72% at 6% 4%, rgba(29, 107, 255, 0.26) 0%, rgba(91, 156, 246, 0.10) 40%, transparent 74%)",
     delay: 0,
   },
   {
     titleLines: ["Autonomous bots", "with zero custody"],
     body: "Run two-way BUY and SELL bots from Pine Script or simple timed intervals in seconds, minutes, or hours. Funds stay in your wallet ATA with a bounded allowance and 1-click revoke.",
     glowStyle:
-      "radial-gradient(ellipse 68% 72% at 94% 6%, rgba(114, 196, 52, 0.46) 0%, rgba(22, 199, 132, 0.28) 36%, transparent 74%)",
+      "radial-gradient(ellipse 68% 72% at 94% 6%, rgba(29, 107, 255, 0.26) 0%, rgba(91, 156, 246, 0.10) 40%, transparent 74%)",
     delay: 0.1,
   },
   {
     titleLines: ["One terminal from idea to mainnet"],
     body: "Backtest against live Solana CLMM liquidity, pass the 7-point unseen holdout gate, anchor a Strategy Passport, and deploy live on NVDAx, TSLAx, SPYx, QQQx, and PreStocks.",
     glowStyle:
-      "radial-gradient(ellipse 46% 88% at 6% 96%, rgba(29, 107, 255, 0.46) 0%, rgba(29, 107, 255, 0.14) 44%, transparent 74%), radial-gradient(ellipse 46% 88% at 96% 8%, rgba(114, 196, 52, 0.44) 0%, rgba(22, 199, 132, 0.2) 42%, transparent 74%)",
+      "radial-gradient(ellipse 46% 88% at 6% 96%, rgba(29, 107, 255, 0.28) 0%, rgba(91, 156, 246, 0.09) 44%, transparent 74%), radial-gradient(ellipse 46% 88% at 96% 8%, rgba(41, 98, 255, 0.24) 0%, rgba(91, 156, 246, 0.09) 42%, transparent 74%)",
     fullWidth: true,
     delay: 0.16,
   },
@@ -73,11 +73,11 @@ export function BentoCapabilities() {
                 delay: reduced ? 0 : card.delay,
                 ease: EASE_OUT_EXPO,
               }}
-              className={`relative overflow-hidden rounded-[28px] border border-white/10 bg-[#0d0e11] px-7 py-12 text-center shadow-[0_24px_64px_rgba(0,0,0,0.45)] sm:px-12 sm:py-14 ${
+              className={`relative overflow-hidden rounded-[28px] border border-line bg-surface px-7 py-12 text-center shadow-card sm:px-12 sm:py-14 ${
                 card.fullWidth ? "md:col-span-2" : ""
               }`}
             >
-              {/* Ambient corner radial glow */}
+              {/* Theme-aware electric blue corner glow */}
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0"
@@ -85,7 +85,7 @@ export function BentoCapabilities() {
               />
 
               <div className="relative z-10 mx-auto flex max-w-xl flex-col items-center">
-                <h3 className="text-2xl font-semibold tracking-[-0.025em] text-white sm:text-[32px] sm:leading-[1.15]">
+                <h3 className="text-2xl font-semibold tracking-[-0.025em] text-fg sm:text-[32px] sm:leading-[1.15]">
                   {card.titleLines[0]}
                   {card.titleLines[1] ? (
                     <>
@@ -94,7 +94,7 @@ export function BentoCapabilities() {
                     </>
                   ) : null}
                 </h3>
-                <p className="mt-4 max-w-md text-sm leading-relaxed text-[#a1a1aa] sm:text-[15px]">
+                <p className="mt-4 max-w-md text-sm leading-relaxed text-muted sm:text-[15px]">
                   {card.body}
                 </p>
               </div>

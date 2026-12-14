@@ -61,6 +61,22 @@ if close > 0 and strategy.position_size == 0
 `,
   },
   {
+    id: "nvdax-5m-sell-test",
+    name: "NVDAx 5m Sell (Live Test)",
+    description:
+      "Fast 5-minute unwind preset for live onchain firewall testing — sells tokenized NVDAx back to SOL or USDC on every 5m interval with a 6% stop and 6% limit guard.",
+    expectedLintStatus: "CLEAN",
+    recommendedTimeframe: "5m",
+    source: `//@version=5
+strategy("NVDAx 5m Sell (Live Test)", overlay=true, initial_capital=1000, default_qty_type=strategy.percent_of_equity, default_qty_value=25)
+refMa = ta.ema(close, 5)
+plot(refMa, "5 EMA Reference", color=color.new(#2962ff, 0))
+if close > 0 and strategy.position_size == 0
+    strategy.entry("Sell_5m", strategy.short)
+    strategy.exit("Sell_5m_Exit", from_entry="Sell_5m", stop=close * 1.06, limit=close * 0.94)
+`,
+  },
+  {
     id: "nvdax-hourly-dca",
     name: "NVDAx Hourly DCA (US Market Hours)",
     description:

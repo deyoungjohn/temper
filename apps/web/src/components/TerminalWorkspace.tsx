@@ -83,6 +83,7 @@ export function TerminalWorkspace({
     }
   }, [selectedPresetId, source]);
   const [uploadedName, setUploadedName] = useState<string | null>(null);
+  const [presetSyncVersion, setPresetSyncVersion] = useState(0);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -113,6 +114,7 @@ export function TerminalWorkspace({
     setSource(match.source);
     setStrategyName(match.name);
     setUploadedName(null);
+    setPresetSyncVersion((v) => v + 1);
     if (match.recommendedTimeframe) {
       setTimeframe(match.recommendedTimeframe);
     }
@@ -285,6 +287,8 @@ export function TerminalWorkspace({
           <DeployLiveBotPanel
             source={source}
             strategyName={strategyName}
+            presetId={selectedPresetId}
+            presetSyncVersion={presetSyncVersion}
             ticker={selectedPool.ticker}
             poolAddress={selectedPool.poolAddress}
             timeframe={timeframe}
