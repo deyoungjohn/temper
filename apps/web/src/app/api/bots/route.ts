@@ -6,7 +6,7 @@ import { checkRateLimit, rateLimitExceededResponse } from "@/lib/rate-limit";
 import {
   USDC_MINT_ADDRESS,
   WSOL_MINT_ADDRESS,
-  buildUnsignedBotSetupTxBase64,
+  buildAndSimulateBotSetupTx,
   derivePolicyPdaBase58,
   encryptPineScript,
   findVerifiedPool,
@@ -112,6 +112,41 @@ export async function POST(req: Request) {
     const encryptedScript = encryptPineScript(input.source, input.ownerWallet);
     const nowIso = new Date().toISOString();
 
+    const resolvedOrderUsd = Number(input.orderUsd.toFixed(2));
+    const resolvedMaxOrderUsd = Number(Math.max(input.orderUsd, input.maxOrderUsd).toFixed(2));
+    const resolvedDailySpendCapUsd = Number(
+      Math.max(input.orderUsd, input.dailySpendCapUsd).toFixed(2)
+    );
+
+    let unsignedSetupTransaction: string | null = null;
+    if (input.executionMode === "LIVE") {
+      const setupResult = await buildAndSimulateBotSetupTx({
+        ownerWallet: input.ownerWallet,
+        policyId,
+        delegatePubkey: workerCfg.delegatePubkey,
+        oraclePubkey: workerCfg.oraclePubkey,
+        fundingAsset: input.fundingAsset,
+        outputMint,
+        tradeDirection: input.tradeDirection,
+        maxOrderUsd: resolvedMaxOrderUsd,
+        dailySpendCapUsd: resolvedDailySpendCapUsd,
+        maxBasisBps: input.maxBasisBps,
+        scriptSha256,
+        programId: workerCfg.programId,
+      });
+      if (setupResult.simulationError || !setupResult.transaction) {
+        return NextResponse.json(
+          {
+            error:
+              setupResult.simulationError ??
+              "Unable to prepare onchain Policy PDA transaction. Please try again.",
+          },
+          { status: 400 }
+        );
+      }
+      unsignedSetupTransaction = setupResult.transaction;
+    }
+
     const bot = upsertBot({
       id: `bot_${randomUUID().slice(0, 10)}`,
       name: input.name,
@@ -129,16 +164,15 @@ export async function POST(req: Request) {
       timeframe: input.timeframe,
       tradeDirection: input.tradeDirection,
       frequencySec: input.frequencySec ?? null,
-      orderUsd: Number(input.orderUsd.toFixed(2)),
-      maxOrderUsd: Number(Math.max(input.orderUsd, input.maxOrderUsd).toFixed(2)),
-      dailySpendCapUsd: Number(
-        Math.max(input.orderUsd, input.dailySpendCapUsd).toFixed(2)
-      ),
+      orderUsd: resolvedOrderUsd,
+      maxOrderUsd: resolvedMaxOrderUsd,
+      dailySpendCapUsd: resolvedDailySpendCapUsd,
       maxBasisBps: input.maxBasisBps,
       maxDrawdownPct: Number(input.maxDrawdownPct.toFixed(2)),
       scriptSha256,
       encryptedScript,
-      status: "ACTIVE",
+      // LIVE bots remain PAUSED until the owner signs & submits the onchain Policy PDA tx
+      status: input.executionMode === "LIVE" ? "PAUSED" : "ACTIVE",
       executionMode: input.executionMode,
       setupSignature: null,
       revokeSignature: null,
@@ -149,21 +183,6 @@ export async function POST(req: Request) {
       executions: [],
       createdAt: nowIso,
       updatedAt: nowIso,
-    });
-
-    const unsignedSetupTransaction = await buildUnsignedBotSetupTxBase64({
-      ownerWallet: input.ownerWallet,
-      policyId,
-      delegatePubkey: workerCfg.delegatePubkey,
-      oraclePubkey: workerCfg.oraclePubkey,
-      fundingAsset: input.fundingAsset,
-      outputMint,
-      tradeDirection: input.tradeDirection,
-      maxOrderUsd: bot.maxOrderUsd,
-      dailySpendCapUsd: bot.dailySpendCapUsd,
-      maxBasisBps: bot.maxBasisBps,
-      scriptSha256,
-      programId: workerCfg.programId,
     });
 
     return NextResponse.json(

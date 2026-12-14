@@ -520,28 +520,35 @@ export function DeployLiveBotPanel({
         return;
       }
 
-      // Sign atomic initialize_policy + WSOL wrap / SPL Approve if Live mode and wallet is connected
-      if (
-        executionMode === "LIVE" &&
-        created.unsignedSetupTransaction
-      ) {
-        try {
-          const sig = await signAndSendBase64Transaction(
-            created.unsignedSetupTransaction
-          );
-          if (sig) {
-            await fetch(`/api/bots/${encodeURIComponent(created.bot.id)}`, {
-              method: "PATCH",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ setupSignature: sig }),
-            });
-            toast.success(
-              "Encrypted strategy saved and onchain Policy PDA initialized."
+      // Sign atomic initialize_policy + WSOL wrap / SPL Approve if Live mode
+      if (executionMode === "LIVE") {
+        let sig: string | null = null;
+        if (created.unsignedSetupTransaction) {
+          try {
+            sig = await signAndSendBase64Transaction(
+              created.unsignedSetupTransaction
             );
+          } catch {
+            sig = null;
           }
-        } catch {
+        }
+
+        if (sig) {
+          await fetch(`/api/bots/${encodeURIComponent(created.bot.id)}`, {
+            method: "PATCH",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ setupSignature: sig, status: "ACTIVE" }),
+          });
           toast.success(
-            "Encrypted strategy saved. Onchain policy signature was skipped and can be signed anytime."
+            "Encrypted strategy saved and onchain Policy PDA initialized."
+          );
+        } else {
+          // Clean up unconfirmed bot immediately so canceled/failed deploys never leave ghost bots
+          await fetch(`/api/bots/${encodeURIComponent(created.bot.id)}`, {
+            method: "DELETE",
+          }).catch(() => {});
+          toast.error(
+            "Deployment canceled — onchain Policy PDA transaction was not signed."
           );
         }
       } else {
@@ -593,6 +600,16 @@ export function DeployLiveBotPanel({
         return;
       }
       let revokeSig: string | undefined;
+      // Uninitialized ghost bots (no onchain Policy PDA) are deleted outright instead of kept as Revoked
+      if (!bot.setupSignature && bot.executionMode === "LIVE") {
+        await fetch(`/api/bots/${encodeURIComponent(bot.id)}`, {
+          method: "DELETE",
+        });
+        toast.success("Uninitialized bot removed.");
+        await fetchBots();
+        return;
+      }
+
       if (bot.setupSignature) {
         const txRes = await fetch(`/api/bots/${encodeURIComponent(bot.id)}`, {
           method: "PATCH",

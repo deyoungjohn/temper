@@ -60,8 +60,12 @@ export async function PATCH(
       return NextResponse.json({ unsignedRevokeTransaction });
     }
 
+    const nextStatus =
+      parsed.data.status ??
+      (parsed.data.setupSignature && existing.status === "PAUSED" ? "ACTIVE" : undefined);
+
     const updated = updateBotStatus(id, {
-      status: parsed.data.status,
+      status: nextStatus,
       executionMode: parsed.data.executionMode,
       setupSignature: parsed.data.setupSignature,
       revokeSignature: parsed.data.revokeSignature,

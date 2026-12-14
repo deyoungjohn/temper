@@ -12,6 +12,7 @@ import {
   buildExecuteGuardedSwapInstruction,
   deriveAssociatedTokenAddress,
   SPL_TOKEN_PROGRAM_ID,
+  SPL_TOKEN_2022_PROGRAM_ID,
   createCoinGeckoAttestationInstruction,
   derivePolicyPda,
   getFirewallProgramId,
@@ -875,7 +876,36 @@ export function derivePolicyPdaBase58(
   return pda.toBase58();
 }
 
-export async function buildUnsignedBotSetupTxBase64(params: {
+function formatSetupSimulationError(
+  err: unknown,
+  logs: string[] | null | undefined,
+  fundingAsset: "SOL" | "USDC"
+): string {
+  const joined = (logs ?? []).join(" | ");
+  const errStr = typeof err === "string" ? err : JSON.stringify(err ?? "");
+  const combined = `${errStr} ${joined}`.toLowerCase();
+
+  if (
+    combined.includes("insufficient lamports") ||
+    combined.includes("insufficient funds for rent") ||
+    combined.includes("insufficientfundsforrent") ||
+    combined.includes('"custom":1') ||
+    combined.includes("custom program error: 0x1")
+  ) {
+    return fundingAsset === "SOL"
+      ? "Insufficient SOL balance for Policy PDA rent, WSOL wrap, and network fees. Keep at least 0.01 SOL plus your 24h cap in your wallet."
+      : "Insufficient SOL balance for Policy PDA & token account rent (~0.005 SOL required to initialize a new equity policy).";
+  }
+  if (combined.includes("account already in use") || combined.includes("already in use")) {
+    return "Policy PDA address collision — please retry deployment.";
+  }
+  if (combined.includes("incorrectprogramid") || combined.includes("illegal owner")) {
+    return "Token program mismatch for this equity mint — please retry deployment.";
+  }
+  return "Onchain Policy PDA setup simulation failed. Verify your wallet has enough SOL for account rent (~0.005 SOL) and try again.";
+}
+
+export async function buildAndSimulateBotSetupTx(params: {
   ownerWallet: string;
   policyId: bigint;
   delegatePubkey: string;
@@ -888,12 +918,13 @@ export async function buildUnsignedBotSetupTxBase64(params: {
   maxBasisBps: number;
   scriptSha256: string;
   programId?: string;
-}): Promise<string | null> {
+}): Promise<{ transaction: string | null; simulationError: string | null }> {
   try {
     const rpcUrl = process.env.SOLANA_RPC_URL ?? "https://api.mainnet-beta.solana.com";
     const connection = new Connection(rpcUrl, "confirmed");
     const { blockhash } = await connection.getLatestBlockhash("confirmed");
     const isSellOnly = params.tradeDirection === "SELL";
+    const isBuyOnly = params.tradeDirection === "BUY";
     const solUsd = !isSellOnly && params.fundingAsset === "SOL" ? await fetchSolUsdSpotPrice() : 1;
     const allowanceBaseUnits = isSellOnly
       ? 0n
@@ -902,14 +933,21 @@ export async function buildUnsignedBotSetupTxBase64(params: {
       : BigInt(Math.max(1, Math.round(params.dailySpendCapUsd * 1e6)));
 
     const outputMintPk = new PublicKey(params.outputMint);
-    const outputMintInfo = await connection
+    let outputMintInfo = await connection
       .getAccountInfo(outputMintPk, "confirmed")
       .catch(() => null);
-    const outputTokenProgramId = outputMintInfo?.owner ?? SPL_TOKEN_PROGRAM_ID;
-    // Bounded Token-2022/SPL equity sell allowance (8dp): covers full daily cap exits
-    const sellAllowanceBaseUnits = BigInt(
-      Math.max(10_000_000, Math.round((params.dailySpendCapUsd / 10) * 1e8))
-    );
+    if (!outputMintInfo) {
+      outputMintInfo = await connection
+        .getAccountInfo(outputMintPk, "confirmed")
+        .catch(() => null);
+    }
+    // Curated xStocks/PreStocks/Backpack equities are Token-2022; prefer Token-2022 if RPC transiently returns null
+    const outputTokenProgramId = outputMintInfo?.owner ?? SPL_TOKEN_2022_PROGRAM_ID;
+
+    // Only attach equity ATA sell delegation when the bot can execute SELL swaps (AUTO or SELL)
+    const sellAllowanceBaseUnits = isBuyOnly
+      ? 0n
+      : BigInt(Math.max(10_000_000, Math.round((params.dailySpendCapUsd / 10) * 1e8)));
 
     const built = buildOwnerSetupTransaction({
       owner: new PublicKey(params.ownerWallet),
@@ -932,10 +970,64 @@ export async function buildUnsignedBotSetupTxBase64(params: {
       programId: getFirewallProgramId(params.programId),
     });
 
-    return Buffer.from(built.transaction.serialize()).toString("base64");
-  } catch {
-    return null;
+    // Pre-simulate onchain (sigVerify: false) so broken/underfunded setups fail fast with an exact reason
+    try {
+      const sim = await connection.simulateTransaction(built.transaction, { sigVerify: false });
+      if (sim.value.err) {
+        console.error(
+          `[${new Date().toISOString()}] [temper-setup] Owner setup simulation failed for ${params.ownerWallet}:`,
+          JSON.stringify(sim.value.err),
+          sim.value.logs ?? []
+        );
+        return {
+          transaction: null,
+          simulationError: formatSetupSimulationError(
+            sim.value.err,
+            sim.value.logs,
+            params.fundingAsset
+          ),
+        };
+      }
+    } catch (simErr) {
+      // If RPC simulation endpoint transiently errors, log and still return the unsigned tx for wallet simulation
+      console.warn(
+        `[${new Date().toISOString()}] [temper-setup] Pre-simulation RPC check skipped:`,
+        simErr instanceof Error ? simErr.message : String(simErr)
+      );
+    }
+
+    return {
+      transaction: Buffer.from(built.transaction.serialize()).toString("base64"),
+      simulationError: null,
+    };
+  } catch (err) {
+    console.error(
+      `[${new Date().toISOString()}] [temper-setup] Failed to build owner setup tx:`,
+      err instanceof Error ? err.message : String(err)
+    );
+    return {
+      transaction: null,
+      simulationError: "Unable to prepare Policy PDA setup transaction on Solana right now. Please try again.",
+    };
   }
+}
+
+export async function buildUnsignedBotSetupTxBase64(params: {
+  ownerWallet: string;
+  policyId: bigint;
+  delegatePubkey: string;
+  oraclePubkey: string;
+  fundingAsset: "SOL" | "USDC";
+  outputMint: string;
+  tradeDirection?: BotTradeDirection;
+  maxOrderUsd: number;
+  dailySpendCapUsd: number;
+  maxBasisBps: number;
+  scriptSha256: string;
+  programId?: string;
+}): Promise<string | null> {
+  const res = await buildAndSimulateBotSetupTx(params);
+  return res.transaction;
 }
 
 export async function buildUnsignedBotRevokeTxBase64(params: {
