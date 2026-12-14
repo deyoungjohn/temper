@@ -52,15 +52,19 @@ const NODE_STYLES: Record<
   },
 };
 
+const EASE_SMOOTH: [number, number, number, number] = [0.22, 1, 0.36, 1];
+
 function formatShortUtc(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return new Intl.DateTimeFormat("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-    timeZone: "UTC",
-  }).format(d) + " UTC";
+  return (
+    new Intl.DateTimeFormat("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+      timeZone: "UTC",
+    }).format(d) + " UTC"
+  );
 }
 
 function fmtBal(amount: number, symbol: string): string {
@@ -71,72 +75,101 @@ function fmtBal(amount: number, symbol: string): string {
 function NodeCard({ node }: { node: CycleSimulationNode }) {
   const style = NODE_STYLES[node.kind];
   const stepStr = `/${String(node.step).padStart(2, "0")}`;
+  const delay = Math.min(0.6, (node.step - 1) * 0.14);
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 12, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ duration: 0.32, delay: Math.min(0.45, (node.step - 1) * 0.08) }}
-      className="flex flex-col items-center"
+      transition={{ duration: 0.36, delay, ease: EASE_SMOOTH }}
+      className="h-[216px] w-full"
     >
-      {/* Detail Rectangle Above Node */}
-      <div className="w-full rounded-xl border border-line bg-bg-soft/90 p-3.5 shadow-card transition-colors hover:border-line-strong">
-        <div className="mb-2.5 flex items-center justify-between gap-2">
-          <span
-            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${style.pillBg}`}
-          >
-            <span className={`size-1.5 rounded-full ${style.dotBg}`} />
-            {node.badge}
-          </span>
-          <span className="text-[11px] font-medium tabular-nums text-muted">
-            {stepStr}
-          </span>
+      {/* Fixed-height Detail Card Directly Above Node */}
+      <div className="flex h-full w-full flex-col justify-between rounded-xl border border-line bg-bg-soft/90 p-3.5 shadow-card transition-colors hover:border-line-strong">
+        <div>
+          <div className="mb-2.5 flex items-center justify-between gap-2">
+            <span
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${style.pillBg}`}
+            >
+              <span className={`size-1.5 rounded-full ${style.dotBg}`} />
+              {node.badge}
+            </span>
+            <span className="text-[11px] font-medium tabular-nums text-muted">
+              {stepStr}
+            </span>
+          </div>
+
+          <div className={`border-l-2 pl-3 ${style.barBorder}`}>
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] tabular-nums text-muted">
+              <span className="font-semibold text-fg">{node.offsetLabel}</span>
+              <span>·</span>
+              <span>{formatShortUtc(node.timestampIso)}</span>
+            </div>
+
+            {node.soldLabel && node.boughtLabel ? (
+              <div className="mt-1.5 space-y-1 text-xs tabular-nums">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-muted">Sold</span>
+                  <span className="truncate font-semibold text-fg">{node.soldLabel}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-muted">Bought</span>
+                  <span className="truncate font-semibold text-success">{node.boughtLabel}</span>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-1.5 text-xs font-semibold tabular-nums text-fg">
+                {node.headline}
+              </div>
+            )}
+
+            <p className="mt-1.5 line-clamp-2 text-[11px] leading-relaxed text-muted">
+              {node.detail}
+            </p>
+          </div>
         </div>
 
-        <div className={`border-l-2 pl-3 ${style.barBorder}`}>
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px] tabular-nums text-muted">
-            <span className="font-semibold text-fg">{node.offsetLabel}</span>
-            <span>·</span>
-            <span>{formatShortUtc(node.timestampIso)}</span>
-          </div>
-
-          <div className="mt-1 text-xs font-semibold tabular-nums text-fg">
-            {node.headline}
-          </div>
-
-          <p className="mt-1 text-[11px] leading-relaxed text-muted">
-            {node.detail}
-          </p>
-
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-line/70 pt-2 text-[10px] tabular-nums text-muted">
-            <span>
-              Bal:{" "}
-              <strong className="font-medium text-fg">
-                {fmtBal(node.balancesAfter.fundingAmount, node.balancesAfter.fundingSymbol)}
-              </strong>{" "}
-              ·{" "}
-              <strong className="font-medium text-fg">
-                {fmtBal(node.balancesAfter.equityAmount, node.balancesAfter.equitySymbol)}
-              </strong>
-            </span>
-            {node.quoteLabel ? (
-              <span className="text-accent">{node.quoteLabel}</span>
-            ) : null}
-          </div>
+        {/* Pinned Bottom Balance & Status Bar */}
+        <div className="flex items-center justify-between gap-2 border-t border-line/70 pt-2 text-[10px] tabular-nums text-muted">
+          <span className="truncate">
+            Bal:{" "}
+            <strong className="font-medium text-fg">
+              {fmtBal(node.balancesAfter.fundingAmount, node.balancesAfter.fundingSymbol)}
+            </strong>{" "}
+            ·{" "}
+            <strong className="font-medium text-fg">
+              {fmtBal(node.balancesAfter.equityAmount, node.balancesAfter.equitySymbol)}
+            </strong>
+          </span>
+          {node.balanceWarning ? (
+            <span className="shrink-0 font-medium text-warn">{node.balanceWarning}</span>
+          ) : node.quoteLabel ? (
+            <span className="shrink-0 text-accent">{node.quoteLabel}</span>
+          ) : null}
         </div>
       </div>
     </motion.div>
   );
 }
 
-function ConcentricNode({ kind }: { kind: CycleSimulationNode["kind"] }) {
+function ConcentricNode({
+  kind,
+  step,
+}: {
+  kind: CycleSimulationNode["kind"];
+  step: number;
+}) {
   const style = NODE_STYLES[kind];
+  const delay = Math.min(0.6, (step - 1) * 0.14);
   return (
-    <div
+    <motion.div
+      initial={{ scale: 0.4, opacity: 0 }}
+      animate={{ scale: 1, opacity: 1 }}
+      transition={{ duration: 0.3, delay, ease: EASE_SMOOTH }}
       className={`relative z-10 flex size-5 shrink-0 items-center justify-center rounded-full border-2 bg-surface shadow-sm ${style.ringBorder}`}
     >
       <span className={`size-1.5 rounded-full ${style.dotBg}`} />
-    </div>
+    </motion.div>
   );
 }
 
@@ -146,7 +179,6 @@ export function CycleSimulationCanvas({
   onRefresh,
   onClose,
 }: CycleSimulationCanvasProps) {
-  // Chunk nodes into rows of 3 for desktop serpentine layout
   const rows: CycleSimulationNode[][] = [];
   for (let i = 0; i < simulation.nodes.length; i += 3) {
     rows.push(simulation.nodes.slice(i, i + 3));
@@ -154,23 +186,13 @@ export function CycleSimulationCanvas({
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 14 }}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
+      transition={{ duration: 0.3, ease: EASE_SMOOTH }}
       className="relative overflow-hidden rounded-xl border border-line bg-surface p-5 shadow-card"
     >
-      {/* Subtle theme-aware blue radial ambient glow */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-24 left-1/2 h-48 w-[420px] -translate-x-1/2 rounded-full blur-3xl"
-        style={{
-          background:
-            "radial-gradient(ellipse at center, rgba(29, 107, 255, 0.14) 0%, rgba(29, 107, 255, 0) 70%)",
-        }}
-      />
-
       {/* Header */}
-      <div className="relative z-10 flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <Sparkles className="size-4 text-accent" />
@@ -233,21 +255,21 @@ export function CycleSimulationCanvas({
         </div>
       </div>
 
-      {/* Desktop Serpentine Winding Canvas (3 cards per row, alternating L->R and R->L) */}
-      <div className="relative z-10 mt-6 hidden lg:block">
-        <div className="space-y-2">
+      {/* Desktop Serpentine Winding Canvas (continuous animated lines, uniform fixed-height cards) */}
+      <div className="mt-6 hidden lg:block">
+        <div className="space-y-1">
           {rows.map((row, rowIdx) => {
             const isReversed = rowIdx % 2 === 1;
             const hasNextRow = rowIdx < rows.length - 1;
-            // Pad incomplete reversed rows on the left so the serpentine connection lines up on the right edge
             const displaySlots: (CycleSimulationNode | null)[] = isReversed
               ? [...Array(Math.max(0, 3 - row.length)).fill(null), ...[...row].reverse()]
               : [...row, ...Array(Math.max(0, 3 - row.length)).fill(null)];
+            const lastRowStep = row[row.length - 1]?.step ?? 1;
 
             return (
               <div key={rowIdx} className="relative">
-                {/* Cards Row */}
-                <div className="grid grid-cols-3 gap-6">
+                {/* Fixed-height Cards Row */}
+                <div className="grid grid-cols-3 items-stretch gap-6">
                   {displaySlots.map((node, colIdx) =>
                     node ? (
                       <NodeCard key={node.step} node={node} />
@@ -257,31 +279,53 @@ export function CycleSimulationCanvas({
                   )}
                 </div>
 
-                {/* Dotted Track + Concentric Nodes Row Directly Underneath Cards */}
+                {/* Continuous Solid Track + Concentric Nodes Directly Underneath */}
                 <div className="relative mt-4 grid grid-cols-3 items-center gap-6 py-2">
                   {displaySlots.map((node, colIdx) => {
-                    // Determine if there is an adjacent active node to the right in this row
                     const nextSlot = displaySlots[colIdx + 1] ?? null;
                     const showSegmentRight = Boolean(node && nextSlot);
+                    const fromStep = isReversed
+                      ? nextSlot?.step ?? 1
+                      : node?.step ?? 1;
+                    const lineDelay = Math.min(0.75, (fromStep - 1) * 0.14 + 0.08);
 
                     return (
                       <div
                         key={`node-${rowIdx}-${colIdx}`}
                         className="relative flex items-center justify-center"
                       >
-                        {node ? <ConcentricNode kind={node.kind} /> : null}
+                        {node ? <ConcentricNode kind={node.kind} step={node.step} /> : null}
 
-                        {/* Dotted horizontal connector to the next column's node */}
+                        {/* Continuous Solid Horizontal Connector with Smooth Draw-In */}
                         {showSegmentRight ? (
                           <div
                             aria-hidden="true"
                             className="pointer-events-none absolute left-[calc(50%+14px)] right-[calc(-50%-10px)] top-1/2 flex -translate-y-1/2 items-center"
                           >
-                            <div className="h-0 w-full border-t-2 border-dotted border-accent/60" />
-                            <svg
+                            <motion.div
+                              initial={{ scaleX: 0 }}
+                              animate={{ scaleX: 1 }}
+                              transition={{
+                                duration: 0.42,
+                                delay: lineDelay,
+                                ease: EASE_SMOOTH,
+                              }}
+                              style={{
+                                transformOrigin: isReversed ? "right center" : "left center",
+                              }}
+                              className="h-[2px] w-full rounded-full bg-accent/70"
+                            />
+                            <motion.svg
+                              initial={{ opacity: 0, scale: 0.6 }}
+                              animate={{ opacity: 1, scale: 1 }}
+                              transition={{
+                                duration: 0.25,
+                                delay: lineDelay + 0.28,
+                                ease: EASE_SMOOTH,
+                              }}
                               viewBox="0 0 12 12"
                               className={`size-3.5 shrink-0 text-accent ${
-                                isReversed ? "order-first mr-1 rotate-180" : "ml-1"
+                                isReversed ? "order-first mr-0.5 rotate-180" : "ml-0.5"
                               }`}
                               fill="none"
                               stroke="currentColor"
@@ -290,7 +334,7 @@ export function CycleSimulationCanvas({
                               strokeLinejoin="round"
                             >
                               <path d="M4 2.5L8 6L4 9.5" />
-                            </svg>
+                            </motion.svg>
                           </div>
                         ) : null}
                       </div>
@@ -298,39 +342,39 @@ export function CycleSimulationCanvas({
                   })}
                 </div>
 
-                {/* Serpentine U-Turn Dotted Connector into Next Row */}
+                {/* Continuous Solid Serpentine U-Turn Curve into Next Row */}
                 {hasNextRow ? (
                   <div
                     aria-hidden="true"
-                    className={`pointer-events-none relative h-8 w-full ${
+                    className={`pointer-events-none relative h-9 w-full ${
                       isReversed ? "pl-[16.66%]" : "pr-[16.66%]"
                     }`}
                   >
                     <svg
                       viewBox="0 0 100 40"
                       preserveAspectRatio="none"
-                      className={`h-full w-16 text-accent/65 ${
+                      className={`h-full w-16 text-accent/70 ${
                         isReversed ? "mr-auto" : "ml-auto"
                       }`}
                       fill="none"
                     >
-                      {isReversed ? (
-                        <path
-                          d="M 50 0 C 12 0, 12 40, 50 40"
-                          stroke="currentColor"
-                          strokeWidth="2.5"
-                          strokeDasharray="3 5"
-                          strokeLinecap="round"
-                        />
-                      ) : (
-                        <path
-                          d="M 50 0 C 88 0, 88 40, 50 40"
-                          stroke="currentColor"
-                          strokeWidth="2.5"
-                          strokeDasharray="3 5"
-                          strokeLinecap="round"
-                        />
-                      )}
+                      <motion.path
+                        d={
+                          isReversed
+                            ? "M 50 0 C 12 0, 12 40, 50 40"
+                            : "M 50 0 C 88 0, 88 40, 50 40"
+                        }
+                        stroke="currentColor"
+                        strokeWidth="2.25"
+                        strokeLinecap="round"
+                        initial={{ pathLength: 0, opacity: 0 }}
+                        animate={{ pathLength: 1, opacity: 1 }}
+                        transition={{
+                          duration: 0.48,
+                          delay: Math.min(0.85, (lastRowStep - 1) * 0.14 + 0.14),
+                          ease: EASE_SMOOTH,
+                        }}
+                      />
                     </svg>
                   </div>
                 ) : null}
@@ -340,14 +384,24 @@ export function CycleSimulationCanvas({
         </div>
       </div>
 
-      {/* Mobile / Tablet Vertical Dotted Path */}
-      <div className="relative z-10 mt-5 space-y-4 lg:hidden">
+      {/* Mobile / Tablet Continuous Vertical Path */}
+      <div className="mt-5 space-y-4 lg:hidden">
         {simulation.nodes.map((node, idx) => (
           <div key={node.step} className="relative flex items-start gap-3">
             <div className="flex flex-col items-center pt-4">
-              <ConcentricNode kind={node.kind} />
+              <ConcentricNode kind={node.kind} step={node.step} />
               {idx < simulation.nodes.length - 1 ? (
-                <div className="mt-1.5 h-16 border-l-2 border-dotted border-accent/55" />
+                <motion.div
+                  initial={{ scaleY: 0 }}
+                  animate={{ scaleY: 1 }}
+                  transition={{
+                    duration: 0.4,
+                    delay: Math.min(0.7, idx * 0.14 + 0.1),
+                    ease: EASE_SMOOTH,
+                  }}
+                  style={{ transformOrigin: "top center" }}
+                  className="mt-1.5 h-[200px] w-[2px] rounded-full bg-accent/70"
+                />
               ) : null}
             </div>
             <div className="min-w-0 flex-1">
@@ -358,7 +412,7 @@ export function CycleSimulationCanvas({
       </div>
 
       {/* Transparent Disclaimer Footer */}
-      <div className="relative z-10 mt-5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-bg-soft/70 px-3.5 py-2.5 text-[11px] text-muted">
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-bg-soft/70 px-3.5 py-2.5 text-[11px] text-muted">
         <span>{simulation.disclaimer}</span>
         <span className="whitespace-nowrap font-medium tabular-nums text-fg">
           {simulation.totalFillsPlanned} simulated{" "}

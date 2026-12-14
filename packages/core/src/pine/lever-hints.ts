@@ -97,9 +97,9 @@ export function extractPineLeverHints(source: string): PineLeverHints {
   let orderUsdHint: number | null = null;
   const qtyTypeCash = /\bdefault_qty_type\s*=\s*strategy\.cash\b/.test(code);
   const qtyValMatch = code.match(/\bdefault_qty_value\s*=\s*(\d+(?:\.\d+)?)/);
-  if (qtyValMatch) {
+  if (qtyTypeCash && qtyValMatch) {
     const val = Number(qtyValMatch[1]);
-    if (Number.isFinite(val) && val >= 0.5 && val <= 250 && (qtyTypeCash || val <= 100)) {
+    if (Number.isFinite(val) && val >= 0.5 && val <= 250) {
       orderUsdHint = Math.round(val * 2) / 2; // snap to $0.50 step
     }
   }
