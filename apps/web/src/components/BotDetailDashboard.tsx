@@ -358,7 +358,7 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
               </span>
               <span
                 className={cn(
-                  "inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
+                  "inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
                   bot.status === "ACTIVE"
                     ? "bg-success-bg text-success"
                     : bot.status === "PAUSED"
@@ -367,7 +367,9 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
                 )}
               >
                 {bot.status === "ACTIVE"
-                  ? `Active · ${bot.executionMode === "LIVE" ? "Live" : "Paper"}`
+                  ? bot.executionMode === "LIVE"
+                    ? "Active"
+                    : "Paper"
                   : bot.status === "PAUSED"
                   ? "Paused"
                   : "Revoked"}
@@ -614,7 +616,13 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
 
                     return (
                       <Fragment key={ex.id}>
-                        <tr className="hover:bg-surface-2/40">
+                        <tr
+                          onClick={isClippable ? toggleRow : undefined}
+                          className={cn(
+                            "hover:bg-surface-2/40",
+                            isClippable && "cursor-pointer"
+                          )}
+                        >
                           <td className="whitespace-nowrap px-3.5 py-3 tabular-nums text-fg">
                             {formatHumanDateTime(ex.executedAt)}
                           </td>
@@ -684,7 +692,10 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
                             ) : isClippable ? (
                               <button
                                 type="button"
-                                onClick={toggleRow}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  toggleRow();
+                                }}
                                 aria-expanded={isExpanded}
                                 aria-label={isExpanded ? "Hide full transaction detail" : "Show full transaction detail"}
                                 className="inline-flex max-w-[280px] items-center justify-end gap-1.5 text-right text-[11px] text-muted transition-colors hover:text-fg"
