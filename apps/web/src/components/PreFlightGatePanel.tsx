@@ -93,8 +93,8 @@ export function PreFlightGatePanel({
               <div className="text-[11px] uppercase text-muted">Dev Window (70%)</div>
               <div className="mt-1 tabular-nums text-fg">
                 {evaluation.devMetrics.closedTrades} trades ·{" "}
-                {evaluation.devMetrics.netProfit >= 0 ? "+" : ""}$
-                {evaluation.devMetrics.netProfit.toFixed(2)}
+                {evaluation.devMetrics.netProfit >= 0 ? "+$" : "-$"}
+                {Math.abs(evaluation.devMetrics.netProfit).toFixed(2)}
               </div>
             </div>
             <div className="rounded-lg border border-line bg-surface-2/60 p-3 text-xs">
@@ -105,8 +105,8 @@ export function PreFlightGatePanel({
                 }`}
               >
                 {evaluation.holdoutMetrics.closedTrades} trades ·{" "}
-                {evaluation.holdoutMetrics.netProfit >= 0 ? "+" : ""}$
-                {evaluation.holdoutMetrics.netProfit.toFixed(2)}
+                {evaluation.holdoutMetrics.netProfit >= 0 ? "+$" : "-$"}
+                {Math.abs(evaluation.holdoutMetrics.netProfit).toFixed(2)}
               </div>
             </div>
             <div className="rounded-lg border border-line bg-surface-2/60 p-3 text-xs">
