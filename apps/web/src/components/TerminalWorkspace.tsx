@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import type { GatePass, OhlcvTimeframe, XStockPoolConfig } from "@temper/core";
 import { lintPineScript } from "@temper/core/linter";
-import { PINE_PRESETS } from "@temper/core/pine";
+import { PINE_PRESETS, extractPineLeverHints } from "@temper/core/pine";
 import { MorphingTabs, type MorphingTabsItem } from "@/components/motion/morphing-tabs";
 import { MorphSelect } from "@/components/motion/morph-select";
 import { DeployLiveBotPanel } from "@/components/DeployLiveBotPanel";
@@ -128,10 +128,15 @@ export function TerminalWorkspace({
       return;
     }
     playTabTick();
+    const hints = extractPineLeverHints(result.content);
     setSource(result.content);
     setStrategyName(result.fileName.replace(/\.pine$/i, ""));
     setUploadedName(result.fileName);
     setSelectedPresetId(EMPTY_PRESET_VALUE);
+    if (hints.timeframeHint) {
+      setTimeframe(hints.timeframeHint);
+    }
+    setPresetSyncVersion((v) => v + 1);
   };
 
   const tabItems: MorphingTabsItem[] = [

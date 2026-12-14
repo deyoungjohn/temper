@@ -2,9 +2,16 @@
 
 import Link from "next/link";
 
-import { Fragment, useCallback, useEffect, useState } from "react";
-import type { GateEvaluationResult, OhlcvTimeframe, PublicLiveBotRecord } from "@temper/core";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import type {
+  CycleSimulationResult,
+  GateEvaluationResult,
+  OhlcvTimeframe,
+  PublicLiveBotRecord,
+} from "@temper/core";
+import { detectPineLeverConflicts, extractPineLeverHints } from "@temper/core/pine";
 import {
+  AlertTriangle,
   Bot,
   ChevronDown,
   ExternalLink,
@@ -13,6 +20,7 @@ import {
   Play,
   ShieldCheck,
   ShieldOff,
+  Sparkles,
   Wallet,
   Zap,
 } from "lucide-react";
@@ -20,6 +28,7 @@ import { RangeSlider } from "@/components/motion/range-slider";
 import { MotionPagination } from "@/components/motion/pagination";
 import { AgentProgress } from "@/components/motion/agent-progress";
 import { useToast } from "@/components/motion/animated-toast-stack";
+import { CycleSimulationCanvas } from "@/components/CycleSimulationCanvas";
 import { CopyableHash } from "@/components/ui/copyable-hash";
 import { formatHumanDateTime } from "@/lib/ui-labels";
 import { playTabTick } from "@/lib/sound";
@@ -146,45 +155,74 @@ export function DeployLiveBotPanel({
     return `Every ${sec}s`;
   };
 
-  // Auto-update all levers whenever the user selects a preset from the dropdown
+  // Auto-update all levers whenever the user selects a preset OR uploads a custom .pine script
   useEffect(() => {
-    if (!presetSyncVersion || !presetId || presetId === "__none__") return;
-    if (presetId === "nvdax-5m-dca-test") {
-      setTradeDirection("BUY");
-      setFreqUnit("mins");
-      setFreqValue(5);
-      setOrderUsd(0.5);
-      setDailySpendCapUsd(2);
-      setMaxBasisBps(75);
-      setMaxDrawdownPct(10);
-    } else if (presetId === "nvdax-5m-sell-test") {
-      setTradeDirection("SELL");
-      setFreqUnit("mins");
-      setFreqValue(5);
-      setOrderUsd(0.5);
-      setDailySpendCapUsd(2);
-      setMaxBasisBps(75);
-      setMaxDrawdownPct(10);
-    } else if (presetId === "nvdax-hourly-dca") {
-      setTradeDirection("BUY");
-      setFreqUnit("hours");
-      setFreqValue(1);
-      setOrderUsd(10);
-      setDailySpendCapUsd(50);
-      setMaxBasisBps(75);
-      setMaxDrawdownPct(10);
-    } else {
-      // Two-way Pine strategy presets (e.g. US Session Guarded, EMA Crossover)
-      setTradeDirection("AUTO");
-      setFreqUnit("candle");
-      setOrderUsd(10);
-      setDailySpendCapUsd(50);
-      setMaxBasisBps(75);
-      setMaxDrawdownPct(10);
+    if (!presetSyncVersion) return;
+    if (presetId && presetId !== "__none__") {
+      if (presetId === "nvdax-5m-dca-test") {
+        setTradeDirection("BUY");
+        setFreqUnit("mins");
+        setFreqValue(5);
+        setOrderUsd(0.5);
+        setDailySpendCapUsd(2);
+        setMaxBasisBps(75);
+        setMaxDrawdownPct(10);
+      } else if (presetId === "nvdax-5m-sell-test") {
+        setTradeDirection("SELL");
+        setFreqUnit("mins");
+        setFreqValue(5);
+        setOrderUsd(0.5);
+        setDailySpendCapUsd(2);
+        setMaxBasisBps(75);
+        setMaxDrawdownPct(10);
+      } else if (presetId === "nvdax-hourly-dca") {
+        setTradeDirection("BUY");
+        setFreqUnit("hours");
+        setFreqValue(1);
+        setOrderUsd(10);
+        setDailySpendCapUsd(50);
+        setMaxBasisBps(75);
+        setMaxDrawdownPct(10);
+      } else {
+        // Two-way Pine strategy presets (e.g. US Session Guarded, EMA Crossover)
+        setTradeDirection("AUTO");
+        setFreqUnit("candle");
+        setOrderUsd(10);
+        setDailySpendCapUsd(50);
+        setMaxBasisBps(75);
+        setMaxDrawdownPct(10);
+      }
+      return;
+    }
+
+    if (source.trim().length > 0) {
+      const hints = extractPineLeverHints(source);
+      setTradeDirection(hints.tradeDirection);
+      if (hints.frequencySecHint) {
+        if (hints.frequencySecHint >= 3600 && hints.frequencySecHint % 3600 === 0) {
+          setFreqUnit("hours");
+          setFreqValue(hints.frequencySecHint / 3600);
+        } else if (hints.frequencySecHint >= 60 && hints.frequencySecHint % 60 === 0) {
+          setFreqUnit("mins");
+          setFreqValue(hints.frequencySecHint / 60);
+        } else {
+          setFreqUnit("secs");
+          setFreqValue(hints.frequencySecHint);
+        }
+      } else {
+        setFreqUnit("candle");
+      }
+      if (hints.orderUsdHint !== null) {
+        setOrderUsd(hints.orderUsdHint);
+      }
+      if (hints.maxDrawdownPctHint !== null) {
+        setMaxDrawdownPct(hints.maxDrawdownPctHint);
+      }
     }
   }, [
     presetSyncVersion,
     presetId,
+    source,
     setTradeDirection,
     setFreqUnit,
     setFreqValue,
@@ -194,6 +232,16 @@ export function DeployLiveBotPanel({
     setMaxDrawdownPct,
   ]);
 
+  const leverConflicts = useMemo(() => {
+    if (!source.trim()) return [];
+    const hints = extractPineLeverHints(source);
+    return detectPineLeverConflicts(hints, {
+      tradeDirection,
+      timeframe,
+      frequencySec: computedFrequencySec,
+    });
+  }, [source, tradeDirection, timeframe, computedFrequencySec]);
+
   const assetLeverLabel =
     tradeDirection === "SELL"
       ? "Target Asset"
@@ -202,6 +250,8 @@ export function DeployLiveBotPanel({
       : "Settlement Asset";
 
   const [deploying, setDeploying] = useState(false);
+  const [simulating, setSimulating] = useState(false);
+  const [simulationResult, setSimulationResult] = useState<CycleSimulationResult | null>(null);
   const [busyBotId, setBusyBotId] = useState<string | null>(null);
   const toast = useToast();
   const [expandedBotIds, setExpandedBotIds] = useState<Record<string, boolean>>({});
@@ -249,6 +299,49 @@ export function DeployLiveBotPanel({
       ? source
       : `//@version=5\nstrategy("${ticker} ${tradeDirection === "SELL" ? "Scheduled Sell" : "Scheduled Buy"}", overlay=true)\nif barstate.isconfirmed\n    strategy.entry("${tradeDirection === "SELL" ? "Exit" : "Entry"}", ${tradeDirection === "SELL" ? "strategy.short" : "strategy.long"})\n`;
   const hasScript = effectiveSource.trim().length > 0;
+
+  const handleSimulateCycle = async () => {
+    playTabTick();
+    setSimulating(true);
+    try {
+      const effectiveSource =
+        source.trim().length >= 10
+          ? source
+          : tradeDirection === "SELL"
+          ? `//@version=5\nstrategy("Simple ${ticker} Sell", overlay=true)\nif barstate.isconfirmed\n    strategy.entry("Sell", strategy.short)`
+          : `//@version=5\nstrategy("Simple ${ticker} Buy", overlay=true)\nif barstate.isconfirmed\n    strategy.entry("Buy", strategy.long)`;
+
+      const res = await fetch("/api/bots/simulate", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          poolAddress,
+          timeframe,
+          fundingAsset,
+          tradeDirection,
+          frequencySec: computedFrequencySec,
+          orderUsd,
+          dailySpendCapUsd,
+          maxBasisBps,
+          source: effectiveSource,
+          ownerWallet: connectedWallet || walletAddress || null,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        simulation?: CycleSimulationResult;
+        error?: string;
+      };
+      if (!res.ok || !json.simulation) {
+        toast.error(json.error ?? "Unable to simulate this cycle right now.");
+        return;
+      }
+      setSimulationResult(json.simulation);
+    } catch {
+      toast.error("Unable to simulate this cycle right now.");
+    } finally {
+      setSimulating(false);
+    }
+  };
 
   const handleDeployBot = async () => {
     if (deploying || (!isSimpleMode && lintBlocked) || !hasScript) return;
@@ -725,6 +818,17 @@ export function DeployLiveBotPanel({
 
 
 
+        {leverConflicts.length > 0 ? (
+          <div className="mt-3 space-y-1.5 rounded-lg border border-warn/35 bg-warn-bg/60 px-3 py-2 text-[11px] text-warn">
+            {leverConflicts.map((c, idx) => (
+              <div key={idx} className="flex items-start gap-2">
+                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+                <span>{c.message}</span>
+              </div>
+            ))}
+          </div>
+        ) : null}
+
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <div className="text-xs text-muted">
             Equity: <strong className="text-fg">{ticker}</strong> · Side:{" "}
@@ -737,25 +841,51 @@ export function DeployLiveBotPanel({
             </strong>
           </div>
 
-          {deploying ? (
-            <div className="inline-flex h-9 w-full items-center justify-center rounded-control border border-line bg-bg-soft px-3 lg:w-auto">
-              <AgentProgress label="Encrypting and initializing policy" compact />
-            </div>
-          ) : (
+          <div className="flex w-full flex-wrap items-center justify-end gap-2 lg:w-auto">
             <button
               type="button"
-              disabled={(!isSimpleMode && lintBlocked) || deploying}
-              onClick={handleDeployBot}
-              className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-control bg-accent px-4 text-xs font-semibold text-accent-ink transition hover:bg-accent-hover disabled:opacity-50 lg:w-auto"
+              disabled={simulating || deploying}
+              onClick={() => void handleSimulateCycle()}
+              className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-control border border-accent/40 bg-accent/10 px-3.5 text-xs font-semibold text-accent transition hover:bg-accent/20 disabled:opacity-50 lg:flex-none"
             >
-              <ShieldCheck className="size-4" />
-              {executionMode === "LIVE"
-                ? "Sign Policy & Deploy Live Bot"
-                : "Deploy Paper Bot"}
+              <Sparkles className="size-3.5 shrink-0" />
+              {simulating ? "Simulating…" : "Simulate 1 Cycle"}
             </button>
-          )}
+
+            {deploying ? (
+              <div className="inline-flex h-9 flex-1 items-center justify-center rounded-control border border-line bg-bg-soft px-3 lg:flex-none">
+                <AgentProgress label="Encrypting and initializing policy" compact />
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={(!isSimpleMode && lintBlocked) || deploying}
+                onClick={handleDeployBot}
+                className="inline-flex h-9 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-control bg-accent px-4 text-xs font-semibold text-accent-ink transition hover:bg-accent-hover disabled:opacity-50 lg:flex-none"
+              >
+                <ShieldCheck className="size-4 shrink-0" />
+                {executionMode === "LIVE"
+                  ? "Sign Policy & Deploy Live Bot"
+                  : "Deploy Paper Bot"}
+              </button>
+            )}
+          </div>
         </div>
       </div>
+
+      {/* 1-Cycle Dry-Run Simulation Canvas */}
+      {simulating && !simulationResult ? (
+        <div className="rounded-xl border border-line bg-surface p-5">
+          <AgentProgress label="Fetching live wallet balances and Jupiter V1 dry quotes" compact />
+        </div>
+      ) : simulationResult ? (
+        <CycleSimulationCanvas
+          simulation={simulationResult}
+          loading={simulating}
+          onRefresh={() => void handleSimulateCycle()}
+          onClose={() => setSimulationResult(null)}
+        />
+      ) : null}
 
       {/* Active Automated Bots & Execution Receipts */}
       <div className="rounded-xl border border-line bg-surface p-4">
