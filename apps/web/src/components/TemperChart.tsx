@@ -32,6 +32,8 @@ interface TemperChartProps {
   basis: BasisSnapshot | null;
   /** Incrementing this counter starts a TradingView-style bar-by-bar replay animation. */
   replayTrigger?: number;
+  /** Emits the active bar timestamp during bar-by-bar replay so summary KPIs update live. */
+  onReplayProgress?: (state: { active: boolean; currentTimestampSec: number | null }) => void;
 }
 
 type ReplaySpeed = 1 | 2 | 5 | 10;
@@ -163,6 +165,7 @@ export function TemperChart({
   trades,
   basis,
   replayTrigger = 0,
+  onReplayProgress,
 }: TemperChartProps) {
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme !== "light";
@@ -192,7 +195,7 @@ export function TemperChart({
   // TradingView-style Bar Replay state
   const [replayActive, setReplayActive] = useState(false);
   const [replayPaused, setReplayPaused] = useState(false);
-  const [replaySpeed, setReplaySpeed] = useState<ReplaySpeed>(5);
+  const [replaySpeed, setReplaySpeed] = useState<ReplaySpeed>(1);
   const [replayCursor, setReplayCursor] = useState(0);
   const lastHandledReplayTriggerRef = useRef(replayTrigger);
 
@@ -667,6 +670,19 @@ export function TemperChart({
       return REPLAY_SPEEDS[(idx + 1) % REPLAY_SPEEDS.length] ?? 5;
     });
   };
+
+  // Notify parent of current replay bar timestamp so KPI cards tick live during replay
+  useEffect(() => {
+    if (!onReplayProgress) return;
+    if (replayActive && bars[replayCursor]) {
+      onReplayProgress({
+        active: true,
+        currentTimestampSec: bars[replayCursor]!.timestampSec,
+      });
+    } else {
+      onReplayProgress({ active: false, currentTimestampSec: null });
+    }
+  }, [replayActive, replayCursor, bars, onReplayProgress]);
 
   const replayProgressPct =
     bars.length > 1 ? Math.min(100, Math.round(((replayCursor + 1) / bars.length) * 100)) : 100;
