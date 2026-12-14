@@ -204,10 +204,23 @@ export async function executeBotTick(
     return rec;
   }
 
-  if (bot.dailySpentUsd + bot.orderUsd > bot.dailySpendCapUsd) {
+  const todayUtcDay = nowIso.slice(0, 10);
+  const lastEvalDay = bot.lastEvaluatedAt ? bot.lastEvaluatedAt.slice(0, 10) : null;
+  const effectiveDailySpent = lastEvalDay && lastEvalDay !== todayUtcDay ? 0 : bot.dailySpentUsd;
+  const latestExec = bot.executions[0] ?? null;
+  const isDuplicateScheduledBlock = (reason: string): boolean => {
+    if (options.force || !latestExec || latestExec.status !== "BLOCKED") return false;
+    return latestExec.reason === reason && latestExec.executedAt.slice(0, 10) === todayUtcDay;
+  };
+
+  if (effectiveDailySpent + bot.orderUsd > bot.dailySpendCapUsd) {
+    const capReason = `Daily spend cap ($${bot.dailySpendCapUsd.toFixed(2)}) reached.`;
+    if (isDuplicateScheduledBlock(capReason)) {
+      return makeRecord({ status: "SKIPPED", reason: capReason });
+    }
     const rec = makeRecord({
       status: "BLOCKED",
-      reason: `Daily spend cap ($${bot.dailySpendCapUsd.toFixed(2)}) reached.`,
+      reason: capReason,
     });
     appendBotExecution(bot.id, rec, options.storePath);
     return rec;
@@ -470,8 +483,15 @@ export async function executeBotTick(
         basisBps: absBasisBps,
         reason: friendlyReason,
       });
-      updateBotStatus(bot.id, { lastEvaluatedAt: nowIso }, options.storePath);
-      appendBotExecution(bot.id, failRec, options.storePath);
+      const isSupersededDelegate = /newer bot/i.test(friendlyReason);
+      if (isSupersededDelegate && !options.force) {
+        updateBotStatus(bot.id, { status: "PAUSED", lastEvaluatedAt: nowIso }, options.storePath);
+      } else {
+        updateBotStatus(bot.id, { lastEvaluatedAt: nowIso }, options.storePath);
+      }
+      if (!isDuplicateScheduledBlock(friendlyReason)) {
+        appendBotExecution(bot.id, failRec, options.storePath);
+      }
       return failRec;
     }
   }

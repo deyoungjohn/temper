@@ -260,23 +260,37 @@ export function TrustShowcase() {
                       aria-pressed={isActive}
                       className={cn(
                         "relative w-full overflow-hidden rounded-2xl px-4 py-3.5 text-left transition-colors",
-                        isActive ? "bg-surface-2" : "hover:bg-surface-2/60"
+                        isActive
+                          ? "bg-surface-2/70 ring-1 ring-line/70"
+                          : "hover:bg-surface-2/60"
                       )}
                     >
                       {isActive && !still ? (
-                        <span
-                          key={`${p.id}-${active}`}
-                          aria-hidden="true"
-                          className="temper-progress-fill pointer-events-none absolute inset-0 bg-fg/[0.06]"
-                          style={
-                            {
-                              "--progress-duration": `${ADVANCE_MS}ms`,
-                            } as CSSProperties
-                          }
-                          onAnimationEnd={() =>
-                            setActive((n) => (n + 1) % points.length)
-                          }
-                        />
+                        <>
+                          <span
+                            key={`${p.id}-${active}-fill`}
+                            aria-hidden="true"
+                            className="temper-progress-fill pointer-events-none absolute inset-0 bg-accent/[0.15] dark:bg-accent/[0.22]"
+                            style={
+                              {
+                                "--progress-duration": `${ADVANCE_MS}ms`,
+                              } as CSSProperties
+                            }
+                            onAnimationEnd={() =>
+                              setActive((n) => (n + 1) % points.length)
+                            }
+                          />
+                          <span
+                            key={`${p.id}-${active}-bar`}
+                            aria-hidden="true"
+                            className="temper-progress-fill pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-accent/85"
+                            style={
+                              {
+                                "--progress-duration": `${ADVANCE_MS}ms`,
+                              } as CSSProperties
+                            }
+                          />
+                        </>
                       ) : null}
 
                       <span className="relative flex items-center gap-3 text-sm font-medium text-fg">

@@ -138,7 +138,7 @@ export default function LandingPage() {
             <h1 className="mx-auto mt-5 max-w-4xl text-4xl font-medium tracking-[-0.03em] text-fg sm:text-[60px] sm:leading-[1.04]">
               Stress-test Pine Script
               <br />
-              <span className="text-muted">before Solana capital moves</span>
+              <span className="text-accent">before Solana capital moves</span>
             </h1>
 
             <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-muted sm:text-[17px]">
