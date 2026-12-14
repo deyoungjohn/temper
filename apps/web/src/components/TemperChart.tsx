@@ -202,12 +202,20 @@ export function TemperChart({
   const mainContainerRef = useRef<HTMLDivElement | null>(null);
   const basisContainerRef = useRef<HTMLDivElement | null>(null);
 
+  const replayActiveRef = useRef(replayActive);
+  replayActiveRef.current = replayActive;
+  const hiddenIndicatorsRef = useRef(hiddenIndicators);
+  hiddenIndicatorsRef.current = hiddenIndicators;
+  const showMarkersRef = useRef(showMarkers);
+  showMarkersRef.current = showMarkers;
+
   // Live lightweight-charts handles for zero-flicker incremental replay updates
   const chartHandlesRef = useRef<{
     mainChart: IChartApi;
     candles: ISeriesApi<"Candlestick">;
     regimeBg: ISeriesApi<"Histogram"> | null;
     lines: Array<{
+      title: string;
       api: ISeriesApi<"Line">;
       pointsByTime: Map<number, number>;
     }>;
@@ -441,17 +449,18 @@ export function TemperChart({
     });
 
     const lines: Array<{
+      title: string;
       api: ISeriesApi<"Line">;
       pointsByTime: Map<number, number>;
     }> = [];
     series.forEach((s, idx) => {
-      if (hiddenIndicators[s.title]) return;
       const api = mainChart.addSeries(LineSeries, {
         color: INDICATOR_PALETTE[idx % INDICATOR_PALETTE.length],
         lineWidth: 2,
         title: s.title,
         priceLineVisible: false,
         priceFormat,
+        visible: !hiddenIndicatorsRef.current[s.title],
       });
       const pointsByTime = new Map<number, number>();
       for (const pt of s.points) {
@@ -459,7 +468,7 @@ export function TemperChart({
           pointsByTime.set(pt.time, pt.value);
         }
       }
-      lines.push({ api, pointsByTime });
+      lines.push({ title: s.title, api, pointsByTime });
     });
 
     const markersPlugin = createSeriesMarkers(candles, []);
@@ -537,7 +546,7 @@ export function TemperChart({
       });
     }
 
-    // Populate immediately: either start bar replay if replayTrigger incremented, or show full chart
+    // Populate immediately: start new replay, preserve ongoing replay across layout toggles, or show full chart
     if (replayTrigger > lastHandledReplayTriggerRef.current && bars.length >= 3) {
       lastHandledReplayTriggerRef.current = replayTrigger;
       const startIdx = computeReplayStartIndex(bars.length);
@@ -545,6 +554,8 @@ export function TemperChart({
       setReplayPaused(false);
       setReplayActive(true);
       seedChartAtCursor(startIdx);
+    } else if (replayActiveRef.current && bars.length >= 3) {
+      seedChartAtCursor(replayCursorRef.current);
     } else {
       setReplayActive(false);
       setReplayPaused(false);
@@ -574,11 +585,35 @@ export function TemperChart({
     trades,
     basisSeriesData,
     isDark,
-    showMarkers,
     showSessions,
     showBasisPane,
-    hiddenIndicators,
   ]);
+
+  // Toggle indicator visibility in-place without rebuilding chart or interrupting bar replay
+  useEffect(() => {
+    const handles = chartHandlesRef.current;
+    if (!handles) return;
+    for (const lineEntry of handles.lines) {
+      lineEntry.api.applyOptions({
+        visible: !hiddenIndicators[lineEntry.title],
+      });
+    }
+  }, [hiddenIndicators]);
+
+  // Toggle trade markers in-place without rebuilding chart or interrupting bar replay
+  useEffect(() => {
+    const handles = chartHandlesRef.current;
+    if (!handles) return;
+    if (replayActiveRef.current && bars[replayCursorRef.current]) {
+      handles.markersPlugin.setMarkers(
+        buildTradeMarkers(trades, bars[replayCursorRef.current]!.timestampSec)
+      );
+    } else {
+      handles.markersPlugin.setMarkers(
+        showMarkers ? buildTradeMarkers(trades) : []
+      );
+    }
+  }, [showMarkers, bars, trades]);
 
   // Also react if replayTrigger increments while chart data stayed identical (e.g. re-clicking Run Pine)
   useEffect(() => {

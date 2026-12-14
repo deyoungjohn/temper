@@ -62,7 +62,7 @@ export function PreFlightGatePanel({
             type="button"
             disabled={evaluating}
             onClick={onRunGate}
-            className="inline-flex h-9 w-full items-center justify-center rounded-lg bg-sky-600 px-4 text-xs font-semibold text-fg transition hover:bg-sky-500 disabled:opacity-50 lg:w-auto"
+            className="inline-flex h-9 w-full items-center justify-center rounded-control bg-accent px-4 text-xs font-semibold text-accent-ink transition hover:bg-accent-hover disabled:opacity-50 lg:w-auto"
           >
             Run Preflight Gate
           </button>
