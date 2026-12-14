@@ -770,7 +770,7 @@ export async function executeBotTick(
       return rec;
     } catch (liveErr) {
       const friendlyReason = classifyLiveSwapError(liveErr, delegateKeypair.publicKey.toBase58());
-      console.error(`[temper-worker] Live swap failed for bot ${bot.id}:`, liveErr);
+      console.error(`[${new Date().toISOString()}] [temper-worker] Live swap failed for bot ${bot.id}:`, liveErr);
       const failRec = makeRecord({
         mode: "LIVE",
         status: isFirewallPolicyBlockReason(friendlyReason) ? "BLOCKED" : "FAILED",
@@ -828,7 +828,7 @@ export async function runActiveBotsCycle(storePath?: string): Promise<{
         executed += 1;
       }
     } catch (err) {
-      console.error(`[temper-worker] Bot ${bot.id} tick failed:`, err);
+      console.error(`[${new Date().toISOString()}] [temper-worker] Bot ${bot.id} tick failed:`, err);
       const rawMsg = err instanceof Error ? err.message : "";
       const friendly = /TEMPER_BOT_ENCRYPTION_KEY/i.test(rawMsg)
         ? "Worker missing bot encryption key — check .env.local and restart worker."

@@ -58,6 +58,30 @@ function loadWorkerEnvFiles(): string[] {
   return loaded;
 }
 
+const ISO_PREFIX_RE = /^\[\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/;
+
+function installTimestampedConsole(): void {
+  const g = globalThis as Record<string, unknown>;
+  if (g.__temperWorkerConsoleTimestamped) return;
+  g.__temperWorkerConsoleTimestamped = true;
+
+  for (const level of ["log", "info", "warn", "error"] as const) {
+    const orig = console[level].bind(console);
+    console[level] = (...args: unknown[]) => {
+      const ts = `[${new Date().toISOString()}]`;
+      if (typeof args[0] === "string") {
+        if (ISO_PREFIX_RE.test(args[0])) {
+          orig(...args);
+        } else {
+          orig(`${ts} ${args[0]}`, ...args.slice(1));
+        }
+      } else {
+        orig(ts, ...args);
+      }
+    };
+  }
+}
+
 const loadedEnvFiles = loadWorkerEnvFiles();
 
 const BOT_POLL_INTERVAL_MS = Math.max(
@@ -110,6 +134,7 @@ const isDirectRun =
     (Array.isArray(process.argv) && process.argv[1]?.endsWith("index.js")));
 
 if (isDirectRun) {
+  installTimestampedConsole();
   main().catch((err) => {
     console.error("[temper-worker] Fatal error:", err);
     process.exit(1);
