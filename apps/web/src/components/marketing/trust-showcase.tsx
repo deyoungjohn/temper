@@ -261,8 +261,8 @@ export function TrustShowcase() {
                       className={cn(
                         "relative w-full overflow-hidden rounded-2xl px-4 py-3.5 text-left transition-colors",
                         isActive
-                          ? "bg-surface-2/70 ring-1 ring-line/70"
-                          : "hover:bg-surface-2/60"
+                          ? "bg-surface ring-1 ring-line"
+                          : "hover:bg-surface"
                       )}
                     >
                       {isActive && !still ? (
@@ -270,10 +270,12 @@ export function TrustShowcase() {
                           <span
                             key={`${p.id}-${active}-fill`}
                             aria-hidden="true"
-                            className="temper-progress-fill pointer-events-none absolute inset-0 bg-accent/[0.15] dark:bg-accent/[0.22]"
+                            className="temper-progress-fill pointer-events-none absolute inset-0"
                             style={
                               {
                                 "--progress-duration": `${ADVANCE_MS}ms`,
+                                background:
+                                  "linear-gradient(90deg, rgba(29, 107, 255, 0.14) 0%, rgba(29, 107, 255, 0.28) 100%)",
                               } as CSSProperties
                             }
                             onAnimationEnd={() =>
@@ -283,10 +285,11 @@ export function TrustShowcase() {
                           <span
                             key={`${p.id}-${active}-bar`}
                             aria-hidden="true"
-                            className="temper-progress-fill pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-accent/85"
+                            className="temper-progress-fill pointer-events-none absolute inset-x-0 bottom-0 h-[3px]"
                             style={
                               {
                                 "--progress-duration": `${ADVANCE_MS}ms`,
+                                backgroundColor: "var(--accent)",
                               } as CSSProperties
                             }
                           />

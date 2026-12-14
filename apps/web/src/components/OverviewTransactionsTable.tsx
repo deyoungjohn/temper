@@ -290,7 +290,7 @@ export function OverviewTransactionsTable({
                   className={cn(
                     "rounded-[8px] px-2.5 py-1 text-xs font-medium transition-colors",
                     active
-                      ? "bg-surface text-fg shadow-sm"
+                      ? "bg-accent text-accent-ink shadow-sm"
                       : "text-muted hover:text-fg"
                   )}
                 >

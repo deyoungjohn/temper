@@ -424,9 +424,9 @@ export async function executeBotTick(
     inputTokenProgramId = inputMintInfo?.owner ?? SPL_TOKEN_PROGRAM_ID;
     outputTokenProgramId = outputMintInfo?.owner ?? SPL_TOKEN_PROGRAM_ID;
 
+    const ownerInputAtaPre = deriveAssociatedTokenAddress(ownerPk, inputMintPk, inputTokenProgramId);
     if (isSell) {
-      const ownerEquityAta = deriveAssociatedTokenAddress(ownerPk, inputMintPk, inputTokenProgramId);
-      const bal = await connection.getTokenAccountBalance(ownerEquityAta, "confirmed").catch(() => null);
+      const bal = await connection.getTokenAccountBalance(ownerInputAtaPre, "confirmed").catch(() => null);
       const availableBase = bal?.value?.amount ? BigInt(bal.value.amount) : 0n;
       if (availableBase <= 0n) {
         const rec = makeRecord({
@@ -446,6 +446,65 @@ export async function executeBotTick(
         inputAmountUi = Number(availableBase) / Math.pow(10, inputDecimals);
         effectiveOrderUsd = Number((inputAmountUi * equitySpotUsd).toFixed(2));
       }
+    } else {
+      const parsedAcc = await connection.getParsedAccountInfo(ownerInputAtaPre, "confirmed").catch(() => null);
+      const parsedInfo =
+        parsedAcc?.value?.data &&
+        typeof parsedAcc.value.data === "object" &&
+        "parsed" in parsedAcc.value.data
+          ? (parsedAcc.value.data as {
+              parsed?: {
+                info?: {
+                  tokenAmount?: { amount?: string };
+                  delegate?: string;
+                  delegatedAmount?: { amount?: string };
+                };
+              };
+            }).parsed?.info
+          : undefined;
+      if (parsedInfo) {
+        const availableBase = parsedInfo.tokenAmount?.amount
+          ? BigInt(parsedInfo.tokenAmount.amount)
+          : 0n;
+        const delegateMatches = parsedInfo.delegate === bot.policyPda;
+        const delegatedBase =
+          delegateMatches && parsedInfo.delegatedAmount?.amount
+            ? BigInt(parsedInfo.delegatedAmount.amount)
+            : availableBase;
+        const spendableBase = availableBase < delegatedBase ? availableBase : delegatedBase;
+        if (spendableBase < inputAmountBase) {
+          const spendableUi = Number(spendableBase) / Math.pow(10, inputDecimals);
+          const spendableUsd = spendableUi * fundingUsdPrice;
+          const minPartialUsd = Math.max(0.1, bot.orderUsd * 0.5);
+          if (spendableBase > 0n && spendableUsd >= minPartialUsd) {
+            // Remaining WSOL/USDC balance or allowance is slightly shy due to SOL price drift —
+            // cap this final fill cleanly instead of failing with Jupiter 0x1788 InsufficientFunds.
+            inputAmountBase = spendableBase;
+            inputAmountUi = spendableUi;
+            effectiveOrderUsd = Number(spendableUsd.toFixed(2));
+          } else {
+            const assetHint =
+              bot.fundingAsset === "SOL"
+                ? `Wrapped SOL (WSOL) balance or delegated allowance ($${spendableUsd.toFixed(2)}) is below the $${bot.orderUsd.toFixed(2)} order size — native SOL must be wrapped in WSOL for automated swaps.`
+                : `USDC balance or delegated allowance ($${spendableUsd.toFixed(2)}) is below the $${bot.orderUsd.toFixed(2)} order size.`;
+            const rec = makeRecord({
+              mode: "LIVE",
+              status: "BLOCKED",
+              signal: "BUY",
+              inputMint: swapInputMint,
+              outputMint: swapOutputMint,
+              orderUsd: effectiveOrderUsd,
+              basisBps: absBasisBps,
+              reason: assetHint,
+            });
+            updateBotStatus(bot.id, { lastEvaluatedAt: nowIso }, options.storePath);
+            if (!isDuplicateScheduledBlock(assetHint)) {
+              appendBotExecution(bot.id, rec, options.storePath);
+            }
+            return rec;
+          }
+        }
+      }
     }
   }
 
@@ -457,7 +516,9 @@ export async function executeBotTick(
   // Exclude closed-source prop AMMs (e.g. GoonFi V2) that reject PDA/delegated CPI signers
   // with "Invalid account owner"; prefer direct single-hop standard AMMs first.
   const CPI_SAFE_DEXES = "Whirlpool,Raydium CLMM,Meteora DLMM,Raydium,Orca V2,Raydium CP";
-  const quoteSlippageBps = Math.min(100, Math.max(25, bot.maxBasisBps));
+  // Keep Jupiter slippage strictly below the onchain maxBasisBps cap so
+  // quote.otherAmountThreshold does not push implied execution price past BasisSpreadExceeded (0x177b).
+  const quoteSlippageBps = Math.min(35, Math.max(15, Math.floor(bot.maxBasisBps * 0.4)));
   try {
     try {
       quote = await fetchJupiterQuote({
@@ -558,12 +619,23 @@ export async function executeBotTick(
         wrapAndUnwrapSol: false,
       });
 
-      // Use Jupiter's slippage-adjusted otherAmountThreshold as min_output_amount
-      // so normal 1-lamport AMM ticks between quote and simulation don't trip
-      // FirewallError::PostBalanceInvariantFailed (0x1783).
+      // Use Jupiter's slippage-adjusted otherAmountThreshold as min_output_amount so
+      // 1-lamport AMM ticks don't trip PostBalanceInvariantFailed (0x1783), while clamping
+      // above the onchain BasisSpreadExceeded (0x177b) floor with a 5 bps cushion.
       const rawOut = BigInt(quote.outAmount);
       const rawThreshold = quote.otherAmountThreshold ? BigInt(quote.otherAmountThreshold) : rawOut;
-      const minOutputAmountBase = rawThreshold > 0n && rawThreshold <= rawOut ? rawThreshold : rawOut;
+      let minOutputAmountBase = rawThreshold > 0n && rawThreshold <= rawOut ? rawThreshold : rawOut;
+      const inScale = 10n ** BigInt(inputDecimals);
+      const outScale = 10n ** BigInt(outputDecimals);
+      const spendUsdE6 = (inputAmountBase * inputUsdPriceE6) / inScale;
+      const safeBasisBps = BigInt(Math.max(1, bot.maxBasisBps - 5));
+      const maxExecPriceE6 = (outputUsdPriceE6 * (10_000n + safeBasisBps)) / 10_000n;
+      if (spendUsdE6 > 0n && maxExecPriceE6 > 0n) {
+        const basisSafeFloor = (spendUsdE6 * outScale + maxExecPriceE6 - 1n) / maxExecPriceE6;
+        if (basisSafeFloor > minOutputAmountBase && basisSafeFloor <= rawOut) {
+          minOutputAmountBase = basisSafeFloor;
+        }
+      }
 
       const guardedSwapIx = buildExecuteGuardedSwapInstruction({
         delegate: delegateKeypair.publicKey,
@@ -750,7 +822,7 @@ export async function buildUnsignedBotSetupTxBase64(params: {
     const solUsd = params.fundingAsset === "SOL" ? await fetchSolUsdSpotPrice() : 1;
     const allowanceBaseUnits =
       params.fundingAsset === "SOL"
-        ? BigInt(Math.max(1, Math.round((params.dailySpendCapUsd / solUsd) * 1e9)))
+        ? BigInt(Math.max(1, Math.round(((params.dailySpendCapUsd * 1.03) / solUsd) * 1e9)))
         : BigInt(Math.max(1, Math.round(params.dailySpendCapUsd * 1e6)));
 
     const outputMintPk = new PublicKey(params.outputMint);
