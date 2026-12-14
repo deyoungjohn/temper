@@ -18,6 +18,7 @@ import {
 import { FaqAccordion } from "@/components/marketing/faq-accordion";
 import { ScrollEditorialStatement } from "@/components/marketing/scroll-editorial-statement";
 import { ScrollReveal } from "@/components/marketing/scroll-reveal";
+import { BentoCapabilities } from "@/components/marketing/bento-capabilities";
 import { TrustShowcase } from "@/components/marketing/trust-showcase";
 
 const HERO_METRICS = [
@@ -351,6 +352,9 @@ export default function LandingPage() {
       {/* NEW SECTION 2: SAFE BY DESIGN INTERACTIVE ACCORDION + TILTED STAGE */}
       <ScrollReveal>
         <TrustShowcase />
+
+      {/* WHAT YOU GET WITH TEMPER — SCROLL-SCALED BENTO CARDS */}
+      <BentoCapabilities />
       </ScrollReveal>
 
       {/* 4. WHY TEMPER */}

@@ -105,6 +105,42 @@ export function DeployLiveBotPanel({
     10,
     (v): v is number => typeof v === "number" && Number.isFinite(v) && v >= 2 && v <= 25
   );
+  const [tradeDirection, setTradeDirection] = useLocalStorageState<"AUTO" | "BUY" | "SELL">(
+    "temper:ui:bot:tradeDirection",
+    "AUTO",
+    (v): v is "AUTO" | "BUY" | "SELL" => v === "AUTO" || v === "BUY" || v === "SELL"
+  );
+  const [freqUnit, setFreqUnit] = useLocalStorageState<"candle" | "secs" | "mins" | "hours">(
+    "temper:ui:bot:freqUnit",
+    "candle",
+    (v): v is "candle" | "secs" | "mins" | "hours" =>
+      v === "candle" || v === "secs" || v === "mins" || v === "hours"
+  );
+  const [freqValue, setFreqValue] = useLocalStorageState<number>(
+    "temper:ui:bot:freqValue",
+    60,
+    (v): v is number => typeof v === "number" && Number.isFinite(v) && v >= 1 && v <= 3600
+  );
+
+  const computedFrequencySec =
+    freqUnit === "candle"
+      ? null
+      : Math.min(
+          86_400,
+          Math.max(
+            15,
+            Math.round(
+              freqValue * (freqUnit === "hours" ? 3600 : freqUnit === "mins" ? 60 : 1)
+            )
+          )
+        );
+
+  const formatFrequencyLabel = (sec: number | null | undefined, tf: string): string => {
+    if (!sec || sec <= 0) return `${tf} candle`;
+    if (sec >= 3600 && sec % 3600 === 0) return `Every ${sec / 3600}h`;
+    if (sec >= 60 && sec % 60 === 0) return `Every ${sec / 60}m`;
+    return `Every ${sec}s`;
+  };
 
   const [deploying, setDeploying] = useState(false);
   const [busyBotId, setBusyBotId] = useState<string | null>(null);
@@ -148,10 +184,15 @@ export function DeployLiveBotPanel({
     openWalletSheet();
   };
 
-  const hasScript = source.trim().length > 0;
+  const isSimpleMode = tradeDirection !== "AUTO";
+  const effectiveSource =
+    source.trim().length > 0
+      ? source
+      : `//@version=5\nstrategy("${ticker} ${tradeDirection === "SELL" ? "Scheduled Sell" : "Scheduled Buy"}", overlay=true)\nif barstate.isconfirmed\n    strategy.entry("${tradeDirection === "SELL" ? "Exit" : "Entry"}", ${tradeDirection === "SELL" ? "strategy.short" : "strategy.long"})\n`;
+  const hasScript = effectiveSource.trim().length > 0;
 
   const handleDeployBot = async () => {
-    if (deploying || lintBlocked || !hasScript) return;
+    if (deploying || (!isSimpleMode && lintBlocked) || !hasScript) return;
     playTabTick();
 
     const owner = (connectedWallet ?? walletAddress).trim();
@@ -176,13 +217,15 @@ export function DeployLiveBotPanel({
           poolAddress,
           timeframe,
           fundingAsset,
+          tradeDirection,
+          frequencySec: computedFrequencySec,
           orderUsd,
           maxOrderUsd: Math.max(orderUsd, Number((orderUsd * 1.5).toFixed(2))),
           dailySpendCapUsd: Math.max(orderUsd, dailySpendCapUsd),
           maxBasisBps,
           maxDrawdownPct,
           executionMode,
-          source,
+          source: effectiveSource,
         }),
       });
 
@@ -438,6 +481,84 @@ export function DeployLiveBotPanel({
               </div>
             </div>
 
+            <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+              <span className="text-xs font-semibold text-fg">Trade Direction</span>
+              <div className="grid w-full grid-cols-3 rounded-lg border border-line bg-surface p-0.5 text-xs lg:inline-flex lg:w-auto">
+                {(
+                  [
+                    { id: "AUTO", label: "Auto (Pine)" },
+                    { id: "BUY", label: "Buy Only" },
+                    { id: "SELL", label: "Sell Only" },
+                  ] as const
+                ).map((dir) => (
+                  <button
+                    key={dir.id}
+                    type="button"
+                    onClick={() => {
+                      playTabTick();
+                      setTradeDirection(dir.id);
+                    }}
+                    className={`rounded-md px-2.5 py-1 text-center font-semibold transition ${
+                      tradeDirection === dir.id
+                        ? "bg-accent text-accent-ink"
+                        : "text-muted hover:text-fg"
+                    }`}
+                  >
+                    {dir.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+              <span className="text-xs font-semibold text-fg">Frequency</span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {freqUnit !== "candle" ? (
+                  <input
+                    type="number"
+                    min={freqUnit === "secs" ? 15 : 1}
+                    max={freqUnit === "hours" ? 24 : freqUnit === "mins" ? 1440 : 3600}
+                    value={freqValue}
+                    onChange={(e) => {
+                      const n = Number(e.target.value);
+                      if (Number.isFinite(n) && n >= 1) setFreqValue(Math.floor(n));
+                    }}
+                    aria-label="Execution frequency value"
+                    className="h-7 w-16 rounded-md border border-line bg-surface px-2 text-center text-xs font-semibold tabular-nums text-fg focus:border-accent focus:outline-none"
+                  />
+                ) : null}
+                <div className="inline-flex rounded-lg border border-line bg-surface p-0.5 text-xs">
+                  {(
+                    [
+                      { id: "candle", label: "Candle" },
+                      { id: "secs", label: "Secs" },
+                      { id: "mins", label: "Mins" },
+                      { id: "hours", label: "Hours" },
+                    ] as const
+                  ).map((u) => (
+                    <button
+                      key={u.id}
+                      type="button"
+                      onClick={() => {
+                        playTabTick();
+                        setFreqUnit(u.id);
+                        if (u.id === "secs" && freqValue < 15) setFreqValue(30);
+                        if (u.id === "mins" && freqValue > 60) setFreqValue(5);
+                        if (u.id === "hours" && freqValue > 24) setFreqValue(1);
+                      }}
+                      className={`rounded-md px-2 py-1 font-semibold transition ${
+                        freqUnit === u.id
+                          ? "bg-accent text-accent-ink"
+                          : "text-muted hover:text-fg"
+                      }`}
+                    >
+                      {u.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
             <div className="space-y-3 pt-1">
               <div>
                 <div className="mb-1.5 flex items-center justify-between text-xs">
@@ -531,7 +652,7 @@ export function DeployLiveBotPanel({
                     />
                   </span>
                   <span className="inline-flex items-center gap-1">
-                    Pair: <strong className="text-fg">{fundingAsset} / {ticker}</strong>
+                    Pair: <strong className="text-fg">{tradeDirection === "SELL" ? `${ticker} → ${fundingAsset}` : tradeDirection === "BUY" ? `${fundingAsset} → ${ticker}` : `${fundingAsset} ⇄ ${ticker}`}</strong>
                   </span>
                 </div>
               ) : null}
@@ -543,9 +664,14 @@ export function DeployLiveBotPanel({
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <div className="text-xs text-muted">
-            Target: <strong className="text-fg">{ticker}</strong> · Interval:{" "}
-            <strong className="text-fg">{timeframe}</strong> · Strategy:{" "}
-            <strong className="text-fg">{strategyName}</strong>
+            Target: <strong className="text-fg">{ticker}</strong> · Side:{" "}
+            <strong className="text-fg">
+              {tradeDirection === "AUTO" ? "Auto (Pine)" : tradeDirection === "BUY" ? "Buy Only" : "Sell Only"}
+            </strong>{" "}
+            · Schedule:{" "}
+            <strong className="text-fg">
+              {formatFrequencyLabel(computedFrequencySec, timeframe)}
+            </strong>
           </div>
 
           {deploying ? (
@@ -555,7 +681,7 @@ export function DeployLiveBotPanel({
           ) : (
             <button
               type="button"
-              disabled={lintBlocked || deploying}
+              disabled={(!isSimpleMode && lintBlocked) || deploying}
               onClick={handleDeployBot}
               className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-control bg-accent px-4 text-xs font-semibold text-accent-ink transition hover:bg-accent-hover disabled:opacity-50 lg:w-auto"
             >
@@ -625,14 +751,14 @@ export function DeployLiveBotPanel({
                               label="Copy Policy PDA"
                             />
                             <span>·</span>
-                            <span>{bot.timeframe}</span>
+                            <span>{formatFrequencyLabel(bot.frequencySec, bot.timeframe)}</span>
                             <span>·</span>
                             <span className="text-success">AES-256-GCM</span>
                           </div>
                         </td>
                         <td className="px-3.5 py-3 tabular-nums">
                           <div className="font-medium text-fg">
-                            {bot.fundingAsset} to {bot.ticker} · ${bot.orderUsd.toFixed(2)}/fill
+                            {bot.tradeDirection === "SELL" ? `${bot.ticker} to ${bot.fundingAsset}` : `${bot.fundingAsset} to ${bot.ticker}`} · ${bot.orderUsd.toFixed(2)}/fill
                           </div>
                           <div className="mt-0.5 text-[11px] text-muted">
                             Spent ${bot.dailySpentUsd.toFixed(2)} / ${bot.dailySpendCapUsd.toFixed(2)} · ±{bot.maxBasisBps} bps

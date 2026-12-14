@@ -25,7 +25,7 @@ import {
 import { decryptPineScript, sha256Script } from "./crypto.js";
 import { appendBotExecution, getBotById, listBots, updateBotStatus } from "./store.js";
 import type { PineExecutionResult } from "../pine/types.js";
-import type { BotExecutionRecord, BotExecutionSignal, LiveBotRecord } from "./types.js";
+import type { BotExecutionRecord, BotExecutionSignal, BotTradeDirection, LiveBotRecord } from "./types.js";
 
 function loadOptionalKeypair(envVar: string): Keypair | null {
   const raw = (process.env[envVar] ?? "").trim();
@@ -348,20 +348,42 @@ export async function executeBotTick(
   });
 
   const latestBarTime = candles[candles.length - 1]?.time ?? 0;
-  if (!options.force && bot.lastBarTimeSec && latestBarTime > 0 && latestBarTime <= bot.lastBarTimeSec) {
-    return makeRecord({
-      status: "SKIPPED",
-      basisBps: absBasisBps,
-      reason: "Waiting for next candle close before evaluating again.",
-    });
+  const customFreqSec =
+    typeof bot.frequencySec === "number" && Number.isFinite(bot.frequencySec) && bot.frequencySec > 0
+      ? bot.frequencySec
+      : null;
+
+  if (!options.force) {
+    if (customFreqSec !== null) {
+      const lastEvalMs = bot.lastEvaluatedAt ? new Date(bot.lastEvaluatedAt).getTime() : 0;
+      if (lastEvalMs > 0 && Date.now() - lastEvalMs < customFreqSec * 1000) {
+        return makeRecord({
+          status: "SKIPPED",
+          basisBps: absBasisBps,
+          reason: `Waiting for next ${customFreqSec}s scheduled interval.`,
+        });
+      }
+    } else if (bot.lastBarTimeSec && latestBarTime > 0 && latestBarTime <= bot.lastBarTimeSec) {
+      return makeRecord({
+        status: "SKIPPED",
+        basisBps: absBasisBps,
+        reason: "Waiting for next candle close before evaluating again.",
+      });
+    }
   }
 
-  const resolvedSignal = resolveBotSignalFromBacktest(
-    evalRes,
-    latestBarTime,
-    bot.timeframe,
-    Boolean(options.force)
-  );
+  const directionMode: BotTradeDirection = bot.tradeDirection ?? "AUTO";
+  const resolvedSignal: BotExecutionSignal =
+    directionMode === "BUY"
+      ? "BUY"
+      : directionMode === "SELL"
+      ? "SELL"
+      : resolveBotSignalFromBacktest(
+          evalRes,
+          latestBarTime,
+          bot.timeframe,
+          Boolean(options.force)
+        );
 
   if (resolvedSignal === "NONE") {
     const rec = makeRecord({
@@ -809,6 +831,7 @@ export async function buildUnsignedBotSetupTxBase64(params: {
   oraclePubkey: string;
   fundingAsset: "SOL" | "USDC";
   outputMint: string;
+  tradeDirection?: BotTradeDirection;
   maxOrderUsd: number;
   dailySpendCapUsd: number;
   maxBasisBps: number;
@@ -819,11 +842,13 @@ export async function buildUnsignedBotSetupTxBase64(params: {
     const rpcUrl = process.env.SOLANA_RPC_URL ?? "https://api.mainnet-beta.solana.com";
     const connection = new Connection(rpcUrl, "confirmed");
     const { blockhash } = await connection.getLatestBlockhash("confirmed");
-    const solUsd = params.fundingAsset === "SOL" ? await fetchSolUsdSpotPrice() : 1;
-    const allowanceBaseUnits =
-      params.fundingAsset === "SOL"
-        ? BigInt(Math.max(1, Math.round(((params.dailySpendCapUsd * 1.03) / solUsd) * 1e9)))
-        : BigInt(Math.max(1, Math.round(params.dailySpendCapUsd * 1e6)));
+    const isSellOnly = params.tradeDirection === "SELL";
+    const solUsd = !isSellOnly && params.fundingAsset === "SOL" ? await fetchSolUsdSpotPrice() : 1;
+    const allowanceBaseUnits = isSellOnly
+      ? 0n
+      : params.fundingAsset === "SOL"
+      ? BigInt(Math.max(1, Math.round(((params.dailySpendCapUsd * 1.03) / solUsd) * 1e9)))
+      : BigInt(Math.max(1, Math.round(params.dailySpendCapUsd * 1e6)));
 
     const outputMintPk = new PublicKey(params.outputMint);
     const outputMintInfo = await connection
@@ -851,7 +876,7 @@ export async function buildUnsignedBotSetupTxBase64(params: {
       allowanceBaseUnits,
       sellAllowanceBaseUnits,
       initialWrapSolLamports:
-        params.fundingAsset === "SOL" ? allowanceBaseUnits : undefined,
+        !isSellOnly && params.fundingAsset === "SOL" ? allowanceBaseUnits : undefined,
       recentBlockhash: blockhash,
       programId: getFirewallProgramId(params.programId),
     });

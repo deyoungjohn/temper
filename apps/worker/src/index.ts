@@ -61,8 +61,8 @@ function loadWorkerEnvFiles(): string[] {
 const loadedEnvFiles = loadWorkerEnvFiles();
 
 const BOT_POLL_INTERVAL_MS = Math.max(
-  15_000,
-  Number(process.env.TEMPER_BOT_POLL_INTERVAL_MS ?? 60_000)
+  5_000,
+  Number(process.env.TEMPER_BOT_POLL_INTERVAL_MS ?? 10_000)
 );
 
 async function main() {
