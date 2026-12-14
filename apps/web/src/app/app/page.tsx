@@ -96,7 +96,7 @@ export default async function AppOverviewPage() {
         strategyName: bot.name,
         ticker: exec.ticker,
         ownerWallet: bot.ownerWallet,
-        fundingLabel: `${exec.fundingAsset} to ${exec.ticker}`,
+        fundingLabel: exec.signal === "SELL" ? `${exec.ticker} to ${exec.fundingAsset}` : `${exec.fundingAsset} to ${exec.ticker}`,
         notionalUsd: exec.orderUsd,
         statusLabel: isExecuted
           ? "Confirmed"

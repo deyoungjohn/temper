@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
   ArrowDownLeft,
   ArrowLeft,
   ArrowUpRight,
+  ChevronDown,
   ExternalLink,
   Pause,
   Play,
@@ -18,6 +19,7 @@ import {
 } from "lucide-react";
 import { CopyableHash } from "@/components/ui/copyable-hash";
 import { AgentProgress } from "@/components/motion/agent-progress";
+import { useToast } from "@/components/motion/animated-toast-stack";
 import { MotionPagination, MAX_ROWS_PER_PAGE } from "@/components/motion/pagination";
 import {
   DateRangePicker,
@@ -79,7 +81,8 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const toast = useToast();
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
 
   const [activePreset, setActivePreset] = useState<QuickRangePresetId | null>("all");
   const [dateRange, setDateRange] = useState<DateRangeValue | null>(null);
@@ -104,13 +107,13 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
         const found = (json.bots ?? []).find((b) => b.policyPda === policyPda) ?? null;
         setBot(found);
       } catch {
-        setNotice({ tone: "error", text: "Could not refresh bot telemetry right now." });
+        toast.error("Could not refresh bot telemetry right now.");
       } finally {
         setLoading(false);
         setRefreshing(false);
       }
     },
-    [policyPda]
+    [policyPda, toast]
   );
 
   useEffect(() => {
@@ -152,7 +155,6 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
   const handleRunTick = async () => {
     if (!bot) return;
     setActionBusy("tick");
-    setNotice(null);
     try {
       const res = await fetch(`/api/bots/${encodeURIComponent(bot.id)}/tick`, {
         method: "POST",
@@ -164,16 +166,18 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
         error?: string;
       };
       if (!res.ok) {
-        setNotice({ tone: "error", text: json.error ?? "Manual tick could not be executed." });
+        toast.error(json.error ?? "Manual tick could not be executed.");
       } else {
-        setNotice({
-          tone: json.execution?.status === "BLOCKED" ? "error" : "ok",
-          text: json.execution?.reason ?? "Tick evaluated.",
-        });
+        const msg = json.execution?.reason ?? "Tick evaluated.";
+        if (json.execution?.status === "BLOCKED") {
+          toast.error(msg);
+        } else {
+          toast.success(msg);
+        }
       }
       await fetchBot(true);
     } catch {
-      setNotice({ tone: "error", text: "Manual tick request failed." });
+      toast.error("Manual tick request failed.");
     } finally {
       setActionBusy(null);
     }
@@ -183,7 +187,6 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
     if (!bot) return;
     const nextAction = bot.status === "ACTIVE" ? "pause" : "resume";
     setActionBusy(nextAction);
-    setNotice(null);
     try {
       const res = await fetch(`/api/bots/${encodeURIComponent(bot.id)}`, {
         method: "PATCH",
@@ -191,16 +194,13 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
         body: JSON.stringify({ action: nextAction }),
       });
       if (!res.ok) {
-        setNotice({ tone: "error", text: `Could not ${nextAction} this bot.` });
+        toast.error(`Could not ${nextAction} this bot.`);
       } else {
-        setNotice({
-          tone: "ok",
-          text: nextAction === "pause" ? "Bot paused." : "Bot resumed.",
-        });
+        toast.success(nextAction === "pause" ? "Bot paused." : "Bot resumed.");
       }
       await fetchBot(true);
     } catch {
-      setNotice({ tone: "error", text: `Could not ${nextAction} this bot.` });
+      toast.error(`Could not ${nextAction} this bot.`);
     } finally {
       setActionBusy(null);
     }
@@ -209,7 +209,6 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
   const handleRevoke = async () => {
     if (!bot) return;
     setActionBusy("revoke");
-    setNotice(null);
     try {
       const res = await fetch(`/api/bots/${encodeURIComponent(bot.id)}`, {
         method: "PATCH",
@@ -217,13 +216,13 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
         body: JSON.stringify({ action: "revoke" }),
       });
       if (!res.ok) {
-        setNotice({ tone: "error", text: "Could not revoke this bot." });
+        toast.error("Could not revoke this bot.");
       } else {
-        setNotice({ tone: "ok", text: "Bot revoked and stopped." });
+        toast.success("Bot revoked and stopped.");
       }
       await fetchBot(true);
     } catch {
-      setNotice({ tone: "error", text: "Could not revoke this bot." });
+      toast.error("Could not revoke this bot.");
     } finally {
       setActionBusy(null);
     }
@@ -448,18 +447,7 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
           </div>
         </div>
 
-        {notice ? (
-          <div
-            className={cn(
-              "mt-4 rounded-control border px-3.5 py-2 text-xs font-medium",
-              notice.tone === "ok"
-                ? "border-success/30 bg-success-bg text-success"
-                : "border-danger/30 bg-danger-bg text-danger"
-            )}
-          >
-            {notice.text}
-          </div>
-        ) : null}
+
       </div>
 
       {/* 4-Card KPI Summary Strip */}
@@ -501,7 +489,7 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
           <p className="mt-1 text-[11px] text-muted tabular-nums">
             {metrics.soldUnits > 0
               ? `${metrics.soldUnits.toFixed(6)} ${bot.ticker} sold`
-              : "Buy-side policy active"}
+              : "Two-way BUY & SELL active"}
           </p>
         </div>
 
@@ -607,79 +595,120 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
                   {pagedRows.map((ex) => {
                     const isExec = ex.status === "EXECUTED" || ex.status === "SIMULATED";
                     const isBlocked = ex.status === "BLOCKED";
+                    const isSell = ex.signal === "SELL";
+                    const hasTxLink = Boolean(ex.explorerUrl && ex.signature);
+                    const isClippable = !hasTxLink && ex.reason.trim().length > 42;
+                    const isExpanded = Boolean(expandedIds[ex.id]);
+                    const toggleRow = () =>
+                      setExpandedIds((prev) => ({ ...prev, [ex.id]: !prev[ex.id] }));
+
                     return (
-                      <tr key={ex.id} className="hover:bg-surface-2/40">
-                        <td className="whitespace-nowrap px-3.5 py-3 tabular-nums text-fg">
-                          {formatHumanDateTime(ex.executedAt)}
-                        </td>
-                        <td className="px-3.5 py-3">
-                          <div className="flex items-center gap-2">
+                      <Fragment key={ex.id}>
+                        <tr className="hover:bg-surface-2/40">
+                          <td className="whitespace-nowrap px-3.5 py-3 tabular-nums text-fg">
+                            {formatHumanDateTime(ex.executedAt)}
+                          </td>
+                          <td className="px-3.5 py-3">
+                            <div className="flex items-center gap-2">
+                              <span
+                                className={cn(
+                                  "rounded px-1.5 py-0.5 text-[10px] font-semibold",
+                                  isSell
+                                    ? "bg-warn-bg text-warn"
+                                    : "bg-success-bg text-success"
+                                )}
+                              >
+                                {isSell ? "SELL" : "BUY"}
+                              </span>
+                              <span className="font-medium text-fg">
+                                {isSell
+                                  ? `${ex.ticker} → ${ex.fundingAsset}`
+                                  : `${ex.fundingAsset} → ${ex.ticker}`}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="whitespace-nowrap px-3.5 py-3 font-medium tabular-nums text-fg">
+                            ${ex.orderUsd.toFixed(2)}
+                          </td>
+                          <td className="whitespace-nowrap px-3.5 py-3 tabular-nums text-fg">
+                            {ex.estimatedOutputUi > 0
+                              ? `${ex.estimatedOutputUi.toFixed(6)} ${isSell ? ex.fundingAsset : ex.ticker}`
+                              : "—"}
+                          </td>
+                          <td className="whitespace-nowrap px-3.5 py-3 tabular-nums text-muted">
+                            {ex.basisBps > 0 ? `${ex.basisBps.toFixed(1)} bps` : "—"}
+                          </td>
+                          <td className="whitespace-nowrap px-3.5 py-3">
                             <span
                               className={cn(
-                                "rounded px-1.5 py-0.5 text-[10px] font-semibold",
-                                ex.signal === "SELL"
-                                  ? "bg-warn-bg text-warn"
-                                  : "bg-success-bg text-success"
+                                "inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                                isExec
+                                  ? "bg-success-bg text-success"
+                                  : isBlocked
+                                  ? "bg-danger-bg text-danger"
+                                  : "bg-surface-2 text-muted"
                               )}
                             >
-                              {ex.signal === "SELL" ? "SELL" : "BUY"}
+                              {ex.status === "EXECUTED"
+                                ? "Executed"
+                                : ex.status === "SIMULATED"
+                                ? "Simulated"
+                                : ex.status === "BLOCKED"
+                                ? "Blocked"
+                                : "Skipped"}
                             </span>
-                            <span className="font-medium text-fg">
-                              {ex.fundingAsset} → {ex.ticker}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="whitespace-nowrap px-3.5 py-3 font-medium tabular-nums text-fg">
-                          ${ex.orderUsd.toFixed(2)}
-                        </td>
-                        <td className="whitespace-nowrap px-3.5 py-3 tabular-nums text-fg">
-                          {ex.estimatedOutputUi > 0
-                            ? `${ex.estimatedOutputUi.toFixed(6)} ${ex.ticker}`
-                            : "—"}
-                        </td>
-                        <td className="whitespace-nowrap px-3.5 py-3 tabular-nums text-muted">
-                          {ex.basisBps > 0 ? `${ex.basisBps.toFixed(1)} bps` : "—"}
-                        </td>
-                        <td className="whitespace-nowrap px-3.5 py-3">
-                          <span
-                            className={cn(
-                              "inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold",
-                              isExec
-                                ? "bg-success-bg text-success"
-                                : isBlocked
-                                ? "bg-danger-bg text-danger"
-                                : "bg-surface-2 text-muted"
-                            )}
-                          >
-                            {ex.status === "EXECUTED"
-                              ? "Executed"
-                              : ex.status === "SIMULATED"
-                              ? "Simulated"
-                              : ex.status === "BLOCKED"
-                              ? "Blocked"
-                              : "Skipped"}
-                          </span>
-                        </td>
-                        <td className="px-3.5 py-3 text-right">
-                          {ex.explorerUrl && ex.signature ? (
-                            <a
-                              href={ex.explorerUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1 font-medium text-accent hover:underline"
-                            >
-                              <span className="tabular-nums">
-                                {ex.signature.slice(0, 6)}…{ex.signature.slice(-6)}
+                          </td>
+                          <td className="px-3.5 py-3 text-right">
+                            {hasTxLink && ex.explorerUrl && ex.signature ? (
+                              <a
+                                href={ex.explorerUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 font-medium text-accent hover:underline"
+                              >
+                                <span className="tabular-nums">
+                                  {ex.signature.slice(0, 6)}…{ex.signature.slice(-6)}
+                                </span>
+                                <ExternalLink className="size-3" />
+                              </a>
+                            ) : isClippable ? (
+                              <button
+                                type="button"
+                                onClick={toggleRow}
+                                aria-expanded={isExpanded}
+                                aria-label={isExpanded ? "Hide full transaction detail" : "Show full transaction detail"}
+                                className="inline-flex max-w-[280px] items-center justify-end gap-1.5 text-right text-[11px] text-muted transition-colors hover:text-fg"
+                              >
+                                <span className="truncate">{ex.reason}</span>
+                                <ChevronDown
+                                  className={cn(
+                                    "size-3.5 shrink-0 transition-transform duration-200",
+                                    isExpanded && "rotate-180 text-fg"
+                                  )}
+                                />
+                              </button>
+                            ) : (
+                              <span className="inline-block text-[11px] text-muted">
+                                {ex.reason}
                               </span>
-                              <ExternalLink className="size-3" />
-                            </a>
-                          ) : (
-                            <span className="inline-block max-w-[260px] truncate text-[11px] text-muted" title={ex.reason}>
-                              {ex.reason}
-                            </span>
-                          )}
-                        </td>
-                      </tr>
+                            )}
+                          </td>
+                        </tr>
+                        {isClippable && isExpanded ? (
+                          <tr className="bg-surface-2/35">
+                            <td colSpan={7} className="px-4 py-2.5">
+                              <div
+                                className={cn(
+                                  "border-l-2 pl-3 text-xs leading-relaxed text-fg whitespace-normal break-words",
+                                  isBlocked ? "border-danger/60" : "border-accent/60"
+                                )}
+                              >
+                                {ex.reason}
+                              </div>
+                            </td>
+                          </tr>
+                        ) : null}
+                      </Fragment>
                     );
                   })}
                 </tbody>
