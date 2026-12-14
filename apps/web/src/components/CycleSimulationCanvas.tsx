@@ -335,7 +335,7 @@ export function CycleSimulationCanvas({
                               }}
                               viewBox="0 0 12 12"
                               className={`size-3.5 shrink-0 text-accent ${
-                                isReversed ? "order-first mr-0.5 rotate-180" : "ml-0.5"
+                                isReversed ? "order-first mr-0.5" : "ml-0.5"
                               }`}
                               fill="none"
                               stroke="currentColor"
@@ -343,7 +343,7 @@ export function CycleSimulationCanvas({
                               strokeLinecap="round"
                               strokeLinejoin="round"
                             >
-                              <path d="M4 2.5L8 6L4 9.5" />
+                              <path d={isReversed ? "M8 2.5L4 6L8 9.5" : "M4 2.5L8 6L4 9.5"} />
                             </motion.svg>
                           </div>
                         ) : null}

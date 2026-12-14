@@ -101,23 +101,105 @@ export function DeployLiveBotPanel({
   const [orderUsd, setOrderUsd] = useLocalStorageState<number>(
     "temper:ui:bot:orderUsd",
     10,
-    (v): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0.5 && v <= 250
+    (v): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0.5 && v <= 10_000
   );
   const [dailySpendCapUsd, setDailySpendCapUsd] = useLocalStorageState<number>(
     "temper:ui:bot:dailySpendCapUsd",
     50,
-    (v): v is number => typeof v === "number" && Number.isFinite(v) && v >= 1 && v <= 1000
+    (v): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0.5 && v <= 100_000
   );
   const [maxBasisBps, setMaxBasisBps] = useLocalStorageState<number>(
     "temper:ui:bot:maxBasisBps",
     75,
-    (v): v is number => typeof v === "number" && Number.isFinite(v) && v >= 25 && v <= 250
+    (v): v is number => typeof v === "number" && Number.isFinite(v) && v >= 10 && v <= 500
   );
   const [maxDrawdownPct, setMaxDrawdownPct] = useLocalStorageState<number>(
     "temper:ui:bot:maxDrawdownPct",
     10,
-    (v): v is number => typeof v === "number" && Number.isFinite(v) && v >= 2 && v <= 25
+    (v): v is number => typeof v === "number" && Number.isFinite(v) && v >= 1 && v <= 50
   );
+
+  // Direct numeric text inputs synced with the sliders (allows precise typing + strict client validation)
+  const [orderUsdDraft, setOrderUsdDraft] = useState<string>(() => String(orderUsd));
+  const [dailyCapDraft, setDailyCapDraft] = useState<string>(() => String(dailySpendCapUsd));
+  const [maxBasisDraft, setMaxBasisDraft] = useState<string>(() => String(maxBasisBps));
+  const [maxDrawdownDraft, setMaxDrawdownDraft] = useState<string>(() => String(maxDrawdownPct));
+
+  useEffect(() => {
+    setOrderUsdDraft((prev) => {
+      const parsed = Number(prev);
+      return Number.isFinite(parsed) && Math.abs(parsed - orderUsd) < 1e-6 ? prev : String(orderUsd);
+    });
+  }, [orderUsd]);
+
+  useEffect(() => {
+    setDailyCapDraft((prev) => {
+      const parsed = Number(prev);
+      return Number.isFinite(parsed) && Math.abs(parsed - dailySpendCapUsd) < 1e-6
+        ? prev
+        : String(dailySpendCapUsd);
+    });
+  }, [dailySpendCapUsd]);
+
+  useEffect(() => {
+    setMaxBasisDraft((prev) => {
+      const parsed = Number(prev);
+      return Number.isFinite(parsed) && parsed === maxBasisBps ? prev : String(maxBasisBps);
+    });
+  }, [maxBasisBps]);
+
+  useEffect(() => {
+    setMaxDrawdownDraft((prev) => {
+      const parsed = Number(prev);
+      return Number.isFinite(parsed) && Math.abs(parsed - maxDrawdownPct) < 1e-6
+        ? prev
+        : String(maxDrawdownPct);
+    });
+  }, [maxDrawdownPct]);
+
+  const fieldErrors = useMemo(() => {
+    const parseVal = (raw: string) => {
+      const trimmed = raw.trim();
+      if (!trimmed) return Number.NaN;
+      return Number(trimmed);
+    };
+    const o = parseVal(orderUsdDraft);
+    const c = parseVal(dailyCapDraft);
+    const b = parseVal(maxBasisDraft);
+    const d = parseVal(maxDrawdownDraft);
+
+    const orderErr = !Number.isFinite(o)
+      ? "Enter a valid dollar amount ($0.50 – $10,000)."
+      : o < 0.5 || o > 10_000
+      ? "Per-order size must be between $0.50 and $10,000."
+      : null;
+
+    const capErr = !Number.isFinite(c)
+      ? "Enter a valid dollar cap ($0.50 – $100,000)."
+      : c < 0.5 || c > 100_000
+      ? "24h daily spend cap must be between $0.50 and $100,000."
+      : null;
+
+    const basisErr = !Number.isFinite(b) || !Number.isInteger(b)
+      ? "Enter a whole number of bps (10 – 500)."
+      : b < 10 || b > 500
+      ? "Basis spread cap must be between 10 and 500 bps."
+      : null;
+
+    const drawdownErr = !Number.isFinite(d)
+      ? "Enter a valid percentage (1% – 50%)."
+      : d < 1 || d > 50
+      ? "Max drawdown kill switch must be between 1% and 50%."
+      : null;
+
+    return {
+      orderErr,
+      capErr,
+      basisErr,
+      drawdownErr,
+      hasAny: Boolean(orderErr || capErr || basisErr || drawdownErr),
+    };
+  }, [orderUsdDraft, dailyCapDraft, maxBasisDraft, maxDrawdownDraft]);
   const [tradeDirection, setTradeDirection] = useLocalStorageState<"AUTO" | "BUY" | "SELL">(
     "temper:ui:bot:tradeDirection",
     "AUTO",
@@ -300,7 +382,47 @@ export function DeployLiveBotPanel({
       : `//@version=5\nstrategy("${ticker} ${tradeDirection === "SELL" ? "Scheduled Sell" : "Scheduled Buy"}", overlay=true)\nif barstate.isconfirmed\n    strategy.entry("${tradeDirection === "SELL" ? "Exit" : "Entry"}", ${tradeDirection === "SELL" ? "strategy.short" : "strategy.long"})\n`;
   const hasScript = effectiveSource.trim().length > 0;
 
+  const resolveBotDisplayName = (): string => {
+    const cadence = formatFrequencyLabel(computedFrequencySec, timeframe);
+    const raw = strategyName.trim();
+    const isGeneric =
+      !raw ||
+      presetId === "__none__" ||
+      raw.toLowerCase().includes("no pine") ||
+      raw.toLowerCase() === "simple";
+
+    if (isGeneric) {
+      const sideWord =
+        tradeDirection === "SELL" ? "Sell" : tradeDirection === "BUY" ? "Buy" : "Auto";
+      return `${ticker} ${sideWord} (${cadence})`.slice(0, 100);
+    }
+
+    let nextName = raw.replace(/^(NVDAx|AAPLx|MSFTx|TSLAx|METAx|AMZNx|GOOGLx)\b/i, ticker);
+
+    if (tradeDirection === "SELL") {
+      if (/\bDCA\b/i.test(nextName)) {
+        nextName = nextName.replace(/\bDCA\b/gi, "Sell");
+      } else if (/\bBuy\b/i.test(nextName)) {
+        nextName = nextName.replace(/\bBuy\b/gi, "Sell");
+      } else if (!/\bSell\b/i.test(nextName)) {
+        nextName = `${nextName} · Sell`;
+      }
+    } else if (tradeDirection === "BUY") {
+      if (/\bSell\b/i.test(nextName)) {
+        nextName = nextName.replace(/\bSell\b/gi, "Buy");
+      }
+    }
+
+    const hasTicker = nextName.toUpperCase().includes(ticker.toUpperCase());
+    const finalName = hasTicker ? nextName : `${nextName} (${ticker})`;
+    return finalName.slice(0, 100);
+  };
+
   const handleSimulateCycle = async () => {
+    if (fieldErrors.hasAny || orderUsd > dailySpendCapUsd) {
+      toast.error("Fix the highlighted risk parameter values before simulating.");
+      return;
+    }
     playTabTick();
     setSimulating(true);
     try {
@@ -345,6 +467,10 @@ export function DeployLiveBotPanel({
 
   const handleDeployBot = async () => {
     if (deploying || (!isSimpleMode && lintBlocked) || !hasScript) return;
+    if (fieldErrors.hasAny || orderUsd > dailySpendCapUsd) {
+      toast.error("Fix the highlighted risk parameter values before deploying.");
+      return;
+    }
     playTabTick();
 
     const owner = (connectedWallet ?? walletAddress).trim();
@@ -364,7 +490,7 @@ export function DeployLiveBotPanel({
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          name: `${strategyName} (${ticker})`,
+          name: resolveBotDisplayName(),
           ownerWallet: owner,
           poolAddress,
           timeframe,
@@ -717,45 +843,119 @@ export function DeployLiveBotPanel({
 
             <div className="space-y-3 pt-1">
               <div>
-                <div className="mb-1.5 flex items-center justify-between text-xs">
-                  <span className="text-muted">Per-Order Size</span>
-                  <span className="font-semibold tabular-nums text-fg">
-                    ${orderUsd.toFixed(2)}
-                  </span>
+                <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
+                  <label htmlFor="temper-order-usd" className="text-muted">
+                    Per-Order Size
+                  </label>
+                  <div className="flex items-center gap-1">
+                    <span className="text-[11px] text-muted">$</span>
+                    <input
+                      id="temper-order-usd"
+                      type="number"
+                      inputMode="decimal"
+                      min={0.5}
+                      max={10000}
+                      step={0.5}
+                      value={orderUsdDraft}
+                      aria-invalid={Boolean(fieldErrors.orderErr)}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        setOrderUsdDraft(raw);
+                        const n = Number(raw);
+                        if (raw.trim() !== "" && Number.isFinite(n) && n >= 0.5 && n <= 10_000) {
+                          const rounded = Math.round(n * 100) / 100;
+                          setOrderUsd(rounded);
+                        }
+                      }}
+                      onBlur={() => {
+                        if (!fieldErrors.orderErr) {
+                          setOrderUsdDraft(String(orderUsd));
+                        }
+                      }}
+                      className={`h-7 w-24 rounded-md border bg-surface px-2 text-right text-xs font-semibold tabular-nums text-fg focus:outline-none ${
+                        fieldErrors.orderErr
+                          ? "border-danger focus:border-danger"
+                          : "border-line focus:border-accent"
+                      }`}
+                    />
+                  </div>
                 </div>
                 <RangeSlider
                   min={0.5}
                   max={250}
                   step={0.5}
-                  value={orderUsd}
+                  value={Math.min(250, Math.max(0.5, orderUsd))}
                   onValueChange={(next) => {
                     setOrderUsd(next);
+                    setOrderUsdDraft(String(next));
                     if (next > dailySpendCapUsd) {
-                      setDailySpendCapUsd(Math.ceil(next));
+                      const nextCap = Math.ceil(next);
+                      setDailySpendCapUsd(nextCap);
+                      setDailyCapDraft(String(nextCap));
                     }
                   }}
                 />
+                {fieldErrors.orderErr ? (
+                  <p className="mt-1 text-[11px] text-danger">{fieldErrors.orderErr}</p>
+                ) : null}
               </div>
 
               <div>
-                <div className="mb-1.5 flex items-center justify-between text-xs">
-                  <span className="text-muted">24h Daily Spend Cap</span>
-                  <span className="font-semibold tabular-nums text-fg">
-                    ${dailySpendCapUsd.toFixed(2)}
-                  </span>
+                <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
+                  <label htmlFor="temper-daily-cap" className="text-muted">
+                    24h Daily Spend Cap
+                  </label>
+                  <div className="flex items-center gap-1">
+                    <span className="text-[11px] text-muted">$</span>
+                    <input
+                      id="temper-daily-cap"
+                      type="number"
+                      inputMode="decimal"
+                      min={0.5}
+                      max={100000}
+                      step={1}
+                      value={dailyCapDraft}
+                      aria-invalid={Boolean(fieldErrors.capErr)}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        setDailyCapDraft(raw);
+                        const n = Number(raw);
+                        if (raw.trim() !== "" && Number.isFinite(n) && n >= 0.5 && n <= 100_000) {
+                          const rounded = Math.round(n * 100) / 100;
+                          setDailySpendCapUsd(rounded);
+                        }
+                      }}
+                      onBlur={() => {
+                        if (!fieldErrors.capErr) {
+                          setDailyCapDraft(String(dailySpendCapUsd));
+                        }
+                      }}
+                      className={`h-7 w-24 rounded-md border bg-surface px-2 text-right text-xs font-semibold tabular-nums text-fg focus:outline-none ${
+                        fieldErrors.capErr
+                          ? "border-danger focus:border-danger"
+                          : "border-line focus:border-accent"
+                      }`}
+                    />
+                  </div>
                 </div>
                 <RangeSlider
                   min={1}
                   max={1000}
                   step={1}
-                  value={dailySpendCapUsd}
+                  value={Math.min(1000, Math.max(1, dailySpendCapUsd))}
                   onValueChange={(next) => {
                     setDailySpendCapUsd(next);
+                    setDailyCapDraft(String(next));
                     if (orderUsd > next) {
-                      setOrderUsd(Math.max(0.5, Math.floor(next * 2) / 2));
+                      const nextOrder = Math.max(0.5, Math.floor(next * 2) / 2);
+                      setOrderUsd(nextOrder);
+                      setOrderUsdDraft(String(nextOrder));
                     }
                   }}
                 />
+                {fieldErrors.capErr ? (
+                  <p className="mt-1 text-[11px] text-danger">{fieldErrors.capErr}</p>
+                ) : null}
               </div>
             </div>
           </div>
@@ -763,37 +963,117 @@ export function DeployLiveBotPanel({
           <div className="space-y-4 rounded-control border border-line bg-bg-soft/60 p-4">
             <div className="space-y-3">
               <div>
-                <div className="mb-1.5 flex items-center justify-between text-xs">
-                  <span className="text-muted">Onchain Basis Spread Cap</span>
-                  <span className="font-semibold tabular-nums text-fg">
-                    ±{maxBasisBps} bps
-                  </span>
+                <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
+                  <label htmlFor="temper-basis-bps" className="text-muted">
+                    Onchain Basis Spread Cap
+                  </label>
+                  <div className="flex items-center gap-1">
+                    <span className="text-[11px] text-muted">±</span>
+                    <input
+                      id="temper-basis-bps"
+                      type="number"
+                      inputMode="numeric"
+                      min={10}
+                      max={500}
+                      step={5}
+                      value={maxBasisDraft}
+                      aria-invalid={Boolean(fieldErrors.basisErr)}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        setMaxBasisDraft(raw);
+                        const n = Number(raw);
+                        if (
+                          raw.trim() !== "" &&
+                          Number.isFinite(n) &&
+                          Number.isInteger(n) &&
+                          n >= 10 &&
+                          n <= 500
+                        ) {
+                          setMaxBasisBps(n);
+                        }
+                      }}
+                      onBlur={() => {
+                        if (!fieldErrors.basisErr) {
+                          setMaxBasisDraft(String(maxBasisBps));
+                        }
+                      }}
+                      className={`h-7 w-20 rounded-md border bg-surface px-2 text-right text-xs font-semibold tabular-nums text-fg focus:outline-none ${
+                        fieldErrors.basisErr
+                          ? "border-danger focus:border-danger"
+                          : "border-line focus:border-accent"
+                      }`}
+                    />
+                    <span className="text-[11px] text-muted">bps</span>
+                  </div>
                 </div>
                 <RangeSlider
                   min={25}
                   max={250}
                   step={5}
-                  value={maxBasisBps}
-                  onValueChange={setMaxBasisBps}
+                  value={Math.min(250, Math.max(25, maxBasisBps))}
+                  onValueChange={(next) => {
+                    setMaxBasisBps(next);
+                    setMaxBasisDraft(String(next));
+                  }}
                   tone="warn"
                 />
+                {fieldErrors.basisErr ? (
+                  <p className="mt-1 text-[11px] text-danger">{fieldErrors.basisErr}</p>
+                ) : null}
               </div>
 
               <div>
-                <div className="mb-1.5 flex items-center justify-between text-xs">
-                  <span className="text-muted">Max Drawdown Kill Switch</span>
-                  <span className="font-semibold tabular-nums text-fg">
-                    {maxDrawdownPct.toFixed(2)}%
-                  </span>
+                <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
+                  <label htmlFor="temper-drawdown-pct" className="text-muted">
+                    Max Drawdown Kill Switch
+                  </label>
+                  <div className="flex items-center gap-1">
+                    <input
+                      id="temper-drawdown-pct"
+                      type="number"
+                      inputMode="decimal"
+                      min={1}
+                      max={50}
+                      step={0.5}
+                      value={maxDrawdownDraft}
+                      aria-invalid={Boolean(fieldErrors.drawdownErr)}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        setMaxDrawdownDraft(raw);
+                        const n = Number(raw);
+                        if (raw.trim() !== "" && Number.isFinite(n) && n >= 1 && n <= 50) {
+                          const rounded = Math.round(n * 100) / 100;
+                          setMaxDrawdownPct(rounded);
+                        }
+                      }}
+                      onBlur={() => {
+                        if (!fieldErrors.drawdownErr) {
+                          setMaxDrawdownDraft(String(maxDrawdownPct));
+                        }
+                      }}
+                      className={`h-7 w-20 rounded-md border bg-surface px-2 text-right text-xs font-semibold tabular-nums text-fg focus:outline-none ${
+                        fieldErrors.drawdownErr
+                          ? "border-danger focus:border-danger"
+                          : "border-line focus:border-accent"
+                      }`}
+                    />
+                    <span className="text-[11px] text-muted">%</span>
+                  </div>
                 </div>
                 <RangeSlider
                   min={2}
                   max={25}
                   step={1}
-                  value={maxDrawdownPct}
-                  onValueChange={setMaxDrawdownPct}
+                  value={Math.min(25, Math.max(2, maxDrawdownPct))}
+                  onValueChange={(next) => {
+                    setMaxDrawdownPct(next);
+                    setMaxDrawdownDraft(String(next));
+                  }}
                   tone="danger"
                 />
+                {fieldErrors.drawdownErr ? (
+                  <p className="mt-1 text-[11px] text-danger">{fieldErrors.drawdownErr}</p>
+                ) : null}
               </div>
             </div>
 
@@ -877,7 +1157,7 @@ export function DeployLiveBotPanel({
           <div className="flex w-full flex-wrap items-center justify-end gap-2 lg:w-auto">
             <button
               type="button"
-              disabled={simulating || deploying}
+              disabled={simulating || deploying || fieldErrors.hasAny || orderUsd > dailySpendCapUsd}
               onClick={() => void handleSimulateCycle()}
               className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-control border border-accent/40 bg-accent/10 px-3.5 text-xs font-semibold text-accent transition hover:bg-accent/20 disabled:opacity-50 lg:flex-none"
             >
@@ -892,7 +1172,7 @@ export function DeployLiveBotPanel({
             ) : (
               <button
                 type="button"
-                disabled={(!isSimpleMode && lintBlocked) || deploying || orderUsd > dailySpendCapUsd}
+                disabled={(!isSimpleMode && lintBlocked) || deploying || fieldErrors.hasAny || orderUsd > dailySpendCapUsd}
                 onClick={handleDeployBot}
                 className="inline-flex h-9 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-control bg-accent px-4 text-xs font-semibold text-accent-ink transition hover:bg-accent-hover disabled:opacity-50 lg:flex-none"
               >

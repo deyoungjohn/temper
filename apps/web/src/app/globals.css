@@ -614,3 +614,14 @@ label {
     animation: none !important;
   }
 }
+
+@keyframes temper-dot-churn {
+  0%, 100% {
+    opacity: 0.22;
+    transform: scale(0.62);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}

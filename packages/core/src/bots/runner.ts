@@ -294,6 +294,29 @@ export async function executeBotTick(
     return rec;
   }
 
+  // Hardcoded initial post-deploy delay (25s) and setupSignature guard so scheduled worker ticks
+  // never fire while the user is still signing in their wallet or before the Policy PDA finalizes on Solana.
+  const INITIAL_POST_DEPLOY_DELAY_MS = 25_000;
+  if (!options.force && bot.executionMode === "LIVE") {
+    if (!bot.setupSignature) {
+      return makeRecord({
+        status: "SKIPPED",
+        reason: "Waiting for owner wallet Policy PDA setup signature before first tick.",
+      });
+    }
+    const isInitialTick = bot.executions.length === 0 && !bot.lastEvaluatedAt;
+    const anchorMs = Math.max(
+      Date.parse(bot.createdAt) || 0,
+      Date.parse(bot.updatedAt) || 0
+    );
+    if (isInitialTick && anchorMs > 0 && Date.now() - anchorMs < INITIAL_POST_DEPLOY_DELAY_MS) {
+      return makeRecord({
+        status: "SKIPPED",
+        reason: "Waiting 25s post-deploy confirmation buffer before initial live swap.",
+      });
+    }
+  }
+
   const todayUtcDay = nowIso.slice(0, 10);
   const lastEvalDay = bot.lastEvaluatedAt ? bot.lastEvaluatedAt.slice(0, 10) : null;
   const effectiveDailySpent = lastEvalDay && lastEvalDay !== todayUtcDay ? 0 : bot.dailySpentUsd;
