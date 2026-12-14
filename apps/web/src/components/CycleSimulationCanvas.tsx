@@ -312,8 +312,10 @@ export function CycleSimulationCanvas({
                               }}
                               style={{
                                 transformOrigin: isReversed ? "right center" : "left center",
+                                backgroundColor: "var(--accent)",
+                                opacity: 0.78,
                               }}
-                              className="h-[2px] w-full rounded-full bg-accent/70"
+                              className="h-[2px] flex-1 rounded-full"
                             />
                             <motion.svg
                               initial={{ opacity: 0, scale: 0.6 }}
@@ -353,7 +355,7 @@ export function CycleSimulationCanvas({
                     <svg
                       viewBox="0 0 100 40"
                       preserveAspectRatio="none"
-                      className={`h-full w-16 text-accent/70 ${
+                      className={`h-full w-16 text-accent ${
                         isReversed ? "mr-auto" : "ml-auto"
                       }`}
                       fill="none"
@@ -366,6 +368,7 @@ export function CycleSimulationCanvas({
                         }
                         stroke="currentColor"
                         strokeWidth="2.25"
+                        strokeOpacity="0.78"
                         strokeLinecap="round"
                         initial={{ pathLength: 0, opacity: 0 }}
                         animate={{ pathLength: 1, opacity: 1 }}
@@ -399,8 +402,12 @@ export function CycleSimulationCanvas({
                     delay: Math.min(0.7, idx * 0.14 + 0.1),
                     ease: EASE_SMOOTH,
                   }}
-                  style={{ transformOrigin: "top center" }}
-                  className="mt-1.5 h-[200px] w-[2px] rounded-full bg-accent/70"
+                  style={{
+                    transformOrigin: "top center",
+                    backgroundColor: "var(--accent)",
+                    opacity: 0.78,
+                  }}
+                  className="mt-1.5 h-[200px] w-[2px] rounded-full"
                 />
               ) : null}
             </div>
