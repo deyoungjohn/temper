@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useLocalStorageState } from "@/lib/use-local-state";
+import { useRouter } from "next/navigation";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
-import Link from "next/link";
 import {
   Activity,
   Bot,
@@ -25,6 +24,12 @@ import { FirewallWorkbench } from "@/components/shell/firewall-workbench";
 import { SectionCard } from "@/components/shell/section-card";
 import { validatePineUploadFile } from "@/lib/pine-file-validation";
 import { playTabTick } from "@/lib/sound";
+import {
+  CUSTOM_PINE_PRESET_ID,
+  getTerminalMemory,
+  queueBacktesterReplay,
+  setTerminalMemory,
+} from "@/lib/workspace-memory";
 
 export type TerminalTabKey = "trading" | "markets" | "firewall";
 
@@ -52,40 +57,53 @@ export function TerminalWorkspace({
   signedExpiredGatePasses,
   signedEditedShaGatePasses,
 }: TerminalWorkspaceProps) {
-  const [selectedPoolAddress, setSelectedPoolAddress] = useLocalStorageState<string>(
-    "temper:ui:terminal:pool",
-    defaultPool.poolAddress,
-    (v): v is string => typeof v === "string" && pools.some((p) => p.poolAddress === v)
-  );
-  // Start with no strategy loaded until the user picks a preset or uploads a .pine file
-  const [selectedPresetId, setSelectedPresetId] = useLocalStorageState<string>(
-    "temper:ui:terminal:preset",
-    EMPTY_PRESET_VALUE,
-    (v): v is string =>
-      v === EMPTY_PRESET_VALUE || PINE_PRESETS.some((p) => p.id === v)
-  );
-  const [source, setSource] = useState<string>("");
-  const [strategyName, setStrategyName] = useState<string>("");
-  const [timeframe, setTimeframe] = useLocalStorageState<OhlcvTimeframe>(
-    "temper:ui:terminal:timeframe",
-    "1h",
-    (v): v is OhlcvTimeframe =>
-      v === "5m" || v === "15m" || v === "1h" || v === "1d"
-  );
+  const router = useRouter();
+  const initialMemory = useRef(getTerminalMemory()).current;
 
-  // Restore preset source when selectedPresetId hydrates from localStorage
-  useEffect(() => {
-    if (selectedPresetId === EMPTY_PRESET_VALUE) return;
-    const match = PINE_PRESETS.find((p) => p.id === selectedPresetId);
-    if (match && !source) {
-      setSource(match.source);
-      setStrategyName(match.name);
+  const [selectedPoolAddress, setSelectedPoolAddress] = useState<string>(() => {
+    if (
+      initialMemory?.poolAddress &&
+      pools.some((p) => p.poolAddress === initialMemory.poolAddress)
+    ) {
+      return initialMemory.poolAddress;
     }
-  }, [selectedPresetId, source]);
-  const [uploadedName, setUploadedName] = useState<string | null>(null);
+    return defaultPool.poolAddress;
+  });
+  const [selectedPresetId, setSelectedPresetId] = useState<string>(() => {
+    if (
+      initialMemory?.presetId &&
+      (initialMemory.presetId === EMPTY_PRESET_VALUE ||
+        PINE_PRESETS.some((p) => p.id === initialMemory.presetId))
+    ) {
+      return initialMemory.presetId;
+    }
+    return EMPTY_PRESET_VALUE;
+  });
+  const [source, setSource] = useState<string>(() => initialMemory?.source ?? "");
+  const [strategyName, setStrategyName] = useState<string>(
+    () => initialMemory?.strategyName ?? ""
+  );
+  const [timeframe, setTimeframe] = useState<OhlcvTimeframe>(
+    () => initialMemory?.timeframe ?? "1h"
+  );
+  const [uploadedName, setUploadedName] = useState<string | null>(
+    () => initialMemory?.uploadedName ?? null
+  );
   const [presetSyncVersion, setPresetSyncVersion] = useState(0);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Persist terminal script & settings in client memory across route switches until page reload
+  useEffect(() => {
+    setTerminalMemory({
+      poolAddress: selectedPoolAddress,
+      timeframe,
+      presetId: selectedPresetId,
+      source,
+      strategyName,
+      uploadedName,
+    });
+  }, [selectedPoolAddress, timeframe, selectedPresetId, source, strategyName, uploadedName]);
 
   const selectedPool = useMemo(
     () =>
@@ -137,6 +155,27 @@ export function TerminalWorkspace({
       setTimeframe(hints.timeframeHint);
     }
     setPresetSyncVersion((v) => v + 1);
+  };
+
+  const handleReplayInBacktester = () => {
+    playTabTick();
+    if (hasScript) {
+      const isCustom =
+        Boolean(uploadedName) ||
+        selectedPresetId === EMPTY_PRESET_VALUE ||
+        !PINE_PRESETS.some((p) => p.id === selectedPresetId);
+      queueBacktesterReplay({
+        poolAddress: selectedPool.poolAddress,
+        timeframe,
+        presetId: isCustom ? CUSTOM_PINE_PRESET_ID : selectedPresetId,
+        source,
+        customName: isCustom
+          ? (uploadedName ?? strategyName ?? "Custom Pine Script").replace(/\.(pine|txt)$/i, "")
+          : null,
+        autoPlay: true,
+      });
+    }
+    router.push(`/app/backtester?pool=${encodeURIComponent(selectedPool.poolAddress)}`);
   };
 
   const tabItems: MorphingTabsItem[] = [
@@ -241,13 +280,14 @@ export function TerminalWorkspace({
                   <span className="truncate">{uploadedName ? uploadedName : "Upload .pine"}</span>
                 </button>
 
-                <Link
-                  href={`/app/backtester?pool=${encodeURIComponent(selectedPool.poolAddress)}`}
+                <button
+                  type="button"
+                  onClick={handleReplayInBacktester}
                   className="inline-flex h-9 w-full items-center justify-center gap-1.5 truncate rounded-control border border-line bg-surface-2 px-3 text-xs font-medium text-fg transition-colors hover:bg-surface lg:w-auto"
                 >
                   <Activity className="size-3.5 shrink-0 text-accent" aria-hidden="true" />
                   <span className="truncate">Replay in Backtester</span>
-                </Link>
+                </button>
               </div>
             </div>
 
