@@ -773,7 +773,7 @@ export function PineTerminal({
                 }`}
               >
                 {displayedPerformance
-                  ? `${displayedPerformance.netProfit >= 0 ? "+" : ""}$${displayedPerformance.netProfit.toFixed(2)}`
+                  ? `${displayedPerformance.netProfit >= 0 ? "+$" : "-$"}${Math.abs(displayedPerformance.netProfit).toFixed(2)}`
                   : "—"}
               </div>
             </div>
@@ -807,20 +807,10 @@ export function PineTerminal({
       <div className="min-w-0 rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
         <Tabs value={dockTab} onValueChange={(v) => setDockTab(v as "gate" | "shadow")} sound variant="segment" className="space-y-4">
           <TabsList className="flex w-full flex-nowrap justify-start gap-1 overflow-x-auto rounded-2xl p-1 [scrollbar-width:none] [-webkit-overflow-scrolling:touch]">
-            <TabsTrigger value="gate" className="shrink-0 gap-1.5 whitespace-nowrap px-3 py-1.5 text-xs">
-              <span
-                className={`h-2 w-2 shrink-0 rounded-full ${
-                  gateEval?.passed && !scriptEditedSincePass
-                    ? "bg-success"
-                    : gateEval
-                    ? "bg-danger"
-                    : "bg-muted"
-                }`}
-              />
+            <TabsTrigger value="gate" className="shrink-0 whitespace-nowrap px-3 py-1.5 text-xs">
               Preflight Gate
             </TabsTrigger>
-            <TabsTrigger value="shadow" className="shrink-0 gap-1.5 whitespace-nowrap px-3 py-1.5 text-xs">
-              <span className="h-2 w-2 shrink-0 rounded-full bg-preview" />
+            <TabsTrigger value="shadow" className="shrink-0 whitespace-nowrap px-3 py-1.5 text-xs">
               Shadow &amp; Webhook
             </TabsTrigger>
           </TabsList>
