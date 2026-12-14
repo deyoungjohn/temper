@@ -108,6 +108,9 @@ export function classifyLiveSwapError(err: unknown, delegatePubkey?: string): st
   if (/InstructionFallbackNotFound|custom program error: 0x65/i.test(combined)) {
     return "Onchain firewall program needs upgrade to execute_guarded_swap.";
   }
+  if (/PolicyNotTokenDelegate|custom program error: 0x1782/i.test(combined)) {
+    return "Token account delegate points to a newer bot — pause or revoke this older bot.";
+  }
   const jupMatch = combined.match(
     /Program JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4 failed: custom program error: (0x[0-9a-f]+)/i
   );
@@ -297,19 +300,30 @@ export async function executeBotTick(
   // 5. Fetch Jupiter Swap V1 quote (falls back to spot estimate in offline paper mode)
   let quote: Awaited<ReturnType<typeof fetchJupiterQuote>> | null = null;
   let estimatedOutputUi = bot.orderUsd / outputSpotUsd;
+  // Exclude closed-source prop AMMs (e.g. GoonFi V2) that reject PDA/delegated CPI signers
+  // with "Invalid account owner"; prefer direct single-hop standard AMMs first.
+  const CPI_SAFE_DEXES = "Whirlpool,Raydium CLMM,Meteora DLMM,Raydium,Orca V2,Raydium CP";
   try {
-    const rpcUrlCheck = (process.env.SOLANA_RPC_URL ?? "").trim();
-    const isLocalFork = rpcUrlCheck.includes("127.0.0.1") || rpcUrlCheck.includes("localhost");
-    quote = await fetchJupiterQuote({
-      inputMint: bot.inputMint,
-      outputMint: bot.outputMint,
-      amountBaseUnits: Number(inputAmountBase),
-      slippageBps: Math.min(100, bot.maxBasisBps),
-      maxAccounts: 24,
-      dexes: isLocalFork
-        ? "Raydium,Raydium CLMM,Whirlpool,Meteora,Meteora DLMM"
-        : undefined,
-    });
+    try {
+      quote = await fetchJupiterQuote({
+        inputMint: bot.inputMint,
+        outputMint: bot.outputMint,
+        amountBaseUnits: Number(inputAmountBase),
+        slippageBps: Math.min(100, bot.maxBasisBps),
+        maxAccounts: 24,
+        dexes: CPI_SAFE_DEXES,
+        onlyDirectRoutes: true,
+      });
+    } catch {
+      quote = await fetchJupiterQuote({
+        inputMint: bot.inputMint,
+        outputMint: bot.outputMint,
+        amountBaseUnits: Number(inputAmountBase),
+        slippageBps: Math.min(100, bot.maxBasisBps),
+        maxAccounts: 24,
+        dexes: CPI_SAFE_DEXES,
+      });
+    }
     estimatedOutputUi = Number(quote.outAmount) / Math.pow(10, outputDecimals);
   } catch {
     quote = null;
