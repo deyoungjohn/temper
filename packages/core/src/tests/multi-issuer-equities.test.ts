@@ -6,6 +6,7 @@ import {
   ALLOWLISTED_EXTENDED_EQUITY_MINTS,
   CURATED_BACKPACK_POOLS,
   CURATED_EQUITY_POOLS,
+  resolveEquityMintForTicker,
   CURATED_PRESTOCKS_POOLS,
   DEFAULT_GATE_THRESHOLDS,
   EXTENDED_XSTOCKS_POOLS,
@@ -139,4 +140,17 @@ test("mintPassportFromGate preserves Backpack/PreStocks pools and Blink metadata
 
   const meta = buildSolanaActionMetadata(passport, "https://temper.incepture.dev");
   assert.equal(meta.icon, "https://temper.incepture.dev/icon.svg");
+});
+
+test("Every pool in CURATED_EQUITY_POOLS has a valid Solana Base58 poolAddress and verified equity mint", () => {
+  const base58Re = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+  for (const pool of CURATED_EQUITY_POOLS) {
+    assert.match(
+      pool.poolAddress,
+      base58Re,
+      `Pool ${pool.ticker} has non-Base58 poolAddress: ${pool.poolAddress}`
+    );
+    const mint = resolveEquityMintForTicker(pool.ticker);
+    assert.ok(mint && base58Re.test(mint), `Pool ${pool.ticker} is missing a valid equity mint`);
+  }
 });
