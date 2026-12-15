@@ -8,7 +8,7 @@ import {
 import { cookies } from "next/headers";
 
 export const SESSION_COOKIE_NAME = "temper_session";
-const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const NONCE_TTL_MS = 5 * 60 * 1000;
 const MAX_PENDING_NONCES = 2_000;
 const BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";

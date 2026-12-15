@@ -42,12 +42,12 @@ test("UI copy hygiene: zero internal code constants, snake_case vars, or raw API
     { name: "GATE_PASS code token", regex: /\bGATE_PASS\b|GATE_\{/ },
     { name: "Deprecated dial.to link", regex: /dial\.to/i },
     { name: "Internal firewall/lint enum", regex: /\b(BASIS_SPREAD_BREACH|KILL_SWITCH_TRIGGERED|NOTIONAL_CAP_EXCEEDED|LIQUIDITY_FLOOR_BREACH|MINT_NOT_ALLOWLISTED|MISSING_GATE_PASS|EXPIRED_GATE_PASS|SCRIPT_HASH_MISMATCH|FIREWALL_BLOCK|LOOKAHEAD_BIAS|REPAINTING_SECURITY|INTRABAR_MISMATCH|UNBOUNDED_RISK)\b/ },
-    { name: "Raw snake_case backend variable", regex: /\b(script_sha256|pool_address|thresholds_fingerprint|basis_bps)\b/ },
+    { name: "Raw snake_case backend variable", regex: /\b(script_sha256|pool_address|thresholds_fingerprint|basis_bps|verify_and_record_execution|execute_guarded_swap|init_policy|revoke_policy)\b/ },
     { name: "Raw HTTP API endpoint in UI copy", regex: /\b(GET|POST|PUT|PATCH|DELETE)\s+\/api\// },
   ];
 
   const violations = [];
-  const files = walkTsxFiles(WEB_SRC);
+  const files = [...walkTsxFiles(WEB_SRC), path.join(WEB_SRC, "lib", "learn-more-topics.ts")].filter((f) => fs.existsSync(f));
 
   for (const file of files) {
     if (CODE_TERM_SKIP_FILES.has(file)) continue;
