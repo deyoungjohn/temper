@@ -20,7 +20,7 @@ export const ARCHITECTURE_PAGES: DocPage[] = [
 ├── anchor/
 │   └── programs/temper-firewall/src/lib.rs   # 975-line Rust Anchor Risk Firewall (Mainnet & Devnet)
 ├── packages/core/src/
-│   ├── market-data/   # CoinGecko Pro/Analyst client, Pyth Hermes basis, 41 curated pools, fixtures
+│   ├── market-data/   # CoinGecko Pro/Analyst client, cross-venue basis, 41 curated pools, fixtures
 │   ├── linter/        # Static Pine Script v1–v6 AST risk linter (4 rules)
 │   ├── pine/          # OpenPineScript runner, worker_threads sandbox, lever-hints, 10 presets
 │   ├── clmm/          # 5-tier live Jupiter Swap V1 depth ladder & Auto-TWAP sizer
@@ -48,8 +48,8 @@ export const ARCHITECTURE_PAGES: DocPage[] = [
             ordered: true,
             items: [
               {
-                lead: "Market Data Layer (CoinGecko Pro + Pyth Hermes):",
-                text: "MarketDataClient fetches up to 1,000 Solana DEX OHLCV bars per request (cached 60s), live pool TVL/volume (cached 60s), recent pool trades, arbitrary Solana pool searches, and permanent CoinGecko equity icons cached under public/equities/. Cross-venue basis pairs CoinGecko pool spot with Pyth Hermes US Equity feeds.",
+                lead: "Market Data Layer (CoinGecko Pro API):",
+                text: "MarketDataClient fetches up to 1,000 Solana DEX OHLCV bars per request (cached 60s), live pool TVL/volume (cached 60s), recent pool trades, arbitrary Solana pool searches, cross-venue basis snapshots, and permanent CoinGecko equity icons cached under public/equities/.",
               },
               {
                 lead: "Sandboxed Pine Evaluation (Server worker_threads):",

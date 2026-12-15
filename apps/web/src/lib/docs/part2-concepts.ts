@@ -54,7 +54,7 @@ export const CONCEPTS_PAGES: DocPage[] = [
     group: "Concepts",
     title: "Cross-Venue Basis & CLMM Depth",
     subtitle:
-      "How Temper measures live Solana-vs-Global equity basis spreads using Pyth Hermes + CoinGecko and models non-linear Raydium/Orca/Meteora CLMM slippage via 5-tier live Jupiter Swap V1 quotes.",
+      "How Temper measures live Solana-vs-Global equity basis spreads using CoinGecko Pro API and models non-linear Raydium/Orca/Meteora CLMM slippage via 5-tier live Jupiter Swap V1 quotes.",
     sections: [
       {
         id: "basis-spread",
@@ -73,12 +73,12 @@ export const CONCEPTS_PAGES: DocPage[] = [
             type: "list",
             items: [
               {
-                lead: "Primary Global Reference (Pyth Hermes):",
-                text: "For mapped US equities (NVDA, TSLA, SPY, QQQ, AAPL, AMZN, MSFT, META, GOOGL, CRCL, etc.), MarketDataClient.getBasisSnapshot() queries Pyth Hermes v2 US Equity price feeds (Equity.US.<SYMBOL>/USD) with a sanity ratio guard (0.5x–2.0x) to prevent bad ticks.",
+                lead: "CoinGecko Cross-Venue Global Reference:",
+                text: "MarketDataClient.getBasisSnapshot() compares each live Solana DEX pool spot price against CoinGecko's cross-venue aggregated global reference price with a sanity ratio guard (0.5x–2.0x) and 15-second server cache — with zero third-party oracle dependency.",
               },
               {
-                lead: "Fallback Global Reference (CoinGecko):",
-                text: "For unmapped tickers or private PreStocks, Temper falls back to CoinGecko's cross-venue aggregated Solana token price by verified mint address, cached for 15 seconds server-side.",
+                lead: "Signed Onchain Attestation:",
+                text: "Before every live swap, Temper's oracle signs the fresh CoinGecko basis payload (135-byte Ed25519 attestation) so temper_firewall verifies the spread atomically on Solana consensus.",
               },
               {
                 lead: "Firewall Enforcement (±75 bps default):",

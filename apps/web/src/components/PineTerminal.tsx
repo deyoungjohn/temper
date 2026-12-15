@@ -685,7 +685,7 @@ export function PineTerminal({
                   }`}
                 >
                   {loadingMarket
-                    ? "Live Raydium vs. Pyth reference"
+                    ? "Live Solana pool vs. CoinGecko reference"
                     : basis && basis.basisBps !== null && Math.abs(basis.basisBps) > 75
                     ? "Exceeds ±75 bps cap · Blocked"
                     : "Within ±75 bps cap"}

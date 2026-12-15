@@ -171,29 +171,6 @@ export default function LandingPage() {
           <ScrollReveal delay={0.08} y={24}>
             <HeroOverviewMock />
           </ScrollReveal>
-
-          {/* 3 Metric Cards */}
-          <ScrollReveal delay={0.14} y={20}>
-            <div className="mx-auto mt-8 grid max-w-4xl gap-4 text-left sm:grid-cols-3">
-              {HERO_METRICS.map((m) => (
-                <div
-                  key={m.label}
-                  className="rounded-card border border-line bg-surface p-5"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-muted">
-                      {m.label}
-                    </span>
-                    <span className="text-xs text-muted-soft">{m.meta}</span>
-                  </div>
-                  <div className="mt-2 text-2xl font-medium tracking-tight text-fg tabular-nums">
-                    {m.value}
-                  </div>
-                  <div className="mt-1 text-xs text-muted">{m.detail}</div>
-                </div>
-              ))}
-            </div>
-          </ScrollReveal>
         </div>
       </section>
 
