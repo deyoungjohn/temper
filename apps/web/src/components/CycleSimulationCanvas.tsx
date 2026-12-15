@@ -69,7 +69,7 @@ function formatShortUtc(iso: string): string {
 }
 
 function fmtBal(amount: number, symbol: string): string {
-  const dec = symbol === "USDC" ? 2 : symbol === "SOL" ? 4 : 5;
+  const dec = symbol.trim().toUpperCase() === "USDC" ? 2 : 4;
   return `${amount.toFixed(dec)} ${symbol}`;
 }
 

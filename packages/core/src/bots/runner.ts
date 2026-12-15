@@ -326,6 +326,8 @@ async function confirmTransactionReliably(
   );
 }
 
+const inFlightBotIds = new Set<string>();
+
 export async function executeBotTick(
   botId: string,
   options: { force?: boolean; storePath?: string } = {}
@@ -336,15 +338,17 @@ export async function executeBotTick(
   }
 
   const nowIso = new Date().toISOString();
+  const defaultIsSell = bot.tradeDirection === "SELL";
   const makeRecord = (
     partial: Partial<BotExecutionRecord> & Pick<BotExecutionRecord, "status" | "reason">
   ): BotExecutionRecord => ({
     id: `exec_${randomUUID().slice(0, 10)}`,
     executedAt: nowIso,
     mode: bot.executionMode,
+    signal: defaultIsSell ? "SELL" : "BUY",
     fundingAsset: bot.fundingAsset,
-    inputMint: bot.inputMint,
-    outputMint: bot.outputMint,
+    inputMint: defaultIsSell ? bot.outputMint : bot.inputMint,
+    outputMint: defaultIsSell ? bot.inputMint : bot.outputMint,
     ticker: bot.ticker,
     inputAmountUi: 0,
     estimatedOutputUi: 0,
@@ -387,6 +391,31 @@ export async function executeBotTick(
     }
   }
 
+  if (inFlightBotIds.has(bot.id)) {
+    return makeRecord({
+      status: "SKIPPED",
+      reason: "Previous execution tick is still confirming on Solana.",
+    });
+  }
+
+  const customFreqSec =
+    typeof bot.frequencySec === "number" && Number.isFinite(bot.frequencySec) && bot.frequencySec > 0
+      ? bot.frequencySec
+      : null;
+
+  if (!options.force && customFreqSec !== null) {
+    const lastEvalMs = bot.lastEvaluatedAt ? new Date(bot.lastEvaluatedAt).getTime() : 0;
+    if (lastEvalMs > 0 && Date.now() - lastEvalMs < customFreqSec * 1000) {
+      return makeRecord({
+        status: "SKIPPED",
+        reason: `Waiting for next ${customFreqSec}s scheduled interval.`,
+      });
+    }
+  }
+
+  inFlightBotIds.add(bot.id);
+  try {
+
   const todayUtcDay = nowIso.slice(0, 10);
   const lastEvalDay = bot.lastEvaluatedAt ? bot.lastEvaluatedAt.slice(0, 10) : null;
   const effectiveDailySpent = lastEvalDay && lastEvalDay !== todayUtcDay ? 0 : bot.dailySpentUsd;
@@ -405,6 +434,7 @@ export async function executeBotTick(
       status: "BLOCKED",
       reason: capReason,
     });
+    updateBotStatus(bot.id, { lastEvaluatedAt: nowIso }, options.storePath);
     appendBotExecution(bot.id, rec, options.storePath);
     return rec;
   }
@@ -457,28 +487,13 @@ export async function executeBotTick(
   });
 
   const latestBarTime = candles[candles.length - 1]?.time ?? 0;
-  const customFreqSec =
-    typeof bot.frequencySec === "number" && Number.isFinite(bot.frequencySec) && bot.frequencySec > 0
-      ? bot.frequencySec
-      : null;
 
-  if (!options.force) {
-    if (customFreqSec !== null) {
-      const lastEvalMs = bot.lastEvaluatedAt ? new Date(bot.lastEvaluatedAt).getTime() : 0;
-      if (lastEvalMs > 0 && Date.now() - lastEvalMs < customFreqSec * 1000) {
-        return makeRecord({
-          status: "SKIPPED",
-          basisBps: absBasisBps,
-          reason: `Waiting for next ${customFreqSec}s scheduled interval.`,
-        });
-      }
-    } else if (bot.lastBarTimeSec && latestBarTime > 0 && latestBarTime <= bot.lastBarTimeSec) {
-      return makeRecord({
-        status: "SKIPPED",
-        basisBps: absBasisBps,
-        reason: "Waiting for next candle close before evaluating again.",
-      });
-    }
+  if (!options.force && customFreqSec === null && bot.lastBarTimeSec && latestBarTime > 0 && latestBarTime <= bot.lastBarTimeSec) {
+    return makeRecord({
+      status: "SKIPPED",
+      basisBps: absBasisBps,
+      reason: "Waiting for next candle close before evaluating again.",
+    });
   }
 
   const directionMode: BotTradeDirection = bot.tradeDirection ?? "AUTO";
@@ -884,6 +899,9 @@ export async function executeBotTick(
   updateBotStatus(bot.id, { lastEvaluatedAt: nowIso, lastBarTimeSec: latestBarTime }, options.storePath);
   appendBotExecution(bot.id, simRec, options.storePath);
   return simRec;
+  } finally {
+    inFlightBotIds.delete(bot.id);
+  }
 }
 
 export async function runActiveBotsCycle(storePath?: string): Promise<{

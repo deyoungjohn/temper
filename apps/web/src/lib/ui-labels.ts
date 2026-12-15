@@ -128,3 +128,14 @@ export function formatHumanDateTime(input: string | number | Date | null | undef
 export function toFriendlyUiError(fallback: string): string {
   return fallback;
 }
+
+/**
+ * Format asset quantities consistently across the UI:
+ * - USDC: 2 decimal places
+ * - SOL / WSOL & all tokenized equities: 4 decimal places
+ */
+export function formatTokenAmount(amount: number, symbol: string): string {
+  const upper = symbol.trim().toUpperCase();
+  const decimals = upper === "USDC" ? 2 : 4;
+  return `${amount.toFixed(decimals)} ${symbol}`;
+}

@@ -32,7 +32,7 @@ import {
   type DateRangeValue,
   type QuickRangePresetId,
 } from "@/components/motion/date-range-picker";
-import { formatHumanDateTime } from "@/lib/ui-labels";
+import { formatHumanDateTime, formatTokenAmount } from "@/lib/ui-labels";
 import { cn } from "@/lib/utils";
 
 interface BotExecutionItem {
@@ -600,7 +600,7 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
             ${metrics.boughtUsd.toFixed(2)}
           </div>
           <p className="mt-1 text-[11px] text-success tabular-nums">
-            +{metrics.boughtUnits.toFixed(6)} {bot.ticker} acquired
+            +{formatTokenAmount(metrics.boughtUnits, bot.ticker)} acquired
           </p>
         </div>
 
@@ -614,7 +614,7 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
           </div>
           <p className="mt-1 text-[11px] text-muted tabular-nums">
             {metrics.soldUnits > 0
-              ? `${metrics.soldUnits.toFixed(6)} ${bot.ticker} sold`
+              ? `${formatTokenAmount(metrics.soldUnits, bot.ticker)} sold`
               : "Two-way BUY & SELL active"}
           </p>
         </div>
@@ -766,7 +766,7 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
                           </td>
                           <td className="whitespace-nowrap px-3.5 py-3 tabular-nums text-fg">
                             {ex.estimatedOutputUi > 0
-                              ? `${ex.estimatedOutputUi.toFixed(6)} ${isSell ? ex.fundingAsset : ex.ticker}`
+                              ? formatTokenAmount(ex.estimatedOutputUi, isSell ? ex.fundingAsset : ex.ticker)
                               : "—"}
                           </td>
                           <td className="whitespace-nowrap px-3.5 py-3 tabular-nums text-muted">
