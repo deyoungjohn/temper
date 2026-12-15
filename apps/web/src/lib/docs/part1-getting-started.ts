@@ -62,7 +62,7 @@ export const GETTING_STARTED_PAGES: DocPage[] = [
               },
               {
                 lead: "Live CLMM Depth & Cross-Venue Basis Engine:",
-                text: "Samples 5-tier live Jupiter Swap V1 quotes ($100 to $50K) for Auto-TWAP sizing and compares live Solana DEX pool prices against Pyth Hermes US Equity feeds and CoinGecko cross-venue prices.",
+                text: "Samples 5-tier live Jupiter Swap V1 quotes ($100 to $50K) for Auto-TWAP sizing and compares live Solana DEX pool prices against CoinGecko cross-venue global equity reference prices (zero external oracle dependency).",
               },
               {
                 lead: "Non-Custodial Onchain Risk Firewall (temper_firewall):",

@@ -95,7 +95,7 @@ All market-data requests execute strictly server-side via the **CoinGecko Pro / 
 * **Up to 1,000 Solana DEX OHLCV Bars per Call (`GET /onchain/networks/solana/pools/{pool}/ohlcv/{timeframe}`):** Powers the `5m`, `15m`, `1h`, and `1d` candlestick backtester, TradingView-style Bar Replay, chronological 70/30 Preflight Gate, and 24/7 bot evaluation loop (60s server cache).
 * **Live Pool TVL, Volume & Trades (`GET /onchain/networks/solana/pools/{pool}` & `/trades`):** Hydrates live liquidity and 24h volume across all **41 curated tokenized equity pools** (`15 xStocks · 15 Backpack Securities · 11 PreStocks`) and enforces the `$250K` pool liquidity floor.
 * **Arbitrary Solana Pool Discovery (`GET /onchain/search/pools?network=solana`):** Lets traders search and stress-test Pine scripts against *any* Solana DEX pool (Orca, Meteora, Raydium, etc.) while hard-excluding illiquid Ondo `*on` wrappers.
-* **Cross-Venue Basis & Onchain Oracle Attestations:** Pairs live CoinGecko Solana pool spot prices with Pyth Hermes US Equity feeds (and CoinGecko cross-venue fallback) to compute live `basisBps`, then signs canonical **135-byte Ed25519 CoinGecko price attestations** verified onchain by `temper_firewall` before every live swap.
+* **Cross-Venue Basis & Onchain Oracle Attestations:** Compares live CoinGecko Solana pool spot prices against CoinGecko cross-venue global reference prices to compute live `basisBps`, then signs canonical **135-byte Ed25519 CoinGecko price attestations** verified onchain by `temper_firewall` before every live swap (zero external oracle dependency).
 * **Permanent Equity Icon Cache (`GET /api/pools/icon/[mint]`):** Fetches and permanently caches token imagery under `public/equities/` with immutable 1-year browser caching.
 
 ---

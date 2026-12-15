@@ -99,7 +99,7 @@ export const ENGINEERING_API_PAGES: DocPage[] = [
               ["GET", "/api/health/market-data", "Public (redacted)", "CoinGecko API telemetry health status (quota/plan details redacted for unauthenticated callers)"],
               ["GET", "/api/pools", "Public (30/min on ?query=)", "Returns 41 curated tokenized equity pools, or searches arbitrary Solana pools via CoinGecko when ?query=<term> is provided"],
               ["GET", "/api/pools/[address]/ohlcv", "Public", "Up to 1,000 normalized OHLCV bars (timeframe=5m|15m|1h|1d) with market regime tags (60s cache)"],
-              ["GET", "/api/pools/[address]/basis", "Public", "Live Solana pool price vs. Pyth Hermes / CoinGecko global reference price and basisBps (15s cache)"],
+              ["GET", "/api/pools/[address]/basis", "Public", "Live Solana pool price vs. CoinGecko global reference price and basisBps (15s cache)"],
               ["GET", "/api/pools/[address]/depth", "Public", "5-tier live Jupiter Swap V1 depth ladder ($100 → $50K) + Auto-TWAP slice plan (?orderUsd=&maxSlippageBps=)"],
               ["GET", "/api/pools/icon/[mint]", "Public (immutable 1y)", "Permanent server-cached CoinGecko equity icon binary with monogram fallback"],
             ],

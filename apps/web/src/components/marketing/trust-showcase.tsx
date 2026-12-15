@@ -39,13 +39,13 @@ function ApprovalRow({
   actionLabel?: string;
 }) {
   return (
-    <div className="flex items-center gap-3 rounded-2xl bg-[#1a1a1f] p-3.5 text-white shadow-[0_14px_34px_rgba(0,0,0,0.45)] ring-1 ring-white/10">
+    <div className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3.5 text-fg shadow-card">
       {logo}
       <span className="min-w-0 flex-1 text-left">
-        <span className="block text-sm font-medium text-white">{wallet}</span>
-        <span className="block truncate text-xs text-[#9898a0]">{what}</span>
+        <span className="block text-sm font-medium text-fg">{wallet}</span>
+        <span className="block truncate text-xs text-muted">{what}</span>
       </span>
-      <span className="shrink-0 rounded-full bg-accent px-3 py-1 text-xs font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]">
+      <span className="shrink-0 rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-ink">
         {actionLabel}
       </span>
     </div>
@@ -74,7 +74,7 @@ function GuardTimeline({
             {!last ? (
               <span
                 aria-hidden="true"
-                className="absolute top-9 bottom-1 left-[17px] w-0.5 overflow-hidden rounded-full bg-white/12"
+                className="absolute top-9 bottom-1 left-[17px] w-0.5 overflow-hidden rounded-full bg-line"
               >
                 <motion.span
                   className="block w-full bg-[#16c784]"
@@ -104,7 +104,7 @@ function GuardTimeline({
               </span>
             </span>
             <div className="min-w-0 flex-1 pt-1.5">
-              <p className="text-sm font-medium text-white">{step.title}</p>
+              <p className="text-sm font-medium text-fg">{step.title}</p>
             </div>
           </li>
         );
@@ -115,35 +115,35 @@ function GuardTimeline({
 
 function FeeBreakdownCard() {
   return (
-    <div className="flex w-full max-w-sm flex-col gap-3 rounded-3xl bg-[#1a1a1f] p-5 text-left text-sm text-white shadow-[0_20px_48px_rgba(0,0,0,0.5)] ring-1 ring-white/10">
-      <p className="text-[11px] font-medium uppercase tracking-[0.09em] text-[#8e8e93]">
+    <div className="flex w-full max-w-sm flex-col gap-3 rounded-3xl border border-line bg-surface p-5 text-left text-sm text-fg shadow-card">
+      <p className="text-[11px] font-medium uppercase tracking-[0.09em] text-muted">
         Live · 100 USDC on Solana → NVDAx
       </p>
       <dl className="flex flex-col gap-2.5 text-[13px]">
         <div className="flex items-center justify-between gap-3">
-          <dt className="flex items-center gap-2 text-[#a1a1aa]">
-            <span className="size-2 rounded-full bg-[#1d6bff]" aria-hidden="true" />
+          <dt className="flex items-center gap-2 text-muted">
+            <span className="size-2 rounded-full bg-accent" aria-hidden="true" />
             Jupiter Swap V1 impact
           </dt>
-          <dd className="font-medium text-white tabular-nums">11 bps</dd>
+          <dd className="font-medium text-fg tabular-nums">11 bps</dd>
         </div>
         <div className="flex items-center justify-between gap-3">
-          <dt className="flex items-center gap-2 text-[#a1a1aa]">
-            <span className="size-2 rounded-full bg-[#16c784]" aria-hidden="true" />
-            Pyth NVDA/USD basis
+          <dt className="flex items-center gap-2 text-muted">
+            <span className="size-2 rounded-full bg-success" aria-hidden="true" />
+            CoinGecko NVDA/USD basis
           </dt>
-          <dd className="font-medium text-white tabular-nums">+14 bps</dd>
+          <dd className="font-medium text-fg tabular-nums">+14 bps</dd>
         </div>
-        <div className="flex items-center justify-between gap-3 text-[#a1a1aa]">
+        <div className="flex items-center justify-between gap-3 text-muted">
           <dt className="flex items-center gap-2">
-            <span className="size-2 rounded-full bg-[#9575ff]" aria-hidden="true" />
-            Solana priority fee
+            <span className="size-2 rounded-full bg-preview" aria-hidden="true" />
+            Temper protocol fee
           </dt>
-          <dd className="text-xs text-[#8e8e93]">read live in the app</dd>
+          <dd className="font-medium text-success tabular-nums">0%</dd>
         </div>
-        <div className="mt-1 flex items-center justify-between border-t border-white/10 pt-3 font-medium">
-          <dt className="text-white">Total drag before gas</dt>
-          <dd className="text-[#16c784] tabular-nums">25 bps</dd>
+        <div className="mt-1 flex items-center justify-between border-t border-line pt-3 font-medium">
+          <dt className="text-fg">Total drag before gas</dt>
+          <dd className="text-success tabular-nums">25 bps</dd>
         </div>
       </dl>
     </div>
@@ -191,7 +191,7 @@ export function TrustShowcase() {
       title: "Holdout gate built in",
       body: "If a Pine script repaints or bleeds through weekend liquidity cliffs, the 70/30 unseen holdout gate blocks live execution and suggests a 1-click session guard.",
       visual: (
-        <div className="w-full max-w-sm rounded-3xl bg-[#1a1a1f] p-5 shadow-[0_20px_48px_rgba(0,0,0,0.5)] ring-1 ring-white/10">
+        <div className="w-full max-w-sm rounded-3xl border border-line bg-surface p-5 shadow-card">
           <GuardTimeline
             reduced={still}
             steps={[
@@ -207,19 +207,19 @@ export function TrustShowcase() {
       id: "fees",
       icon: Coins,
       title: "Every bps before you sign",
-      body: "Jupiter Swap V1 price impact, Pyth US equity basis spread, and Auto-TWAP slice count are calculated in basis points before your first approval.",
+      body: "Jupiter Swap V1 price impact, CoinGecko cross-venue basis spread, and Auto-TWAP slice count are calculated in basis points before your first approval.",
       visual: <FeeBreakdownCard />,
     },
     {
       id: "account",
       icon: UserX,
       title: "No account, no sign-up",
-      body: "No email, no password, no custody. Connect any Solana wallet, replay strategies in your browser Web Worker, and anchor SPL Memo v2 receipts on-chain.",
+      body: "No email, no password, no custody. Connect any Solana wallet, stress-test strategies on 1,000 live CoinGecko candles, and automate guarded swaps through your Policy PDA.",
       visual: (
-        <div className="flex w-full max-w-sm flex-col items-center gap-3 rounded-3xl bg-[#1a1a1f] p-6 text-center text-white shadow-[0_20px_48px_rgba(0,0,0,0.5)] ring-1 ring-white/10">
+        <div className="flex w-full max-w-sm flex-col items-center gap-3 rounded-3xl border border-line bg-surface p-6 text-center text-fg shadow-card">
           <TemperLogoMark className="size-12 rounded-2xl" />
-          <p className="text-base font-medium text-white">Connect, gate, trade.</p>
-          <p className="text-sm text-[#9898a0]">
+          <p className="text-base font-medium text-fg">Connect, gate, trade.</p>
+          <p className="text-sm text-muted">
             Non-custodial on Solana. Verified on-chain, nowhere else.
           </p>
         </div>
@@ -309,15 +309,15 @@ export function TrustShowcase() {
             </ul>
           </div>
 
-          {/* Right column: exact Hashi dark device panel with dot-grid, blurred bottom glow & tilted rising visual */}
-          <div className="relative isolate flex min-h-[24rem] flex-col overflow-hidden rounded-[2.25rem] bg-[#121111] p-6 text-white shadow-[0_28px_72px_rgba(0,0,0,0.34)] ring-1 ring-white/10 sm:min-h-[30rem] sm:p-8">
+          {/* Right column: Theme-aware device panel with dot-grid, blurred bottom glow & tilted rising visual */}
+          <div className="relative isolate flex min-h-[24rem] flex-col overflow-hidden rounded-[2.25rem] border border-line bg-surface-2 p-6 text-fg shadow-card sm:min-h-[30rem] sm:p-8">
             {/* Subtle fading dot-grid pattern */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 -z-10"
+              className="pointer-events-none absolute inset-0 -z-10 opacity-40 dark:opacity-100"
               style={{
                 backgroundImage:
-                  "radial-gradient(circle, rgba(255, 255, 255, 0.08) 1px, transparent 1px)",
+                  "radial-gradient(circle, rgba(128, 128, 140, 0.22) 1px, transparent 1px)",
                 backgroundSize: "18px 18px",
                 WebkitMaskImage:
                   "linear-gradient(to bottom, black 0%, transparent 75%)",
@@ -329,15 +329,15 @@ export function TrustShowcase() {
             {/* Large blurred bottom radial glow (Temper Electric Blue) */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -bottom-40 left-1/2 -z-10 h-96 w-[130%] -translate-x-1/2 rounded-full blur-2xl"
+              className="pointer-events-none absolute -bottom-40 left-1/2 -z-10 h-96 w-[130%] -translate-x-1/2 rounded-full opacity-40 blur-2xl dark:opacity-100"
               style={{
                 background:
-                  "radial-gradient(closest-side, rgba(29, 107, 255, 0.55), rgba(91, 156, 246, 0.2) 55%, transparent)",
+                  "radial-gradient(closest-side, rgba(29, 107, 255, 0.45), rgba(91, 156, 246, 0.16) 55%, transparent)",
               }}
             />
 
             {/* Top caption bar */}
-            <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-[0.08em] text-white/55">
+            <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
               <span>
                 / 0{active + 1} — {point.title}
               </span>
@@ -352,7 +352,7 @@ export function TrustShowcase() {
                 key={point.id}
                 className="temper-rise flex w-full justify-center"
               >
-                <div className="flex w-full max-w-sm -rotate-2 justify-center drop-shadow-[0_30px_40px_rgba(0,0,0,0.55)]">
+                <div className="flex w-full max-w-sm -rotate-2 justify-center drop-shadow-[0_20px_32px_rgba(0,0,0,0.16)] dark:drop-shadow-[0_30px_40px_rgba(0,0,0,0.55)]">
                   {point.visual}
                 </div>
               </div>
