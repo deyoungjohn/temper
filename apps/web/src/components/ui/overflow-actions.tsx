@@ -343,18 +343,15 @@ export function OverflowActions({
       </motion.button>
     ) : null;
 
-  const track = (
+  const trackInner = (
     <motion.div
       layout
       transition={transition}
       className={cn(
         "inline-flex w-max items-center overflow-hidden rounded-full border border-line bg-surface shadow-sm",
-        floating && "absolute top-1/2 -translate-y-1/2",
-        floating && (resolvedDir === "left" ? "right-0" : "left-0"),
         floating &&
-          (isExpanded
-            ? "z-30 border-line-strong bg-surface shadow-xl ring-1 ring-line-strong/40"
-            : "z-10"),
+          isExpanded &&
+          "border-line-strong bg-surface shadow-xl ring-1 ring-line-strong/40",
         TRACK_SIZE_CLASS[size],
         classNames?.track
       )}
@@ -397,6 +394,20 @@ export function OverflowActions({
         </>
       )}
     </motion.div>
+  );
+
+  const track = floating ? (
+    <div
+      className={cn(
+        "absolute top-1/2 -translate-y-1/2",
+        resolvedDir === "left" ? "right-0" : "left-0",
+        isExpanded ? "z-30" : "z-10"
+      )}
+    >
+      {trackInner}
+    </div>
+  ) : (
+    trackInner
   );
 
   return (

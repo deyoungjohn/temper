@@ -1345,7 +1345,7 @@ export function DeployLiveBotPanel({
           </div>
         ) : (
           <div className="space-y-3">
-            <div className="overflow-x-auto rounded-control border border-line">
+            <div className="overflow-x-auto overflow-y-visible rounded-control border border-line">
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-line bg-bg-soft text-[11px] uppercase text-muted">
                   <tr>

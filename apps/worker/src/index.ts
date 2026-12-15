@@ -113,12 +113,19 @@ async function main() {
   wsManager.start();
 
   // Automated trading bot scheduler (evaluates encrypted .pine bots & executes atomic firewall swaps)
+  let cycleInFlight = false;
   const runCycle = async () => {
-    const res = await runActiveBotsCycle();
-    if (res.checked > 0) {
-      console.log(
-        `[temper-worker] Automated bot cycle complete (checked=${res.checked}, triggered=${res.executed})`
-      );
+    if (cycleInFlight) return;
+    cycleInFlight = true;
+    try {
+      const res = await runActiveBotsCycle();
+      if (res.checked > 0) {
+        console.log(
+          `[temper-worker] Automated bot cycle complete (checked=${res.checked}, triggered=${res.executed})`
+        );
+      }
+    } finally {
+      cycleInFlight = false;
     }
   };
 
