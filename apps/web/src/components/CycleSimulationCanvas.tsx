@@ -351,32 +351,22 @@ export function CycleSimulationCanvas({
                     );
                   })}
 
-                  {/* Full-Height Continuous Serpentine Right-Edge Connector down to Next Row's Node Track */}
-                  {hasNextRow && !isReversed ? (
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 180 292"
-                      preserveAspectRatio="none"
-                      className="pointer-events-none absolute -right-6 top-1/2 h-[292px] w-[calc(16.66%+24px)] text-accent"
-                      fill="none"
-                    >
-                      <motion.path
-                        d="M 14 2 H 152 Q 174 2 174 24 V 268 Q 174 290 152 290 H 14"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeOpacity="0.78"
-                        strokeLinecap="round"
-                        initial={{ pathLength: 0, opacity: 0 }}
-                        animate={{ pathLength: 1, opacity: 1 }}
-                        transition={{
-                          duration: 0.6,
-                          delay: Math.min(0.85, (lastRowStep - 1) * 0.14 + 0.14),
-                          ease: EASE_SMOOTH,
-                        }}
-                      />
-                    </svg>
-                  ) : null}
                 </div>
+
+                {/* Exact-Height Serpentine Right-Edge U-Turn Connector from Previous Row's Right Node Center to This Row's Right Node Center */}
+                {isReversed ? (
+                  <motion.div
+                    aria-hidden="true"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{
+                      duration: 0.45,
+                      delay: Math.min(0.85, (lastRowStep - 1) * 0.14 + 0.12),
+                      ease: EASE_SMOOTH,
+                    }}
+                    className="pointer-events-none absolute -right-6 bottom-[17px] top-[-51px] w-[calc(16.6667%+2px)] rounded-r-2xl border-y-2 border-r-2 border-accent/80"
+                  />
+                ) : null}
               </div>
             );
           })}
