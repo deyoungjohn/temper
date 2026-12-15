@@ -8,10 +8,10 @@ import { ThemeToggle } from "@/components/motion/theme-toggle";
 
 const EXTERNAL_TABS = [
   { href: "/", label: "Home" },
-  { href: "/for-traders", label: "For Traders" },
   { href: "/stats", label: "Stats" },
-  { href: "/docs", label: "Docs" },
   { href: "/demo", label: "Demo" },
+  { href: "/for-traders", label: "For Traders" },
+  { href: "/docs", label: "Docs" },
 ] as const;
 
 export function MarketingNavbar() {
