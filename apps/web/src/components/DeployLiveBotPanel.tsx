@@ -72,6 +72,8 @@ export function DeployLiveBotPanel({
   const [bots, setBots] = useState<PublicLiveBotRecord[]>([]);
   const [config, setConfig] = useState<WorkerPublicConfig | null>(null);
   const [loadingBots, setLoadingBots] = useState(true);
+  const [sessionAuthenticated, setSessionAuthenticated] = useState(true);
+  const [verifyingSession, setVerifyingSession] = useState(false);
   const [botsPage, setBotsPage] = useState(1);
 
   const {
@@ -347,8 +349,12 @@ export function DeployLiveBotPanel({
       if (!res.ok) return;
       const data = (await res.json()) as {
         bots?: PublicLiveBotRecord[];
+        authenticated?: boolean;
         config?: WorkerPublicConfig;
       };
+      if (typeof data.authenticated === "boolean") {
+        setSessionAuthenticated(data.authenticated);
+      }
       setBots(data.bots ?? []);
       if (data.config) setConfig(data.config);
     } catch {
@@ -374,6 +380,23 @@ export function DeployLiveBotPanel({
 
   const handleConnectWallet = () => {
     openWalletSheet();
+  };
+
+  const handleVerifySession = async () => {
+    if (!connectedWallet) {
+      openWalletSheet();
+      return;
+    }
+    setVerifyingSession(true);
+    try {
+      const ok = await ensureAuthenticatedSession();
+      if (ok) {
+        setSessionAuthenticated(true);
+        await fetchBots();
+      }
+    } finally {
+      setVerifyingSession(false);
+    }
   };
 
   const isSimpleMode = tradeDirection !== "AUTO";
@@ -1237,6 +1260,26 @@ export function DeployLiveBotPanel({
         {loadingBots ? (
           <div className="py-4">
             <AgentProgress label="Loading deployed bots" compact />
+          </div>
+        ) : !sessionAuthenticated && bots.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-3 rounded-control border border-line bg-bg-soft p-5 text-center">
+            <p className="max-w-md text-xs text-muted">
+              {connectedWallet
+                ? "Your wallet session expired or needs verification. Sign a free message to load your deployed bots — your active bots remain safe and running on the server."
+                : "Connect and verify your wallet to view and manage your deployed bots."}
+            </p>
+            <button
+              type="button"
+              onClick={() => void handleVerifySession()}
+              disabled={verifyingSession}
+              className="inline-flex h-8 items-center justify-center rounded-control bg-accent px-3.5 text-xs font-semibold text-accent-ink transition hover:bg-accent-hover disabled:opacity-50"
+            >
+              {verifyingSession
+                ? "Verifying..."
+                : connectedWallet
+                ? "Verify Wallet & Load Bots"
+                : "Connect Wallet"}
+            </button>
           </div>
         ) : bots.length === 0 ? (
           <div className="rounded-control border border-line bg-bg-soft p-5 text-center text-xs text-muted">

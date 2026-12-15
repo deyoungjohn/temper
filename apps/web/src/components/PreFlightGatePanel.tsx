@@ -28,13 +28,13 @@ export function PreFlightGatePanel({
     <div className="rounded-xl border border-line bg-surface p-4">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
         <div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-sm font-semibold text-fg">
               Dual-Window Preflight Gate (70% Dev / 30% Unseen Holdout)
             </h2>
             {evaluation || scriptEditedSincePass ? (
               <span
-                className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                   isUnlocked
                     ? "border border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
                     : "border border-rose-500/40 bg-rose-500/15 text-rose-300"

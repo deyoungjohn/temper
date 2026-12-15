@@ -91,7 +91,7 @@ export const LEARN_MORE_TOPICS: Record<LearnMoreTopicId, LearnMoreTopic> = {
       "The Preflight Gate splits your loaded candles chronologically into a 70% Development window and a 30% Unseen Holdout window, then enforces 7 hard risk invariants.",
     mechanics: [
       "Checks Static Lint Errors == 0, Unseen Holdout Closed Trades >= 1, Holdout Max Drawdown <= 15%, Avg CLMM Slippage Drag <= 75 bps, Pool Liquidity >= $250K, Closed-Market Exposure <= 25%, and Basis Spread Breach Rate <= 10%.",
-      "Cryptographically binds the resulting 24h GATE_PASS to the SHA-256 hash of your Pine source and threshold fingerprint — editing a single character invalidates the pass.",
+      "Cryptographically binds the resulting 24h Gate Pass to the SHA-256 hash of your Pine source and threshold fingerprint — editing a single character invalidates the pass.",
       "When a script fails due to off-hours trading or thin liquidity, Temper can apply a deterministic 3-line US Session + Volume Floor patch and re-test immediately.",
     ],
     docsHref: "/docs?tab=gate#preflight-gate",
@@ -107,7 +107,7 @@ export const LEARN_MORE_TOPICS: Record<LearnMoreTopicId, LearnMoreTopic> = {
     mechanics: [
       "Funds remain in your own wallet ATA with a bounded SPL/Token-2022 delegate allowance — Temper never takes custody of your assets.",
       "Your Pine Script is encrypted with AES-256-GCM at rest and decrypted only in worker memory on scheduled evaluation ticks.",
-      "Every live swap bundles an Ed25519 CoinGecko basis attestation + Anchor verify_and_record_execution CPI + Jupiter Swap V1 into a single atomic Solana transaction.",
+      "Every live swap bundles an Ed25519 CoinGecko basis attestation + onchain Anchor Risk Firewall check + Jupiter Swap V1 into a single atomic Solana transaction.",
     ],
     docsHref: "/docs?tab=firewall#risk-firewall",
     docsLabel: "Read Onchain Risk Firewall in Docs",

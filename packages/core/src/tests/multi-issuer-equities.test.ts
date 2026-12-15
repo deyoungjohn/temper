@@ -116,7 +116,7 @@ test("Risk Firewall allows multi-issuer tokenized equities (Backpack & PreStocks
 test("mintPassportFromGate preserves Backpack/PreStocks pools and Blink metadata uses /icon.svg", async () => {
   const spcxPool = findVerifiedPool("SPCX")!;
   const bars = loadFixtureOhlcv("49iMatQtoyabsYAQc8GafVq6aeBFVDxSRH44oiatyyw6");
-  const guarded = PINE_PRESETS[1]!;
+  const guarded = PINE_PRESETS.find((p) => p.id === "us-session-guarded")!;
 
   const evaluation = evaluatePreFlightGate({
     source: guarded.source,
