@@ -143,7 +143,7 @@ export default async function MarketsPage() {
         </div>
       </div>
 
-      {/* Centered Horizontal Tabs: CLMM Depth Sizer (default) & Curated Equities Universe */}
+      {/* Centered Horizontal Tabs: CLMM Depth Sizer (default) & Curated Equities */}
       <MarketsWorkspaceTabs pools={hydratedPools} defaultPool={defaultPool} />
     </div>
   );
