@@ -142,8 +142,8 @@ export default async function FirewallPage() {
             <div className="min-w-0">
               <div className="text-[11px] font-caption text-muted">Audit Protocol</div>
               <div className="flex items-baseline gap-1.5">
-                <span className="text-base font-semibold text-fg">Memo v2</span>
-                <span className="truncate text-[11px] font-caption text-muted">Zero custom Anchor</span>
+                <span className="text-base font-semibold text-fg">Policy PDA</span>
+                <span className="truncate text-[11px] font-caption text-muted">Onchain Anchor guard</span>
               </div>
             </div>
           </div>

@@ -13,8 +13,8 @@ const FAQS = [
     a: "Traditional equities close nights and weekends, while Solana Raydium CLMM pools trade 24/7. During weekend and thin overnight hours, AMM depth drops and basis spreads widen past ±75 bps — turning profitable TradingView backtests into slippage losses.",
   },
   {
-    q: "Does Temper require custom Anchor smart contracts or custody of my funds?",
-    a: "No. Temper deploys zero custom Anchor programs. Execution routes through Jupiter Swap API with either non-custodial wallet approval (Ask mode) or a dedicated, notional-capped scoped policy wallet (Auto mode), attaching an SPL Memo v2 receipt to every fill.",
+    q: "Does Temper ever take custody of my funds or charge protocol fees?",
+    a: "No. Temper is 100% non-custodial and charges 0% protocol fees. Your funds stay in your own Solana wallet ATAs; our onchain Anchor Risk Firewall only authorizes a bounded SPL Token delegation via a user-owned Policy PDA with strict per-order, 24h spend, and basis caps that you can revoke onchain in one click.",
   },
   {
     q: "How does the 70/30 Dual-Window Preflight Gate prevent curve-fitting?",

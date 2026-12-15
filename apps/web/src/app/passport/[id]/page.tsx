@@ -40,9 +40,9 @@ const HONESTY_ROWS = [
     detail: "Stateless Risk Firewall rejects orders & Blinks violating bounds.",
   },
   {
-    property: "Non-Custodial Execution (Zero Custom Anchor)",
+    property: "Non-Custodial Anchor Risk Firewall",
     type: "Enforced by Code",
-    detail: "Routes through Jupiter Swap V1 + standard SPL Memo v2 program.",
+    detail: "Enforces user-owned Policy PDA spend & basis caps before Jupiter Swap V1 + SPL Memo v2.",
   },
   {
     property: "Historical Holdout Return & Drawdown",

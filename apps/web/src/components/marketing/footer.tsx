@@ -52,19 +52,26 @@ export function MarketingFooter() {
           </div>
 
           <div>
-            <h3 className="text-xs font-medium text-fg">Docs</h3>
+            <h3 className="text-xs font-medium text-fg">Learn</h3>
             <ul className="mt-3 space-y-1 text-xs text-muted">
-              <li><Link href="/docs" className="inline-flex min-h-6 items-center hover:text-fg">Architecture</Link></li>
-              <li><Link href="/docs#gate" className="inline-flex min-h-6 items-center hover:text-fg">Preflight Gate</Link></li>
-              <li><Link href="/docs#memo" className="inline-flex min-h-6 items-center hover:text-fg">SPL Memo v2</Link></li>
-              <li><Link href="/app/settings" className="inline-flex min-h-6 items-center hover:text-fg">Settings</Link></li>
+              <li><Link href="/docs" className="inline-flex min-h-6 items-center hover:text-fg">Docs</Link></li>
+              <li>
+                <a
+                  href="https://github.com/deyoungjohn/temper"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-6 items-center hover:text-fg"
+                >
+                  GitHub Repository
+                </a>
+              </li>
             </ul>
           </div>
         </div>
 
         <div className="mt-10 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-6 text-[11px] text-muted">
           <span>© {new Date().getFullYear()} Temper. Non-custodial Solana tokenized equities risk infrastructure.</span>
-          <span>Zero custom Anchor programs · Verifiable onchain receipts</span>
+          <span>Non-custodial Anchor Risk Firewall · 0% protocol fees</span>
         </div>
       </div>
     </footer>
