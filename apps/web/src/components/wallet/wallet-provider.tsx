@@ -607,6 +607,14 @@ export function SolanaWalletProvider({ children }: { children: ReactNode }) {
     void fetch("/api/auth/session", { method: "DELETE" }).catch(() => {});
   }, [clearSession]);
 
+  // Immediately invalidate server session cookie if the user switches accounts inside their wallet extension
+  useEffect(() => {
+    if (publicKey && sessionWallet && publicKey !== sessionWallet) {
+      setSessionWallet(null);
+      void fetch("/api/auth/session", { method: "DELETE" }).catch(() => {});
+    }
+  }, [publicKey, sessionWallet]);
+
   useEffect(() => {
     let active = true;
     fetch("/api/auth/session")
