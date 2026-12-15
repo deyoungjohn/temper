@@ -1,10 +1,9 @@
 "use client";
 
-import { BadgeCheck, Code2, FlaskConical } from "lucide-react";
+import { Code2, FlaskConical } from "lucide-react";
 import type {
   BasisSnapshot,
   OhlcvBar,
-  StrategyPassportRecord,
   XStockPoolConfig,
 } from "@temper/core";
 import { MorphingTabs, type MorphingTabsItem } from "@/components/motion/morphing-tabs";
@@ -14,9 +13,8 @@ import {
   StrategiesTable,
   type StrategyRegistryRow,
 } from "@/components/shell/strategies-table";
-import { PassportsTable } from "@/components/shell/passports-table";
 
-export type BacktesterTabKey = "ide" | "strategies" | "passports";
+export type BacktesterTabKey = "ide" | "strategies";
 
 interface BacktesterWorkspaceProps {
   initialTab: BacktesterTabKey;
@@ -26,7 +24,6 @@ interface BacktesterWorkspaceProps {
   initialBasis: BasisSnapshot;
   verifiedPoolCount: number;
   strategyRows: StrategyRegistryRow[];
-  passports: StrategyPassportRecord[];
 }
 
 export function BacktesterWorkspace({
@@ -37,10 +34,7 @@ export function BacktesterWorkspace({
   initialBasis,
   verifiedPoolCount,
   strategyRows,
-  passports,
 }: BacktesterWorkspaceProps) {
-  const totalPassportsCount = passports.length;
-
   const tabItems: MorphingTabsItem[] = [
     {
       id: "ide",
@@ -68,21 +62,6 @@ export function BacktesterWorkspace({
           description="Built-in Pine Script presets pre-audited by Temper's static AST linter with deterministic SHA-256 digests. Click any row to inspect diagnostics."
         >
           <StrategiesTable rows={strategyRows} />
-        </SectionCard>
-      ),
-    },
-    {
-      id: "passports",
-      label: "Passports",
-      icon: <BadgeCheck className="size-3.5" aria-hidden="true" />,
-      badge: totalPassportsCount,
-      content: (
-        <SectionCard
-          icon={BadgeCheck}
-          title="Verified Strategy Passports & Solana Blinks"
-          description="Public verification records binding a Pine Script SHA-256 digest to its 7-Point Preflight Gate verdict and onchain SPL Memo v2 receipt."
-        >
-          <PassportsTable passports={passports} />
         </SectionCard>
       ),
     },

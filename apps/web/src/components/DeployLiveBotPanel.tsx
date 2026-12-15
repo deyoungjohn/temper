@@ -27,6 +27,7 @@ import {
 import { RangeSlider } from "@/components/motion/range-slider";
 import { MotionPagination } from "@/components/motion/pagination";
 import { AgentProgress } from "@/components/motion/agent-progress";
+import { InfoTooltip, LearnMoreTrigger } from "@/components/ui/learn-more";
 import { useToast } from "@/components/motion/animated-toast-stack";
 import { CycleSimulationCanvas } from "@/components/CycleSimulationCanvas";
 import { CopyableHash } from "@/components/ui/copyable-hash";
@@ -707,7 +708,11 @@ export function DeployLiveBotPanel({
             </div>
             <p className="mt-1 text-xs text-muted">
               Encrypts your Pine script at rest (AES-256-GCM) and binds non-custodial SOL or USDC
-              spending caps, equity mint allowlists, and signed CoinGecko basis checks onchain.
+              spending caps, equity mint allowlists, and signed CoinGecko basis checks onchain.{" "}
+              <span className="inline-flex items-center gap-1 align-middle">
+                <InfoTooltip topicId="risk-firewall" />
+                <LearnMoreTrigger topicId="risk-firewall" />
+              </span>
             </p>
           </div>
 
@@ -736,7 +741,7 @@ export function DeployLiveBotPanel({
               <div className="grid w-full grid-cols-3 rounded-lg border border-line bg-surface p-0.5 text-xs lg:inline-flex lg:w-auto">
                 {(
                   [
-                    { id: "AUTO", label: "Buy & Sell (Pine)" },
+                    { id: "AUTO", label: "Both (Pine)" },
                     { id: "BUY", label: "Buy Only" },
                     { id: "SELL", label: "Sell Only" },
                   ] as const
@@ -981,9 +986,13 @@ export function DeployLiveBotPanel({
             <div className="space-y-3">
               <div>
                 <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
-                  <label htmlFor="temper-basis-bps" className="text-muted">
-                    Onchain Basis Spread Cap
-                  </label>
+                  <span className="inline-flex items-center gap-1.5">
+                    <label htmlFor="temper-basis-bps" className="text-muted">
+                      Onchain Basis Spread Cap
+                    </label>
+                    <InfoTooltip topicId="basis-spread" />
+                    <LearnMoreTrigger topicId="basis-spread" />
+                  </span>
                   <div className="flex items-center gap-1">
                     <span className="text-[11px] text-muted">±</span>
                     <input
@@ -1163,7 +1172,7 @@ export function DeployLiveBotPanel({
           <div className="text-xs text-muted">
             Equity: <strong className="text-fg">{ticker}</strong> · Side:{" "}
             <strong className="text-fg">
-              {tradeDirection === "AUTO" ? "Buy & Sell (Pine)" : tradeDirection === "BUY" ? "Buy Only" : "Sell Only"}
+              {tradeDirection === "AUTO" ? "Both (Pine)" : tradeDirection === "BUY" ? "Buy Only" : "Sell Only"}
             </strong>{" "}
             · Schedule:{" "}
             <strong className="text-fg">
@@ -1231,7 +1240,7 @@ export function DeployLiveBotPanel({
           </div>
         ) : bots.length === 0 ? (
           <div className="rounded-control border border-line bg-bg-soft p-5 text-center text-xs text-muted">
-            No automated bots deployed yet. Configure your funding asset and risk levers above to launch your first {ticker} strategy.
+            No automated bots deployed yet. Configure your funding asset and risk levers above to launch your first strategy.
           </div>
         ) : (
           <div className="space-y-3">
@@ -1264,7 +1273,7 @@ export function DeployLiveBotPanel({
                         ? "Sell Only"
                         : bot.tradeDirection === "BUY"
                         ? "Buy Only"
-                        : "Buy & Sell (Pine)";
+                        : "Both (Pine)";
                     return (
                       <Fragment key={bot.id}>
                         <tr

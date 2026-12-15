@@ -4,7 +4,6 @@ import {
   PINE_PRESETS,
   CURATED_EQUITY_POOLS,
   lintPineScript,
-  listPassports,
   sha256Hex,
 } from "@temper/core";
 import { PageHeader } from "@/components/shell/page-header";
@@ -31,7 +30,7 @@ export default async function BacktesterPage({
   const resolvedParams = await searchParams;
   const rawTab = resolvedParams.tab?.toLowerCase();
   const initialTab: BacktesterTabKey =
-    rawTab === "strategies" || rawTab === "passports" ? rawTab : "ide";
+    rawTab === "strategies" ? "strategies" : "ide";
 
   const requestedPool = resolvedParams.pool?.trim();
   const verifiedPools = CURATED_EQUITY_POOLS;
@@ -84,13 +83,12 @@ export default async function BacktesterPage({
     })
   );
 
-  const passports = listPassports();
 
   return (
     <div className="min-w-0 space-y-5">
       <PageHeader
         title="Backtester"
-        description="Static Pine Script forensics, off-thread 70/30 OpenPineScript replay, 7-Point Preflight Gate, strategy presets, and verified Strategy Passports."
+        description="Static Pine Script forensics, off-thread 70/30 OpenPineScript replay, 7-Point Preflight Gate, and built-in strategy presets."
         action={
           <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2 px-3 py-1 text-xs font-medium text-fg">
             <span className="size-1.5 rounded-full bg-success" />
@@ -107,7 +105,6 @@ export default async function BacktesterPage({
         initialBasis={basis}
         verifiedPoolCount={verifiedPools.length}
         strategyRows={strategyRows}
-        passports={passports}
       />
     </div>
   );

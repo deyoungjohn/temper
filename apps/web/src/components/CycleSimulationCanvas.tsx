@@ -3,6 +3,7 @@
 import { motion } from "framer-motion";
 import { RefreshCw, ShieldAlert, ShieldCheck, Sparkles, Wallet, X } from "lucide-react";
 import type { CycleSimulationNode, CycleSimulationResult } from "@temper/core";
+import { InfoTooltip, LearnMoreTrigger } from "@/components/ui/learn-more";
 
 interface CycleSimulationCanvasProps {
   simulation: CycleSimulationResult;
@@ -207,6 +208,8 @@ export function CycleSimulationCanvas({
             <h3 className="text-sm font-semibold text-fg">
               1-Cycle Dry-Run Simulation · {simulation.ticker}
             </h3>
+            <InfoTooltip topicId="cycle-simulation" />
+            <LearnMoreTrigger topicId="cycle-simulation" />
             <span
               className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                 simulation.walletBalanceSource === "live"

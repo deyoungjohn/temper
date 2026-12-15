@@ -43,32 +43,78 @@ export function registerSoundSettings(entry: SoundSettingsEntry) {
   };
 }
 
+let unlockInstalled = false;
+
+function unlockMobileAudioContext() {
+  if (typeof window === "undefined") return;
+  const Ctor =
+    window.AudioContext ??
+    (window as unknown as { webkitAudioContext?: AudioContextCtor }).webkitAudioContext;
+  if (!Ctor) return;
+  if (!context || context.state === "closed") {
+    context = new Ctor();
+    master = null;
+  }
+  if (context.state === "suspended") {
+    void context.resume().catch(() => undefined);
+  }
+  // Play a 1-sample silent buffer inside the user gesture to unlock iOS Safari Web Audio
+  try {
+    const silent = context.createBuffer(1, 1, 22050);
+    const src = context.createBufferSource();
+    src.buffer = silent;
+    src.connect(context.destination);
+    src.start(0);
+  } catch {
+    // Ignore if already unlocked or restricted
+  }
+}
+
+function ensureMobileUnlockListeners() {
+  if (unlockInstalled || typeof window === "undefined") return;
+  unlockInstalled = true;
+  const onFirstGesture = () => {
+    unlockMobileAudioContext();
+    if (context && context.state === "running") {
+      window.removeEventListener("touchstart", onFirstGesture, true);
+      window.removeEventListener("pointerdown", onFirstGesture, true);
+      window.removeEventListener("click", onFirstGesture, true);
+      window.removeEventListener("keydown", onFirstGesture, true);
+    }
+  };
+  window.addEventListener("touchstart", onFirstGesture, { capture: true, passive: true });
+  window.addEventListener("pointerdown", onFirstGesture, { capture: true, passive: true });
+  window.addEventListener("click", onFirstGesture, { capture: true, passive: true });
+  window.addEventListener("keydown", onFirstGesture, { capture: true, passive: true });
+}
+
 export function retainAudioContext() {
+  ensureMobileUnlockListeners();
   users++;
   let released = false;
   return () => {
     if (released) return;
     released = true;
-    users--;
-    if (users === 0 && context) {
-      void context.close();
-      context = null;
-      master = null;
-    }
+    users = Math.max(0, users - 1);
+    // Keep the unlocked AudioContext alive across route changes so iOS Safari stays unlocked
   };
 }
 
 export function getAudioContext(): AudioContext | null {
   if (!allowed || volume <= 0) return null;
-  if (!context) {
-    if (typeof window === "undefined") return null;
+  if (typeof window === "undefined") return null;
+  ensureMobileUnlockListeners();
+  if (!context || context.state === "closed") {
     const Ctor =
       window.AudioContext ??
       (window as unknown as { webkitAudioContext?: AudioContextCtor }).webkitAudioContext;
     if (!Ctor) return null;
     context = new Ctor();
+    master = null;
   }
-  if (context.state === "suspended") void context.resume().catch(() => undefined);
+  if (context.state === "suspended") {
+    void context.resume().catch(() => undefined);
+  }
   return context;
 }
 

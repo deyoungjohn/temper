@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../motion/tabs";
 import { MotionPagination } from "../motion/pagination";
 
@@ -166,19 +166,48 @@ const API_ENDPOINTS = [
   },
 ];
 
+const VALID_DOC_TABS = new Set([
+  "architecture",
+  "metrics",
+  "linter",
+  "gate",
+  "firewall",
+  "webhooks",
+  "memo",
+  "api",
+]);
+
 export function DocsTabs() {
+  const [activeTab, setActiveTab] = useState("architecture");
   const [apiPage, setApiPage] = useState(1);
   const apiPageSize = 8;
   const visibleEndpoints = API_ENDPOINTS.slice((apiPage - 1) * apiPageSize, apiPage * apiPageSize);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const tabParam = params.get("tab");
+    if (tabParam && VALID_DOC_TABS.has(tabParam)) {
+      setActiveTab(tabParam);
+    }
+    const hash = window.location.hash.replace(/^#/, "");
+    if (hash) {
+      window.setTimeout(() => {
+        const el = document.getElementById(hash);
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 120);
+    }
+  }, []);
+
   return (
-    <Tabs defaultValue="architecture" sound variant="segment" className="space-y-6">
+    <Tabs value={activeTab} onValueChange={setActiveTab} sound variant="segment" className="space-y-6">
       <TabsList className="flex w-full flex-wrap justify-start gap-1 rounded-2xl p-1 lg:inline-flex lg:w-auto lg:flex-nowrap">
         <TabsTrigger value="architecture" className="px-3 py-1.5 text-xs">Architecture</TabsTrigger>
+        <TabsTrigger value="metrics" className="px-3 py-1.5 text-xs">Backtest Metrics</TabsTrigger>
         <TabsTrigger value="linter" className="px-3 py-1.5 text-xs">Linter Rules</TabsTrigger>
         <TabsTrigger value="gate" className="px-3 py-1.5 text-xs">7-Point Gate</TabsTrigger>
         <TabsTrigger value="firewall" className="px-3 py-1.5 text-xs">Risk Firewall</TabsTrigger>
-        <TabsTrigger value="webhooks" className="px-3 py-1.5 text-xs">Webhooks &amp; Lightsail</TabsTrigger>
+        <TabsTrigger value="webhooks" className="px-3 py-1.5 text-xs">Lightsail Worker</TabsTrigger>
         <TabsTrigger value="memo" className="px-3 py-1.5 text-xs">SPL Memo v2</TabsTrigger>
         <TabsTrigger value="api" className="px-3 py-1.5 text-xs">API Reference</TabsTrigger>
       </TabsList>
@@ -219,6 +248,60 @@ export function DocsTabs() {
             ))}
           </div>
         </div>
+
+        <div id="clmm-depth" className="scroll-mt-24 rounded-xl border border-line bg-surface p-6 shadow-card">
+          <h2 className="text-lg font-semibold text-fg">CLMM Depth &amp; Auto-TWAP Sizer</h2>
+          <p className="mt-2 text-sm leading-relaxed text-muted">
+            Raydium CLMM and Orca Whirlpool pools concentrate liquidity inside active tick ranges.
+            Larger swaps cross multiple tick boundaries and incur non-linear price impact. Temper
+            queries live Jupiter Swap V1 quotes across size tiers and recommends the minimum
+            Auto-TWAP slice count needed to stay within your slippage cap.
+          </p>
+        </div>
+      </TabsContent>
+
+      <TabsContent value="metrics" className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div id="net-profit" className="scroll-mt-24 rounded-xl border border-line bg-surface p-5 shadow-card">
+            <h2 className="text-base font-semibold text-fg">Net Profit</h2>
+            <p className="mt-2 text-xs leading-relaxed text-muted">
+              Cumulative realized dollar PnL across all closed trades in the loaded Solana OHLCV
+              window, computed locally by Temper&apos;s OpenPineScript engine using your script&apos;s
+              initial capital, position sizing, commission, and slippage settings. Updates live bar-by-bar
+              during Bar Replay. Net Profit can be negative even with a positive Win Rate when average
+              losing trade size exceeds average winning trade size.
+            </p>
+          </div>
+
+          <div id="closed-trades" className="scroll-mt-24 rounded-xl border border-line bg-surface p-5 shadow-card">
+            <h2 className="text-base font-semibold text-fg">Closed Trades</h2>
+            <p className="mt-2 text-xs leading-relaxed text-muted">
+              Total completed round-trip entry-to-exit lifecycles executed inside the loaded candle
+              series (excluding any still-open position on the final bar). The 7-Point Preflight Gate
+              requires at least 1 closed trade in the unseen 30% holdout window so empty or inactive
+              scripts cannot pass.
+            </p>
+          </div>
+
+          <div id="win-rate" className="scroll-mt-24 rounded-xl border border-line bg-surface p-5 shadow-card">
+            <h2 className="text-base font-semibold text-fg">Win Rate</h2>
+            <p className="mt-2 text-xs leading-relaxed text-muted">
+              Percentage of closed trades that finished with strictly positive net PnL after modeled
+              fees: <code>(Winning Closed Trades / Total Closed Trades) × 100%</code>. Always pair
+              Win Rate with Net Profit and Max Drawdown to evaluate payoff asymmetry.
+            </p>
+          </div>
+
+          <div id="max-drawdown" className="scroll-mt-24 rounded-xl border border-line bg-surface p-5 shadow-card">
+            <h2 className="text-base font-semibold text-fg">Max Drawdown</h2>
+            <p className="mt-2 text-xs leading-relaxed text-muted">
+              Largest peak-to-trough percentage decline in strategy equity across the replay window:
+              <code>(Peak Equity − Trough Equity) / Peak Equity × 100%</code>. The Preflight Gate
+              enforces a hard <code>&lt;= 15.0%</code> cap on the unseen 30% holdout slice, and live
+              bots enforce your configured Max Drawdown Kill Switch.
+            </p>
+          </div>
+        </div>
       </TabsContent>
 
       <TabsContent value="linter" className="space-y-4">
@@ -254,7 +337,7 @@ export function DocsTabs() {
       </TabsContent>
 
       <TabsContent value="gate" className="space-y-4">
-        <div className="rounded-xl border border-line bg-surface p-6 shadow-card">
+        <div id="preflight-gate" className="scroll-mt-24 rounded-xl border border-line bg-surface p-6 shadow-card">
           <h2 className="text-lg font-semibold text-fg">7-Point Preflight Gate</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted">
             Passing the gate requires clearing all seven quantitative and structural checks on
@@ -276,7 +359,7 @@ export function DocsTabs() {
       </TabsContent>
 
       <TabsContent value="firewall" className="space-y-4">
-        <div className="rounded-xl border border-line bg-surface p-6 shadow-card">
+        <div id="risk-firewall" className="scroll-mt-24 rounded-xl border border-line bg-surface p-6 shadow-card">
           <h2 className="text-lg font-semibold text-fg">Active Pre-Trade Policy Invariants</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted">
             Every live order request must satisfy all five deterministic invariants before a
@@ -336,6 +419,31 @@ export function DocsTabs() {
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div id="basis-spread" className="scroll-mt-24 rounded-xl border border-line bg-surface p-5 shadow-card">
+            <h3 className="text-sm font-semibold text-fg">Onchain Basis Spread Cap</h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-muted">
+              Measures divergence in basis points between the Solana DEX pool mid-price and the
+              global equity reference price. Every live swap bundles a fresh Ed25519 CoinGecko
+              attestation verified onchain by the Anchor firewall before Jupiter Swap V1 executes.
+            </p>
+          </div>
+          <div id="curated-equities" className="scroll-mt-24 rounded-xl border border-line bg-surface p-5 shadow-card">
+            <h3 className="text-sm font-semibold text-fg">Curated Equities Allowlist</h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-muted">
+              All 41 curated tokenized equity pools across xStocks, Backpack Securities, and
+              PreStocks map verified Solana mainnet pool addresses to audited Token-2022/SPL mints.
+            </p>
+          </div>
+          <div id="cycle-simulation" className="scroll-mt-24 rounded-xl border border-line bg-surface p-5 shadow-card">
+            <h3 className="text-sm font-semibold text-fg">1-Cycle Dry-Run Simulation</h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-muted">
+              Previews a complete automated execution cycle using your live wallet balances and real
+              Jupiter V1 dry quotes with zero wallet signature and zero funds spent.
+            </p>
           </div>
         </div>
       </TabsContent>

@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { XStockPoolConfig } from "@temper/core";
 import { MotionPagination } from "@/components/motion/pagination";
 import { CopyableHash } from "@/components/ui/copyable-hash";
+import { EquityIcon } from "@/components/ui/equity-icon";
 
 function formatUsd(n: number): string {
   if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(2)}M`;
@@ -37,7 +38,7 @@ export function MarketsTable({ pools }: { pools: XStockPoolConfig[] }) {
                 <tr key={pool.poolAddress} className="hover:bg-surface-2/60">
                   <td className="py-3 pr-4 font-semibold text-fg">
                     <span className="inline-flex items-center gap-2">
-                      <span className="h-2 w-2 shrink-0 rounded-full bg-success" />
+                      <EquityIcon ticker={pool.ticker} size={20} />
                       <span className="text-sm font-semibold tracking-tight text-fg">
                         {pool.ticker}
                       </span>

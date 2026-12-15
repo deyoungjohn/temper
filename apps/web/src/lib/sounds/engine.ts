@@ -273,13 +273,21 @@ export function defineSound({ name, duration, vary = 0, room = 0.12, build }: So
       const context = getAudioContext();
       if (!context || volume <= 0) return;
       const spread = vary ? 1 + (Math.random() * 2 - 1) * vary : 1;
-      render({
-        context,
-        destination: audioOutput(context),
-        when: context.currentTime + 0.005,
-        volume,
-        pitch: pitch * spread,
-      });
+      const fire = () => {
+        if (context.state === "closed") return;
+        render({
+          context,
+          destination: audioOutput(context),
+          when: context.currentTime + 0.005,
+          volume,
+          pitch: pitch * spread,
+        });
+      };
+      if (context.state === "running") {
+        fire();
+      } else {
+        void context.resume().then(fire).catch(() => undefined);
+      }
     },
   };
 }
