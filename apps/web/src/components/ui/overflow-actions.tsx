@@ -71,6 +71,12 @@ export interface OverflowActionsProps {
    * stretches past the viewport or container edge. Default: "auto"
    */
   expandDirection?: "auto" | "left" | "right";
+  /**
+   * When true (default), the expanding pill rail floats above surrounding row
+   * content via absolute positioning while preserving the collapsed width in
+   * normal flow so table columns and row content never shift.
+   */
+  floating?: boolean;
   /** Accessible name for the toggle while collapsed. */
   openLabel?: string;
   /** Accessible name for the toggle while expanded. */
@@ -171,6 +177,7 @@ export function OverflowActions({
   collapseOnAction = true,
   size = "sm",
   expandDirection = "auto",
+  floating = true,
   openLabel = "Show extra actions",
   closeLabel = "Hide extra actions",
   className,
@@ -201,7 +208,6 @@ export function OverflowActions({
     const node = rootRef.current;
     if (!node || typeof window === "undefined") return;
     const rect = node.getBoundingClientRect();
-    // Estimate needed width for overflow pills (~96px per item + padding)
     const estimatedOverflowWidth = Math.max(120, overflowActions.length * 96);
 
     let rightBound = window.innerWidth - 16;
@@ -337,67 +343,116 @@ export function OverflowActions({
       </motion.button>
     ) : null;
 
-  return (
+  const track = (
     <motion.div
-      ref={rootRef}
       layout
       transition={transition}
+      className={cn(
+        "inline-flex w-max items-center overflow-hidden rounded-full border border-line bg-surface shadow-sm",
+        floating && "absolute top-1/2 -translate-y-1/2",
+        floating && (resolvedDir === "left" ? "right-0" : "left-0"),
+        floating &&
+          (isExpanded
+            ? "z-30 border-line-strong bg-surface shadow-xl ring-1 ring-line-strong/40"
+            : "z-10"),
+        TRACK_SIZE_CLASS[size],
+        classNames?.track
+      )}
+    >
+      {primaryActions.length > 0 ? (
+        <motion.div
+          layout
+          transition={transition}
+          className={cn("inline-flex items-center", GROUP_GAP_CLASS[size])}
+        >
+          {primaryActions.map((item) => (
+            <ActionButton
+              key={item.id}
+              item={item}
+              size={size}
+              reduce={reduce}
+              onAction={handleAction}
+              layoutTransition={transition}
+              className={cn(
+                classNames?.action,
+                classNames?.primaryAction,
+                item.className
+              )}
+              iconClassName={classNames?.icon}
+              labelClassName={classNames?.label}
+            />
+          ))}
+        </motion.div>
+      ) : null}
+
+      {resolvedDir === "left" ? (
+        <>
+          {overflowGroup}
+          {toggleButton}
+        </>
+      ) : (
+        <>
+          {toggleButton}
+          {overflowGroup}
+        </>
+      )}
+    </motion.div>
+  );
+
+  return (
+    <div
+      ref={rootRef}
       onClick={(e) => e.stopPropagation()}
       className={cn(
-        "relative inline-flex max-w-full items-center",
+        "relative inline-flex items-center",
         resolvedDir === "left" ? "justify-end" : "justify-start",
         classNames?.root,
         className
       )}
     >
-      <motion.div
-        layout
-        transition={transition}
-        className={cn(
-          "relative inline-flex max-w-full items-center overflow-hidden rounded-full border border-line bg-surface/95 shadow-sm",
-          TRACK_SIZE_CLASS[size],
-          classNames?.track
-        )}
-      >
-        {primaryActions.length > 0 ? (
-          <motion.div
-            layout
-            transition={transition}
-            className={cn("inline-flex items-center", GROUP_GAP_CLASS[size])}
-          >
-            {primaryActions.map((item) => (
-              <ActionButton
-                key={item.id}
-                item={item}
-                size={size}
-                reduce={reduce}
-                onAction={handleAction}
-                layoutTransition={transition}
-                className={cn(
-                  classNames?.action,
-                  classNames?.primaryAction,
-                  item.className
-                )}
-                iconClassName={classNames?.icon}
-                labelClassName={classNames?.label}
-              />
-            ))}
-          </motion.div>
-        ) : null}
+      {/* Fixed-width collapsed spacer keeps table columns and row content completely stationary while the real rail floats over the row */}
+      {floating ? (
+        <div
+          aria-hidden="true"
+          className={cn(
+            "pointer-events-none invisible inline-flex select-none items-center rounded-full border border-transparent",
+            TRACK_SIZE_CLASS[size]
+          )}
+        >
+          {primaryActions.length > 0 ? (
+            <div className={cn("inline-flex items-center", GROUP_GAP_CLASS[size])}>
+              {primaryActions.map((item) => (
+                <span
+                  key={item.id}
+                  className={cn(
+                    "inline-flex shrink-0 items-center justify-center rounded-full border border-transparent font-medium",
+                    ACTION_SIZE_CLASS[size],
+                    item.className
+                  )}
+                >
+                  {item.icon ? (
+                    <span className={cn("inline-flex shrink-0", ICON_SIZE_CLASS[size])}>
+                      {item.icon}
+                    </span>
+                  ) : null}
+                  <span className="whitespace-nowrap">{item.label}</span>
+                </span>
+              ))}
+            </div>
+          ) : null}
+          {overflowActions.length > 0 ? (
+            <span
+              className={cn(
+                "inline-grid shrink-0 place-items-center rounded-full border border-transparent",
+                TOGGLE_SIZE_CLASS[size]
+              )}
+            />
+          ) : null}
+        </div>
+      ) : null}
 
-        {resolvedDir === "left" ? (
-          <>
-            {overflowGroup}
-            {toggleButton}
-          </>
-        ) : (
-          <>
-            {toggleButton}
-            {overflowGroup}
-          </>
-        )}
-      </motion.div>
-    </motion.div>
+      {track}
+    </div>
   );
 }
 
