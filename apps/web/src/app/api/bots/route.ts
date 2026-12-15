@@ -45,15 +45,8 @@ export async function GET(req: Request) {
   if (!rl.allowed) return rateLimitExceededResponse(rl.retryAfterSec);
 
   const session = await requireWalletSession();
-  const url = new URL(req.url);
-  const requestedWallet = url.searchParams.get("wallet")?.trim() ?? "";
-  const validRequestedWallet = SOLANA_PUBKEY_RE.test(requestedWallet)
-    ? requestedWallet
-    : null;
-
-  const targetWallet = session?.wallet ?? validRequestedWallet;
-  const bots = targetWallet
-    ? listPublicBots().filter((b) => b.ownerWallet === targetWallet)
+  const bots = session
+    ? listPublicBots().filter((b) => b.ownerWallet === session.wallet)
     : [];
   return NextResponse.json({
     bots,

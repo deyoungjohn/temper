@@ -36,6 +36,11 @@ test("F-01: /api/bots routes enforce authentication, ownership checks, and rate 
     /existing\.ownerWallet\s*!==/,
     "/api/bots/[id] must enforce ownerWallet authorization (IDOR/BOLA protection)"
   );
+  assert.doesNotMatch(
+    botsIndex,
+    /searchParams\.get\(["']wallet["']\)/,
+    "GET /api/bots must never return bots by unauthenticated ?wallet= query param (IDOR protection)"
+  );
   assert.match(
     botsTick,
     /existing\.ownerWallet\s*!==/,
