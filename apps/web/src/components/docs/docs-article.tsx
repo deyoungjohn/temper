@@ -242,13 +242,13 @@ export function DocsArticle({ page }: { page: DocPage }) {
     <div className="flex w-full justify-center">
       {/* Center Article Column */}
       <article className="min-w-0 max-w-3xl flex-1 px-5 py-8 sm:px-10 sm:py-10">
-        <p className="text-[11.5px] font-semibold uppercase tracking-[0.08em] text-accent-text">
+        <p className="text-[12.5px] font-medium text-accent-text">
           {page.group}
         </p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-[-0.03em] text-fg sm:text-[34px]">
+        <h1 className="mt-2 text-3xl font-bold tracking-[-0.03em] text-fg sm:text-[38px]">
           {page.title}
         </h1>
-        <p className="mt-3 text-[15px] leading-relaxed text-muted">{page.subtitle}</p>
+        <p className="mt-4 text-[15.5px] leading-[1.75] text-fg/80">{page.subtitle}</p>
 
         <hr className="my-7 border-line" />
 
@@ -328,8 +328,7 @@ export function DocsArticle({ page }: { page: DocPage }) {
 
       {/* Right Sticky ON THIS PAGE Table of Contents */}
       <aside className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-56 shrink-0 overflow-y-auto px-4 py-10 xl:block">
-        <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
-          <List className="size-3.5" />
+        <div className="flex items-center gap-1.5 text-[12px] font-semibold text-fg">
           <span>On this page</span>
         </div>
         <ul className="mt-3 space-y-1 border-l border-line">

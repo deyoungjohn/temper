@@ -10,7 +10,7 @@
 | **GitBook-Grade Technical Docs** | [temper.incepture.dev/docs](https://temper.incepture.dev/docs) |
 | **Mainnet Anchor Program (`temper_firewall`)** | [`CepDtkCzjkvJxqYqU4djbYaUG3auV8gdwjAWeZWSuwL4`](https://solscan.io/account/CepDtkCzjkvJxqYqU4djbYaUG3auV8gdwjAWeZWSuwL4) |
 
-> *Built from scratch from December 8, 2026 onwards. Market data powered by [CoinGecko API](https://www.coingecko.com/en/api).*
+> *Built from scratch from December 8, 2026 onwards. **0% protocol fees** — Temper takes no swap fees, no platform markup, and no subscription fees (users pay only Solana network gas, refundable PDA rent, and underlying DEX pool fees). Market data powered by [CoinGecko API](https://www.coingecko.com/en/api).*
 
 ---
 
@@ -74,7 +74,7 @@ Every transaction and Policy PDA is queried live from Solana Mainnet and updated
 
 ## 53-Strategy Real-World Pine Script Stress-Test Benchmark
 
-We stress-tested Temper's `@temper/core` pipeline (`lintPineScript` → `runPineBacktest` → `evaluatePreFlightGate` → 1-click `suggestedPatch`) against **53 unmodified open-source `.pine` strategies** from GitHub (`Alorse/pinescript-strategies`, `xsodus/tradingview-strategies`, `handiko/RSI-2-Stock-Trading-Strategy-Pinescript` — spanning 22 `v4`, 29 `v5`, 1 `v6`, 1 unspecified) on **500 live CoinGecko `1h` bars** (`2026-11-22 → 2026-12-13`, 3 full weekends) across `NVDAx / USDC` and `TSLAx / USDC`:
+We stress-tested Temper's `@temper/core` pipeline (`lintPineScript` → `runPineBacktest` → `evaluatePreFlightGate` → 1-click `suggestedPatch`) against **53 unmodified open-source `.pine` strategies** bundled directly in [`benchmarks/pine-corpus/`](benchmarks/pine-corpus/ATTRIBUTION.md) with full attribution to their original authors (`Alorse/pinescript-strategies`, `xsodus/tradingview-strategies` / `© xsodus` & `© capissimo`, and `handiko/RSI-2-Stock-Trading-Strategy-Pinescript` — spanning 22 `v4`, 29 `v5`, 1 `v6`, 1 unspecified) on **500 live CoinGecko `1h` bars** (`2026-11-22 → 2026-12-13`, 3 full weekends) across `NVDAx / USDC` and `TSLAx / USDC`. Reproduce locally anytime with `node benchmarks/run-stress-test.mjs`:
 
 | Benchmark Metric | Result | Detail |
 | --- | --- | --- |
@@ -116,13 +116,19 @@ All market-data requests execute strictly server-side via the **CoinGecko Pro / 
 
 ---
 
-## Quick Start (Local — Zero Keys Required)
+## Quick Start (One-Command Local Setup)
 
-Temper works out of the box on a fresh clone with deterministic Solana xStocks fixtures, full server-side Pine sandbox replay, 7-Point Preflight Gate, Risk Firewall, Passports, and simulated TradingView webhooks:
+Run the interactive setup script to reproduce Temper locally in one step. It automatically generates all required secrets via `openssl rand -hex 32` into `.env.local`, defaults to Solana Mainnet public RPC (`https://api.mainnet-beta.solana.com`), pauses to let you paste an optional CoinGecko API key (or press Enter to continue in deterministic offline fixture mode), installs dependencies, builds, runs tests, and launches the app:
 
 ```bash
 git clone https://github.com/deyoungjohn/temper.git
 cd temper
+bash scripts/setup-local.sh
+```
+
+Or run the manual steps directly:
+
+```bash
 cp .env.example .env.local
 npm ci
 npm run clean && npm run build && npm run typecheck && npm test

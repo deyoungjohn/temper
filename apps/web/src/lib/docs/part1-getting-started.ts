@@ -4,14 +4,20 @@ export const GETTING_STARTED_PAGES: DocPage[] = [
   {
     slug: "welcome",
     group: "Getting Started",
-    title: "Welcome to Temper",
+    title: "Introduction",
+    shortTitle: "Introduction",
     subtitle:
-      "Developer and quant documentation for Temper — the Pine Script execution engine, CLMM liquidity modeler, and non-custodial onchain Risk Firewall for 24/7 Solana tokenized equities.",
+      "Temper is how stock traders take Pine Script strategies live on 24/7 Solana tokenized equities. You drop in any TradingView script, stress-test it against 1,000 real CoinGecko candles and live Jupiter depth, lock spend and basis caps inside a non-custodial Solana Anchor Policy PDA, and execute two-way swaps with zero protocol fees.",
     sections: [
       {
         id: "why-it-exists",
-        heading: "Why Temper exists",
+        heading: "Why it exists",
         blocks: [
+          {
+            type: "callout",
+            tone: "info",
+            text: "These pages are for developers and the curious: how Temper is built, why every guardrail works the way it does, the Anchor program and Jupiter CPI mechanics behind it, and our 53-strategy benchmark. If you only want to try the app, launch /demo or /app instead.",
+          },
           {
             type: "p",
             text: "TradingView serves 100M+ traders and investors worldwide and hosts 150,000+ community-published Pine Script indicators, strategies, and libraries (~50% open-source). As US equities migrate onto 24/7 Solana tokenized pools (xStocks, Backpack Securities, and PreStocks), stock traders face a structural trap: scripts written for Nasdaq/NYSE regular hours break silently on 24/7 concentrated-liquidity AMMs.",
@@ -21,14 +27,20 @@ export const GETTING_STARTED_PAGES: DocPage[] = [
             text: "A strategy that looks profitable on a TradingView chart can lose money live on Solana for four concrete reasons: lookahead or repainting bugs, thin weekend/after-hours Raydium CLMM depth, cross-venue basis dislocations when Wall Street is closed, and unconstrained execution bots with custodial or unbounded allowances.",
           },
           {
-            type: "callout",
-            tone: "info",
-            title: "Who these docs are for",
-            text: "These pages document how Temper is built, why every architectural decision was made, the exact Solana Anchor program and Jupiter CPI mechanics, our 53-strategy empirical stress test, and every HTTP endpoint. To try the product without setup, open the Interactive Demo at /demo or the Terminal at /app.",
-          },
-          {
             type: "p",
-            text: "Temper eliminates the gap between Pine Script research and live Solana execution without requiring traders to rewrite their scripts. Every strategy passes through four deterministic stages before a single USDC or SOL moves: static AST forensics, 70/30 unseen-holdout replay on 1,000 live CoinGecko candles, live Jupiter Swap V1 depth & basis sizing, and a non-custodial Solana Anchor Policy PDA enforcing caps onchain.",
+            text: "Temper removes all four at the root without requiring traders to rewrite their scripts. Every strategy passes through four deterministic stages before a single USDC or SOL moves: static AST forensics, 70/30 unseen-holdout replay on 1,000 live CoinGecko candles, live Jupiter Swap V1 depth & basis sizing, and a non-custodial Solana Anchor Policy PDA enforcing caps onchain.",
+          },
+        ],
+      },
+      {
+        id: "zero-protocol-fees",
+        heading: "Zero protocol fees",
+        blocks: [
+          {
+            type: "callout",
+            tone: "tip",
+            title: "0% Temper protocol or swap fees",
+            text: "Temper takes zero fees — 0% swap fee, 0% platform markup, and 0% subscription fee. Traders pay only standard Solana network gas, refundable PolicyAccount PDA rent (reclaimed via close_policy), and the underlying Solana DEX/LP pool fees quoted transparently by Jupiter.",
           },
         ],
       },
@@ -121,13 +133,14 @@ export const GETTING_STARTED_PAGES: DocPage[] = [
           {
             type: "code",
             lang: "bash",
-            filename: "Terminal",
+            filename: "One-command interactive setup (recommended)",
             code: `git clone https://github.com/deyoungjohn/temper.git
 cd temper
-cp .env.example .env.local
-npm ci
-npm run clean && npm run build && npm run typecheck && npm test
-npm run dev --workspace=@temper/web`,
+bash scripts/setup-local.sh`,
+          },
+          {
+            type: "p",
+            text: "scripts/setup-local.sh automatically generates strong cryptographic secrets via openssl rand -hex 32, configures Solana Mainnet public RPC by default, prompts you to optionally paste your CoinGecko API key (or continue in deterministic fixture mode), installs dependencies, builds all workspaces, runs the test suite, and starts the dev server.",
           },
           {
             type: "table",

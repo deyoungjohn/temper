@@ -40,7 +40,7 @@ function DocsNavList({
           if (pages.length === 0) return null;
           return (
             <div key={group}>
-              <p className="mb-1.5 px-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+              <p className="mb-1.5 px-3 text-[12px] font-semibold tracking-[-0.01em] text-fg">
                 {group}
               </p>
               <ul className="space-y-0.5">
@@ -54,9 +54,9 @@ function DocsNavList({
                         onClick={onNavigate}
                         aria-current={active ? "page" : undefined}
                         className={cn(
-                          "block rounded-[8px] px-2.5 py-1.5 text-[13px] transition-colors",
+                          "block rounded-[10px] px-3 py-1.5 text-[13px] transition-colors",
                           active
-                            ? "bg-accent/15 font-semibold text-accent-text"
+                            ? "bg-accent/15 font-medium text-accent-text"
                             : "text-muted hover:bg-surface-2 hover:text-fg"
                         )}
                       >
@@ -211,7 +211,7 @@ export function DocsShell({ children }: { children: ReactNode }) {
           >
             <span className="flex items-center gap-2 truncate">
               <Search className="size-3.5 shrink-0" />
-              <span className="truncate">Search documentation...</span>
+              <span className="truncate">Search the docs</span>
             </span>
             <kbd className="hidden rounded border border-line bg-bg-soft px-1.5 py-0.5 text-[10px] font-medium text-muted sm:inline-block">
               Ctrl K
@@ -219,33 +219,31 @@ export function DocsShell({ children }: { children: ReactNode }) {
           </button>
 
           <div className="flex items-center gap-2">
-            <Link
-              href="/stats"
-              className="hidden rounded-[8px] px-2.5 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-surface-2 hover:text-fg sm:inline-flex"
+            <a
+              href="https://github.com/deyoungjohn/temper"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hidden items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-fg transition-colors hover:bg-surface-2 sm:inline-flex"
             >
-              Proof
-            </Link>
-            <Link
-              href="/demo"
-              className="hidden rounded-[8px] px-2.5 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-surface-2 hover:text-fg sm:inline-flex"
-            >
-              Demo
-            </Link>
+              GitHub
+            </a>
+            <ThemeToggle variant="rectangle" start="top-right" />
             <Link
               href="/app"
-              className="hidden rounded-[8px] bg-accent px-3 py-1.5 text-xs font-medium text-accent-ink transition-colors hover:bg-accent-hover sm:inline-flex"
+              className="hidden rounded-full bg-accent px-4 py-1.5 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-hover sm:inline-flex"
             >
-              Open App
+              Open the app
             </Link>
-            <ThemeToggle variant="rectangle" start="top-right" />
           </div>
         </div>
       </header>
 
       {/* Main 3-Column GitBook Body */}
       <div className="mx-auto flex w-full max-w-[1440px] flex-1">
-        <aside className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-64 shrink-0 overflow-y-auto border-r border-line px-4 py-6 lg:block">
-          <DocsNavList activeHref={pathname} />
+        <aside className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-[272px] shrink-0 overflow-y-auto px-4 py-6 lg:block">
+          <div className="rounded-[16px] border border-line bg-surface p-4 shadow-card">
+            <DocsNavList activeHref={pathname} />
+          </div>
         </aside>
 
         <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 outline-none">
