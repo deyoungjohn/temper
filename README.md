@@ -66,9 +66,9 @@ Every transaction and Policy PDA is queried live from Solana Mainnet and updated
 | --- | --- |
 | ![Temper Overview & Live Executed Transactions](docs/screenshots/01-overview-executions.png) | ![METAx Live Bot Dashboard & Daily Spend Cap Block](docs/screenshots/02-bot-dashboard-firewall.png) |
 
-| 1-Cycle Dry-Run Simulator (`SPCXx` · Live Jupiter V1) | 41 Curated Solana Tokenized Equities |
+| 1-Cycle Dry-Run Simulator (`SPCXx` · Live Jupiter V1) | Two-Way `SELL` Bot (`GOOGLx → USDC`) & Spend Cap |
 | --- | --- |
-| ![1-Cycle Dry-Run Simulator Canvas](docs/screenshots/03-cycle-simulator.png) | ![41 Curated Solana Tokenized Equities](docs/screenshots/04-curated-equities.png) |
+| ![1-Cycle Dry-Run Simulator Canvas](docs/screenshots/03-cycle-simulator.png) | ![GOOGLx Live Sell Bot Dashboard & Spend Cap Block](docs/screenshots/04-sell-bot-dashboard.png) |
 
 ---
 
