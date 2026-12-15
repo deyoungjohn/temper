@@ -6,47 +6,47 @@
 
 :root {
   color-scheme: light;
-  /* TradingView Light Theme — Crisp Porcelain + Electric Blue + Bull/Bear Accents */
-  --bg: #ffffff;
-  --bg-soft: #f0f3fa;
+  /* Crisp Porcelain Light Theme — Clear canvas/surface elevation + Electric Blue accents */
+  --bg: #f1f4f9;
+  --bg-soft: #e4e9f2;
   --surface: #ffffff;
-  --surface-2: #f0f3fa;
+  --surface-2: #edf1f8;
   --surface-dark: #131722;
   --surface-dark-elevated: #1e222d;
-  --text: #131722;
-  --muted: #555b69;
-  --muted-soft: #626877;
-  --border: #e0e3eb;
-  --border-soft: #f0f3fa;
+  --text: #0f172a;
+  --muted: #475569;
+  --muted-soft: #64748b;
+  --border: #cbd5e1;
+  --border-soft: #dce3ee;
 
   /* TradingView Signature Electric Blue */
-  --accent: #2962ff;
-  --accent-hover: #1e53e5;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
   --accent-ink: #ffffff;
-  --accent-text: #2962ff;
+  --accent-text: #1d4ed8;
 
-  --link: #2962ff;
-  --link-secondary: #1e53e5;
-  --link-bright: #5b9cf6;
+  --link: #1d4ed8;
+  --link-secondary: #1e40af;
+  --link-bright: #3b82f6;
 
   /* TradingView Semantic Market Colors */
-  --success: #089981;
-  --success-bg: rgba(8, 153, 129, 0.12);
-  --warn: #fb8c00;
-  --warn-bg: rgba(251, 140, 0, 0.14);
-  --preview: #7b61ff;
-  --preview-bg: rgba(123, 97, 255, 0.12);
-  --danger: #f23645;
-  --danger-bg: rgba(242, 54, 69, 0.12);
-  --info: #2962ff;
-  --info-bg: rgba(41, 98, 255, 0.12);
-  --scrim: rgba(19, 23, 34, 0.52);
+  --success: #047857;
+  --success-bg: rgba(4, 120, 87, 0.12);
+  --warn: #b45309;
+  --warn-bg: rgba(180, 83, 9, 0.13);
+  --preview: #6d28d9;
+  --preview-bg: rgba(109, 40, 217, 0.12);
+  --danger: #dc2626;
+  --danger-bg: rgba(220, 38, 38, 0.12);
+  --info: #1d4ed8;
+  --info-bg: rgba(29, 78, 216, 0.12);
+  --scrim: rgba(15, 23, 42, 0.52);
 
   --control-radius: 8px;
   --card-radius: 12px;
-  --card-shadow: 0 2px 10px rgba(19, 23, 34, 0.05);
-  --scrollbar-thumb: #b2b5be;
-  --scrollbar-track: #f0f3fa;
+  --card-shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 4px 16px rgba(15, 23, 42, 0.06);
+  --scrollbar-thumb: #94a3b8;
+  --scrollbar-track: #e4e9f2;
 
   accent-color: var(--accent);
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);

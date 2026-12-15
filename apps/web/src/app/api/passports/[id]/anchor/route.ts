@@ -17,6 +17,9 @@ export async function POST(
   }
 
   const { id } = await context.params;
+  if (!id || id.length > 128 || !/^[a-zA-Z0-9_-]+$/.test(id)) {
+    return NextResponse.json({ error: "Invalid passport identifier." }, { status: 400 });
+  }
   let body: { signature?: string };
   try {
     body = (await request.json()) as { signature?: string };
@@ -72,8 +75,10 @@ export async function POST(
       passport: updated,
       solscanUrl: `https://solscan.io/tx/${updated.solscanMemoTxSignature}`,
     });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Failed to record anchor signature.";
-    return NextResponse.json({ error: message }, { status: 409 });
+  } catch {
+    return NextResponse.json(
+      { error: "Failed to record anchor signature." },
+      { status: 409 }
+    );
   }
 }

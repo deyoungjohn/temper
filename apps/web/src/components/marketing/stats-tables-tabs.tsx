@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Activity, ExternalLink, ShieldCheck } from "lucide-react";
+import { Activity, ExternalLink, Info, ShieldCheck } from "lucide-react";
 import { MAX_ROWS_PER_PAGE, MotionPagination } from "@/components/motion/pagination";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import type { OnchainPolicyPdaProof, OnchainTxProof } from "@/lib/onchain-proof";
@@ -149,6 +149,15 @@ export function StatsTablesTabs({
             <p className="mt-1 text-xs text-muted">
               Decoded live from Solana Mainnet onchain account data via getProgramAccounts.
             </p>
+            <div className="mt-3 flex items-start gap-2.5 rounded-control border border-line bg-surface px-3.5 py-2.5 text-xs text-muted shadow-card">
+              <Info className="mt-0.5 size-3.5 shrink-0 text-accent-text" aria-hidden="true" />
+              <p className="leading-relaxed">
+                <strong className="font-semibold text-fg">Onchain PDA status vs. executor bot:</strong>{" "}
+                An <strong className="font-semibold text-fg">Active</strong> PDA means the onchain policy account is still authorized on Solana,
+                even if its offchain executor (bot) is currently paused or stopped. A PDA only switches to{" "}
+                <strong className="font-semibold text-fg">Revoked</strong> when the wallet owner explicitly pauses or revokes it onchain.
+              </p>
+            </div>
           </div>
 
           <div className="overflow-x-auto rounded-card border border-line bg-surface shadow-card">
@@ -161,7 +170,7 @@ export function StatsTablesTabs({
                   <th scope="col" className="px-4 py-3">Order / 24h Cap</th>
                   <th scope="col" className="px-4 py-3">Basis Cap</th>
                   <th scope="col" className="px-4 py-3">Executions</th>
-                  <th scope="col" className="px-4 py-3">Status</th>
+                  <th scope="col" className="px-4 py-3">Onchain PDA Status</th>
                   <th scope="col" className="px-4 py-3 text-right">Explorer</th>
                 </tr>
               </thead>
@@ -187,15 +196,22 @@ export function StatsTablesTabs({
                       {pda.totalExecutions}
                     </td>
                     <td className="px-4 py-3">
-                      <span
-                        className={
-                          pda.paused
-                            ? "inline-flex items-center rounded-full bg-warn-bg px-2.5 py-0.5 text-[11px] font-semibold text-warn"
-                            : "inline-flex items-center rounded-full bg-success-bg px-2.5 py-0.5 text-[11px] font-semibold text-success"
-                        }
-                      >
-                        {pda.paused ? "Revoked" : "Active"}
-                      </span>
+                      <div className="flex flex-col items-start gap-0.5">
+                        <span
+                          className={
+                            pda.paused
+                              ? "inline-flex items-center rounded-full bg-warn-bg px-2.5 py-0.5 text-[11px] font-semibold text-warn"
+                              : "inline-flex items-center rounded-full bg-success-bg px-2.5 py-0.5 text-[11px] font-semibold text-success"
+                          }
+                        >
+                          {pda.paused ? "PDA Revoked" : "PDA Active"}
+                        </span>
+                        {!pda.paused && (
+                          <span className="text-[10px] text-muted-soft">
+                            Bot may be paused
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="px-4 py-3 text-right">
                       <a
