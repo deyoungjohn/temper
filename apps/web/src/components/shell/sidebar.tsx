@@ -309,6 +309,19 @@ function SidebarBody({
         <div className="mt-1">
           <SolanaWalletMenu collapsed={collapsed} onNavigate={onNavigate} />
         </div>
+        {collapsed ? null : (
+          <p className="px-2 pt-1 text-[10px] text-muted">
+            Data by{" "}
+            <a
+              href="https://www.coingecko.com/en/api"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-fg underline decoration-line underline-offset-2 transition-colors hover:text-accent"
+            >
+              CoinGecko API
+            </a>
+          </p>
+        )}
       </div>
     </div>
   );

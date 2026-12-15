@@ -14,7 +14,7 @@ export async function GET(
     );
   }
   return NextResponse.json({
-    attribution: "Solana Onchain Telemetry",
+    attribution: "Powered by CoinGecko API",
     passport,
   });
 }

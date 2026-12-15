@@ -95,9 +95,14 @@ export default async function PublicPassportPage({
           >
             Back to Strategy Passports
           </Link>
-          <span className="rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-medium text-muted">
-            Solana Onchain Telemetry
-          </span>
+          <a
+            href="https://www.coingecko.com/en/api"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-medium text-muted transition-colors hover:text-fg"
+          >
+            Powered by CoinGecko API
+          </a>
         </div>
 
         {/* Header Banner */}

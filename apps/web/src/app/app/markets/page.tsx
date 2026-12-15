@@ -57,7 +57,16 @@ export default async function MarketsPage() {
               Equity Markets
             </h1>
             <p className="mt-0.5 max-w-2xl text-xs font-caption text-muted sm:text-sm">
-              Curated Solana tokenized equity pools across xStocks, Backpack Securities &amp; PreStocks with live CLMM liquidity and Jupiter Auto-TWAP modeling.
+              Curated Solana tokenized equity pools across xStocks, Backpack Securities &amp; PreStocks with live CLMM liquidity and Jupiter Auto-TWAP modeling.{" "}
+              <a
+                href="https://www.coingecko.com/en/api"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-fg underline decoration-line underline-offset-2 transition-colors hover:text-accent"
+              >
+                Data powered by CoinGecko API
+              </a>
+              .
             </p>
           </div>
           <div className="shrink-0">

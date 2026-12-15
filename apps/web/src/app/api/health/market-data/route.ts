@@ -19,7 +19,7 @@ export async function GET(request: Request) {
 
   if (!isAuthorizedAdmin(request)) {
     return NextResponse.json({
-      attribution: "Solana Onchain Telemetry",
+      attribution: "Powered by CoinGecko API",
       status: "ok",
       telemetryMode,
     });
@@ -27,7 +27,7 @@ export async function GET(request: Request) {
 
   const budget = await cg.getCreditBudget();
   return NextResponse.json({
-    attribution: "Solana Onchain Telemetry",
+    attribution: "Powered by CoinGecko API",
     status: "ok",
     telemetryMode,
     hasLiveApiKey: cg.hasLiveApiKey,

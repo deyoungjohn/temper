@@ -24,7 +24,7 @@ export async function GET(
   const basis = await cg.getBasisSnapshot(address);
 
   return NextResponse.json({
-    attribution: "Solana Onchain Telemetry",
+    attribution: "Powered by CoinGecko API",
     ...basis,
   });
 }

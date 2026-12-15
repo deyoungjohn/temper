@@ -488,7 +488,7 @@ export function ShadowWebhookPanel({
             Webhook &amp; Shadow Event Log ({events.length})
           </span>
           <span className="text-[11px] text-muted">
-            Webhook Intake · Solana Onchain Telemetry
+            Webhook Intake · Powered by CoinGecko API
           </span>
         </div>
 

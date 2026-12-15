@@ -36,7 +36,7 @@ export const LEARN_MORE_TOPICS: Record<LearnMoreTopicId, LearnMoreTopic> = {
       "Updates live bar-by-bar during Bar Replay so you can watch equity curve drift across US market sessions vs. thin weekend hours.",
       "Can be negative even with a positive Win Rate if losing trades are larger than winning trades (asymmetric payoff or wide stop-losses).",
     ],
-    docsHref: "/docs?tab=metrics#net-profit",
+    docsHref: "/docs/metrics-and-passports#net-profit",
     docsLabel: "Read Net Profit mechanics in Docs",
   },
   "closed-trades": {
@@ -51,7 +51,7 @@ export const LEARN_MORE_TOPICS: Record<LearnMoreTopicId, LearnMoreTopic> = {
       "The Dual-Window Preflight Gate requires at least 1 closed trade in the 30% Unseen Holdout window so pass verdicts cannot be gamed by a silent script.",
       "More candles (up to 1,000 bars per fetch) produce larger sample sizes and more reliable drawdown and win-rate statistics.",
     ],
-    docsHref: "/docs?tab=metrics#closed-trades",
+    docsHref: "/docs/metrics-and-passports#closed-trades",
     docsLabel: "Read Closed Trades mechanics in Docs",
   },
   "win-rate": {
@@ -66,7 +66,7 @@ export const LEARN_MORE_TOPICS: Record<LearnMoreTopicId, LearnMoreTopic> = {
       "A high Win Rate alone does not guarantee positive Net Profit — trend strategies often win 35–45% of trades with large winners, while mean-reversion strategies can win 65%+ yet lose money if a single tail loss wipes out gains.",
       "Evaluate Win Rate alongside Net Profit and Max Drawdown to assess risk-adjusted edge.",
     ],
-    docsHref: "/docs?tab=metrics#win-rate",
+    docsHref: "/docs/metrics-and-passports#win-rate",
     docsLabel: "Read Win Rate mechanics in Docs",
   },
   "max-drawdown": {
@@ -81,7 +81,7 @@ export const LEARN_MORE_TOPICS: Record<LearnMoreTopicId, LearnMoreTopic> = {
       "Temper's 7-Point Preflight Gate enforces a hard <= 15.0% Max Drawdown cap on the 30% Unseen Holdout slice.",
       "On live bots, your Max Drawdown Kill Switch halts automated routing if realized drawdown exceeds your configured threshold.",
     ],
-    docsHref: "/docs?tab=metrics#max-drawdown",
+    docsHref: "/docs/metrics-and-passports#max-drawdown",
     docsLabel: "Read Max Drawdown mechanics in Docs",
   },
   "preflight-gate": {
@@ -96,7 +96,7 @@ export const LEARN_MORE_TOPICS: Record<LearnMoreTopicId, LearnMoreTopic> = {
       "Cryptographically binds the resulting 24h Gate Pass to the SHA-256 hash of your Pine source and threshold fingerprint — editing a single character invalidates the pass.",
       "When a script fails due to off-hours trading or thin liquidity, Temper can apply a deterministic 3-line US Session + Volume Floor patch and re-test immediately.",
     ],
-    docsHref: "/docs?tab=gate#preflight-gate",
+    docsHref: "/docs/pine-linter-and-gate#preflight-gate",
     docsLabel: "Read 7-Point Preflight Gate in Docs",
   },
   "risk-firewall": {
@@ -111,7 +111,7 @@ export const LEARN_MORE_TOPICS: Record<LearnMoreTopicId, LearnMoreTopic> = {
       "Your Pine Script is encrypted with AES-256-GCM at rest and decrypted only in worker memory on scheduled evaluation ticks.",
       "Every live swap bundles an Ed25519 CoinGecko basis attestation + onchain Anchor Risk Firewall check + Jupiter Swap V1 into a single atomic Solana transaction.",
     ],
-    docsHref: "/docs?tab=firewall#risk-firewall",
+    docsHref: "/docs/anchor-firewall#risk-firewall",
     docsLabel: "Read Onchain Risk Firewall in Docs",
   },
   "basis-spread": {
@@ -126,7 +126,7 @@ export const LEARN_MORE_TOPICS: Record<LearnMoreTopicId, LearnMoreTopic> = {
       "Before every live swap, Temper's oracle signs a fresh CoinGecko basis attestation that the Anchor firewall verifies onchain via Ed25519.",
       "If live basis exceeds your ±bps cap, the swap is hard-blocked before execution so you never buy an overpriced or stale weekend dislocation.",
     ],
-    docsHref: "/docs?tab=firewall#basis-spread",
+    docsHref: "/docs/basis-and-clmm#basis-spread",
     docsLabel: "Read Basis Spread Cap in Docs",
   },
   "clmm-depth": {
@@ -140,7 +140,7 @@ export const LEARN_MORE_TOPICS: Record<LearnMoreTopicId, LearnMoreTopic> = {
       "Samples live Jupiter Swap V1 quotes across size tiers to measure exact real-time execution slippage in basis points.",
       "When your target order exceeds your max slippage cap, Auto-TWAP calculates the minimum number of time-sliced child orders needed to stay under budget.",
     ],
-    docsHref: "/docs?tab=architecture#clmm-depth",
+    docsHref: "/docs/basis-and-clmm#clmm-depth",
     docsLabel: "Read CLMM Depth & Auto-TWAP in Docs",
   },
   "curated-equities": {
@@ -154,7 +154,7 @@ export const LEARN_MORE_TOPICS: Record<LearnMoreTopicId, LearnMoreTopic> = {
       "Every entry maps a verified Solana mainnet pool address to its exact Token-2022/SPL mint so unverified or illiquid wrappers are rejected by the firewall.",
       "All pool telemetry, OHLCV history, and token icons are anchored to CoinGecko / GeckoTerminal mainnet market data.",
     ],
-    docsHref: "/docs?tab=firewall#curated-equities",
+    docsHref: "/docs/live-addresses#curated-equities",
     docsLabel: "Read Curated Equities Allowlist in Docs",
   },
   "cycle-simulation": {
@@ -168,7 +168,7 @@ export const LEARN_MORE_TOPICS: Record<LearnMoreTopicId, LearnMoreTopic> = {
       "Reads your real SOL, USDC, and equity token balances from Solana mainnet and fetches live Jupiter Swap V1 dry quotes.",
       "Verifies whether your wallet holds enough balance and whether live basis passes your ±bps cap — zero signature required and zero funds spent.",
     ],
-    docsHref: "/docs?tab=firewall#cycle-simulation",
+    docsHref: "/docs/automated-trading#cycle-simulation",
     docsLabel: "Read 1-Cycle Simulation in Docs",
   },
   "policy-pda": {
@@ -183,7 +183,7 @@ export const LEARN_MORE_TOPICS: Record<LearnMoreTopicId, LearnMoreTopic> = {
       "Every automated swap must pass Anchor onchain checks inside the Policy PDA — verifying the CoinGecko Ed25519 basis attestation, max basis spread, equity mint allowlist, and active status — before Jupiter Swap V1 can execute.",
       "Only your owner wallet can revoke or close the Policy PDA, immediately invalidating future automated swaps.",
     ],
-    docsHref: "/docs?tab=firewall#policy-pda",
+    docsHref: "/docs/anchor-firewall#policy-pda",
     docsLabel: "Read Policy PDA architecture in Docs",
   },
   "aes-encryption": {
@@ -197,7 +197,7 @@ export const LEARN_MORE_TOPICS: Record<LearnMoreTopicId, LearnMoreTopic> = {
       "Ciphertext is never exposed in public API listings or browser responses — only the SHA-256 fingerprint is stored in plaintext.",
       "The worker decrypts your strategy strictly in ephemeral server memory at bar evaluation time and verifies its SHA-256 hash before signaling a swap.",
     ],
-    docsHref: "/docs?tab=firewall#policy-pda",
+    docsHref: "/docs/security-hardening#aes-encryption",
     docsLabel: "Read Security & Encryption in Docs",
   },
 };
