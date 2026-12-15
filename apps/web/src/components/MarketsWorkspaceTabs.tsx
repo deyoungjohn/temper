@@ -23,7 +23,7 @@ export function MarketsWorkspaceTabs({
             <Activity className="size-3.5" aria-hidden="true" />
             CLMM Depth &amp; Auto-TWAP Sizer
           </TabsTrigger>
-          <TabsTrigger value="universe" className="gap-1.5 px-4 py-1.5 text-xs">
+          <TabsTrigger value="equities" className="gap-1.5 px-4 py-1.5 text-xs">
             <Layers className="size-3.5" aria-hidden="true" />
             Curated Equities
             <span className="rounded-full bg-surface-2 px-1.5 py-0.5 text-[10px] font-medium text-muted">
@@ -53,7 +53,7 @@ export function MarketsWorkspaceTabs({
         </SectionCard>
       </TabsContent>
 
-      <TabsContent value="universe">
+      <TabsContent value="equities">
         <SectionCard
           icon={Layers}
           title="Curated Solana Tokenized Equities"

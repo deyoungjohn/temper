@@ -19,7 +19,9 @@ import { FaqAccordion } from "@/components/marketing/faq-accordion";
 import { ScrollEditorialStatement } from "@/components/marketing/scroll-editorial-statement";
 import { ScrollReveal } from "@/components/marketing/scroll-reveal";
 import { BentoCapabilities } from "@/components/marketing/bento-capabilities";
+import { HeroOverviewMock } from "@/components/marketing/hero-overview-mock";
 import { LiveOnchainStats } from "@/components/marketing/live-onchain-stats";
+import { TemperFlowDiagram } from "@/components/marketing/temper-flow-diagram";
 import { TrustShowcase } from "@/components/marketing/trust-showcase";
 
 const HERO_METRICS = [
@@ -165,74 +167,9 @@ export default function LandingPage() {
             </div>
           </ScrollReveal>
 
-          {/* Signature Dark IDE & Preflight Gate Mockup Chrome */}
+          {/* Theme-Aware Overview Workspace Preview */}
           <ScrollReveal delay={0.08} y={24}>
-            <div className="mx-auto mt-12 max-w-4xl overflow-hidden rounded-[16px] border border-line bg-surface-dark text-left text-white shadow-[0_20px_50px_rgba(0,0,0,0.14)]">
-              <div className="flex items-center justify-between border-b border-white/10 bg-[#121215] px-4 py-2.5">
-                <div className="flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
-                  <span className="ml-2 text-[11px] text-[#b0b4ba]">
-                    nvda-us-session-guard.pine · NVDAx / USDC (1h)
-                  </span>
-                </div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#16a34a]/20 px-2.5 py-0.5 text-[10px] font-semibold text-[#4ade80]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#4ade80]" />
-                  Gate Pass · 7/7
-                </span>
-              </div>
-
-              <div className="grid divide-y divide-white/10 md:grid-cols-12 md:divide-x md:divide-y-0">
-                {/* Left: Pine Code Block */}
-                <div className="p-5 md:col-span-7">
-                  <div className="mb-2 flex items-center justify-between text-[11px] text-[#b0b4ba]">
-                    <span>3-Line US Session &amp; Volume Guard</span>
-                    <span className="text-[#47c2ff]">0 lint errors</span>
-                  </div>
-                  <pre className="overflow-x-auto text-[12px] leading-6 text-[#e5e7eb]">
-                    <code>
-                      <span className="text-[#9ca3af]">{"//@version=5\n"}</span>
-                      <span className="text-[#47c2ff]">{"in_us_session"}</span>
-                      {" = (dayofweek >= 2 and dayofweek <= 6)\n"}
-                      {"  and (hour >= 13 and hour < 22)\n"}
-                      <span className="text-[#47c2ff]">{"vol_floor"}</span>
-                      {" = volume >= ta.sma(volume, 20) * 0.35\n"}
-                      <span className="text-[#4ade80]">{"if"}</span>
-                      {" in_us_session and vol_floor and ta.crossover(fast, slow)\n"}
-                      {"    strategy.entry("}
-                      <span className="text-[#fcd34d]">{'"Long"'}</span>
-                      {", strategy.long)"}
-                    </code>
-                  </pre>
-                </div>
-
-                {/* Right: Live Gate & Passport Summary */}
-                <div className="flex flex-col justify-between gap-4 bg-[#1a1a1d] p-5 md:col-span-5">
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-[#b0b4ba]">30% Unseen Holdout DD</span>
-                      <span className="font-semibold text-[#4ade80]">0.84%</span>
-                    </div>
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-[#b0b4ba]">Weekend Loss Share</span>
-                      <span className="font-semibold text-white">0.00%</span>
-                    </div>
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-[#b0b4ba]">CLMM Liquidity Floor</span>
-                      <span className="font-semibold text-[#47c2ff]">$2.31M</span>
-                    </div>
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-[#b0b4ba]">Risk Firewall Status</span>
-                      <span className="font-semibold text-[#4ade80]">UNLOCKED</span>
-                    </div>
-                  </div>
-                  <div className="rounded-control border border-white/10 bg-[#121215] px-3 py-2 text-[10px] text-[#c084fc]">
-                    SPL Memo v2 · sha256: 2be5337b…8b1
-                  </div>
-                </div>
-              </div>
-            </div>
+            <HeroOverviewMock />
           </ScrollReveal>
 
           {/* 3 Metric Cards */}
@@ -266,89 +203,31 @@ export default function LandingPage() {
       {/* LIVE SOLANA MAINNET ONCHAIN STATS */}
       <LiveOnchainStats />
 
-      {/* 2. EXECUTION PIPELINE */}
-      <section className="border-b border-line bg-bg py-20">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <ScrollReveal>
-            <div className="mx-auto max-w-2xl text-center">
-              <p className="text-xs font-medium text-accent-text">
-                Execution pipeline
-              </p>
-              <h2 className="mt-2 text-2xl font-medium tracking-[-0.025em] text-fg sm:text-4xl">
-                Four deterministic gates between code and chain
-              </h2>
-              <p className="mt-3 text-sm leading-relaxed text-muted">
-                Every strategy passes through static analysis, unseen-holdout replay, live
-                basis verification, and firewall checks before a quote is ever signed.
-              </p>
-            </div>
-          </ScrollReveal>
+      {/* 2. ANIMATED FLOW DIAGRAM (HASHI-STYLE) */}
+      <TemperFlowDiagram />
 
-          <ScrollReveal delay={0.08}>
-            <div className="mt-12 grid gap-4 md:grid-cols-4">
-              {[
-                {
-                  step: "01",
-                  title: "Pine AST Linter",
-                  desc: "Catches repainting, lookahead leaks, and missing US session guards in milliseconds.",
-                  tag: "7 rules",
-                },
-                {
-                  step: "02",
-                  title: "70/30 Worker Replay",
-                  desc: "Simulates fills off-thread on live Raydium OHLCV with explicit slippage & basis fees.",
-                  tag: "Unseen holdout",
-                },
-                {
-                  step: "03",
-                  title: "7-Point Gate",
-                  desc: "Hashes source + thresholds into a SHA-256 Strategy Passport required for execution.",
-                  tag: "Passport",
-                },
-                {
-                  step: "04",
-                  title: "Risk Firewall + Memo",
-                  desc: "Verifies ±75 bps basis cap & $250K depth floor, then routes Jupiter Swap V1 + SPL Memo v2.",
-                  tag: "Non-custodial",
-                },
-              ].map((stage) => (
-                <div
-                  key={stage.step}
-                  className="flex flex-col justify-between rounded-card border border-line bg-surface p-5"
-                >
-                  <div>
-                    <div className="flex items-center justify-between text-xs text-muted tabular-nums">
-                      <span className="font-medium">Stage {stage.step}</span>
-                      <span>{stage.tag}</span>
-                    </div>
-                    <h3 className="mt-4 text-base font-medium text-fg">{stage.title}</h3>
-                    <p className="mt-2 text-xs leading-relaxed text-muted">{stage.desc}</p>
-                  </div>
-                  <div className="mt-5 flex items-center gap-1.5 text-xs text-muted">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-success" aria-hidden="true" />
-                    Enforced in code
-                  </div>
-                </div>
-              ))}
-            </div>
-          </ScrollReveal>
-        </div>
-      </section>
-
-      {/* 3. 5-METRIC CENTERED STRIP */}
-      <section className="border-b border-line bg-bg-soft py-14">
+      {/* 3. CURATED SOLANA TOKENIZED EQUITIES MARQUEE (MOVED UP TO REPLACE 5-METRIC STRIP) */}
+      <section className="border-b border-line bg-bg-soft py-16">
         <ScrollReveal>
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="grid grid-cols-2 gap-6 text-center sm:grid-cols-3 lg:grid-cols-5">
-              {STRIP_METRICS.map((item) => (
-                <div key={item.label} className="space-y-1">
-                  <div className="text-2xl font-medium tracking-tight text-fg tabular-nums sm:text-3xl">
-                    {item.value}
-                  </div>
-                  <div className="text-xs text-muted">{item.label}</div>
-                </div>
-              ))}
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <p className="text-xs font-medium text-muted">
+                  Verified registry
+                </p>
+                <h2 className="mt-1 text-lg font-medium text-fg">
+                  Curated Solana Tokenized Equities
+                </h2>
+              </div>
+              <Link
+                href="/app/markets"
+                className="inline-flex min-h-6 items-center gap-1.5 text-xs font-medium text-link underline-offset-4 hover:underline"
+              >
+                Inspect live CLMM depth
+              </Link>
             </div>
+
+            <EquityRegistryMarquee items={marqueeItems} />
           </div>
         </ScrollReveal>
       </section>
@@ -411,32 +290,6 @@ export default function LandingPage() {
             </ScrollReveal>
           </div>
         </div>
-      </section>
-
-      {/* 5. VERIFIED REGISTRY — 3-LEVEL MARQUEE WITH CACHED COINGECKO ICONS */}
-      <section className="border-b border-line bg-bg-soft py-16">
-        <ScrollReveal>
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <p className="text-xs font-medium text-muted">
-                  Verified registry
-                </p>
-                <h2 className="mt-1 text-lg font-medium text-fg">
-                  Curated Solana &amp; xStocks CLMM Universe
-                </h2>
-              </div>
-              <Link
-                href="/app/markets"
-                className="inline-flex min-h-6 items-center gap-1.5 text-xs font-medium text-link underline-offset-4 hover:underline"
-              >
-                Inspect live CLMM depth
-              </Link>
-            </div>
-
-            <EquityRegistryMarquee items={marqueeItems} />
-          </div>
-        </ScrollReveal>
       </section>
 
       {/* 6. FAQ ACCORDION */}
