@@ -62,7 +62,7 @@ export const LEARN_MORE_TOPICS: Record<LearnMoreTopicId, LearnMoreTopic> = {
     mechanics: [
       "Formula: (Winning Closed Trades / Total Closed Trades) × 100%.",
       "A high Win Rate alone does not guarantee positive Net Profit — trend strategies often win 35–45% of trades with large winners, while mean-reversion strategies can win 65%+ yet lose money if a single tail loss wipes out gains.",
-      "Evaluate Win Rate alongside Net Profit and Max Drawdown to judge risk-adjusted edge.",
+      "Evaluate Win Rate alongside Net Profit and Max Drawdown to assess risk-adjusted edge.",
     ],
     docsHref: "/docs?tab=metrics#win-rate",
     docsLabel: "Read Win Rate mechanics in Docs",
