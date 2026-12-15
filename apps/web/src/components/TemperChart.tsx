@@ -864,7 +864,14 @@ export function TemperChart({
         <>
           <div className="flex items-center justify-between border-t border-line bg-bg-soft/60 px-4 py-1.5 text-xs font-medium text-muted">
             <span>Cross-venue basis spread (bps vs. ±75 bps firewall)</span>
-            <span className="font-normal">Solana onchain telemetry</span>
+            <a
+              href="https://www.coingecko.com/en/api"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-normal text-muted underline decoration-line underline-offset-2 transition-colors hover:text-fg"
+            >
+              Powered by CoinGecko API
+            </a>
           </div>
           <div ref={basisContainerRef} className="w-full" style={{ minHeight: 120 }} />
         </>

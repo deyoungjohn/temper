@@ -30,7 +30,7 @@ export async function GET(
   const bars = await cg.getPoolOhlcv(address, timeframe);
 
   return NextResponse.json({
-    attribution: "Solana Onchain Telemetry",
+    attribution: "Powered by CoinGecko API",
     poolAddress: address,
     timeframe,
     count: bars.length,

@@ -15,7 +15,7 @@ const ALLOWED_TIMEFRAMES = new Set<OhlcvTimeframe>(["5m", "15m", "1h", "1d"]);
 
 export async function GET() {
   return NextResponse.json({
-    attribution: "Solana Onchain Telemetry",
+    attribution: "Powered by CoinGecko API",
     passports: listPassports(),
   });
 }

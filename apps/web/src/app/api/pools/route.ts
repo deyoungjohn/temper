@@ -21,14 +21,14 @@ export async function GET(request: Request) {
     const cg = new MarketDataClient();
     const pools = await cg.searchSolanaPools(query);
     return NextResponse.json({
-      attribution: "Solana Onchain Telemetry",
+      attribution: "Powered by CoinGecko API",
       query,
       pools,
     });
   }
 
   return NextResponse.json({
-    attribution: "Solana Onchain Telemetry",
+    attribution: "Powered by CoinGecko API",
     pools: CURATED_EQUITY_POOLS,
   });
 }

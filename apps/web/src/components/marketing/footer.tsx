@@ -18,7 +18,16 @@ export function MarketingFooter() {
               CLMM liquidity before risking a single USDC.
             </p>
             <p className="mt-4 text-[11px] text-muted">
-              Market data: Solana Onchain Telemetry · Execution: Jupiter v6 + SPL Memo v2
+              Market data powered by{" "}
+              <a
+                href="https://www.coingecko.com/en/api"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-fg underline decoration-line underline-offset-2 transition-colors hover:text-accent"
+              >
+                CoinGecko API
+              </a>{" "}
+              · Execution: Jupiter Swap V1 + Solana Anchor Firewall + SPL Memo v2
             </p>
           </div>
 
