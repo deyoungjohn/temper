@@ -3,12 +3,14 @@ import Link from "next/link";
 import { PlayCircle } from "lucide-react";
 import { VERIFIED_XSTOCKS_POOLS, MarketDataClient } from "@temper/core";
 import { PineTerminal } from "@/components/PineTerminal";
+import { DemoWorkspace } from "@/components/marketing/demo-workspace";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Live Demo",
-  description: "Interactive Pine Script v5 replay comparing naive 24/7 execution vs. US-session guarded Solana xStocks strategies.",
+  title: "Interactive Demo",
+  description:
+    "Try Temper's Automated Trading Terminal and real Pine Script v5 Backtester on Solana tokenized equities — zero wallet required.",
 };
 
 export default async function DemoPage() {
@@ -23,7 +25,7 @@ export default async function DemoPage() {
 
   return (
     <div className="bg-bg text-fg">
-      <section className="border-b border-line py-12">
+      <section className="border-b border-line py-10 sm:py-12">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="max-w-2xl">
@@ -32,12 +34,11 @@ export default async function DemoPage() {
                 Zero-Setup Interactive Sandbox · No Wallet Required
               </div>
               <h1 className="mt-3 text-3xl font-semibold tracking-tight text-fg sm:text-4xl">
-                Run a Real Pine Script Against Solana &amp; xStocks Pools
+                Try the Temper Terminal &amp; Pine Backtester
               </h1>
               <p className="mt-2 text-sm leading-relaxed text-muted">
-                Switch between the Naive 24/7 preset and the US-Session Guarded preset below,
-                inspect static linter diagnostics, and run the 7-Point Preflight Gate live
-                in your browser.
+                Walk through the full non-custodial Policy PDA terminal with simulated fast-forwarded bot fills,
+                or switch to the real off-thread Pine Script v5 backtester against live Solana tokenized equity pools.
               </p>
             </div>
             <Link
@@ -47,52 +48,20 @@ export default async function DemoPage() {
               Open Full App Shell
             </Link>
           </div>
-
-          {/* 3-Step Guided Bar */}
-          <div className="mt-6 grid gap-3 sm:grid-cols-3">
-            {[
-              {
-                step: "1",
-                title: "Select a Preset or Edit Pine",
-                desc: "Start with the Naive 24/7 Crossover or switch to the US-Session Guarded strategy.",
-              },
-              {
-                step: "2",
-                title: "Run Off-Thread Replay",
-                desc: "Inspect 70% train vs. 30% unseen holdout curves and Raydium CLMM basis drift.",
-              },
-              {
-                step: "3",
-                title: "Evaluate 7-Point Gate",
-                desc: "See how session guards unlock a Gate Pass and enable the pre-trade Risk Firewall.",
-              },
-            ].map((item) => (
-              <div
-                key={item.step}
-                className="flex items-start gap-3 rounded-xl border border-line bg-surface p-4 shadow-card"
-              >
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-ink">
-                  {item.step}
-                </span>
-                <div>
-                  <div className="text-xs font-semibold text-fg">{item.title}</div>
-                  <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
-                    {item.desc}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
         </div>
       </section>
 
       <section className="py-10">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <PineTerminal
-            pools={primaryPools}
-            initialPoolAddress={defaultPool.poolAddress}
-            initialBars={bars}
-            initialBasis={basis}
+          <DemoWorkspace
+            backtesterSlot={
+              <PineTerminal
+                pools={primaryPools}
+                initialPoolAddress={defaultPool.poolAddress}
+                initialBars={bars}
+                initialBasis={basis}
+              />
+            }
           />
         </div>
       </section>

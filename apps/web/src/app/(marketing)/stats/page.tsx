@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   Wallet,
 } from "lucide-react";
+import { StatsTablesTabs } from "@/components/marketing/stats-tables-tabs";
 import { getTemperOnchainProof } from "@/lib/onchain-proof";
 
 export const dynamic = "force-dynamic";
@@ -210,139 +211,14 @@ export default async function ProofPage() {
         </div>
       </section>
 
-      {/* Tables Section */}
+      {/* Paginated Tabs Section */}
       <section className="py-12">
-        <div className="mx-auto max-w-6xl space-y-12 px-4 sm:px-6">
-          {/* Deployed PolicyAccount PDAs */}
-          <div>
-            <div className="flex flex-wrap items-end justify-between gap-2">
-              <div>
-                <h2 className="text-xl font-semibold tracking-[-0.02em] text-fg">
-                  Deployed PolicyAccount PDAs ({proof.pdas.length})
-                </h2>
-                <p className="mt-1 text-xs text-muted">
-                  Decoded live from Solana Mainnet onchain account data via getProgramAccounts.
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-4 overflow-x-auto rounded-card border border-line bg-surface shadow-card">
-              <table className="w-full min-w-[760px] border-collapse text-left text-xs">
-                <thead>
-                  <tr className="border-b border-line bg-bg-soft/70 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted">
-                    <th scope="col" className="px-4 py-3">#</th>
-                    <th scope="col" className="px-4 py-3">Policy PDA</th>
-                    <th scope="col" className="px-4 py-3">Owner Wallet</th>
-                    <th scope="col" className="px-4 py-3">Order / 24h Cap</th>
-                    <th scope="col" className="px-4 py-3">Basis Cap</th>
-                    <th scope="col" className="px-4 py-3">Executions</th>
-                    <th scope="col" className="px-4 py-3">Status</th>
-                    <th scope="col" className="px-4 py-3 text-right">Explorer</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {proof.pdas.map((pda, idx) => (
-                    <tr key={pda.pda} className="transition-colors hover:bg-surface-2/60">
-                      <td className="px-4 py-3 text-muted tabular-nums">{idx + 1}</td>
-                      <td className="px-4 py-3 font-medium text-fg tabular-nums">
-                        {shortAddr(pda.pda, 8, 6)}
-                      </td>
-                      <td className="px-4 py-3 text-muted tabular-nums">
-                        {shortAddr(pda.owner, 6, 4)}
-                      </td>
-                      <td className="px-4 py-3 text-fg tabular-nums">
-                        ${pda.maxOrderUsd.toFixed(2)} / ${pda.dailySpendCapUsd.toFixed(2)}
-                      </td>
-                      <td className="px-4 py-3 text-muted tabular-nums">
-                        ±{pda.maxBasisBps} bps
-                      </td>
-                      <td className="px-4 py-3 font-semibold text-fg tabular-nums">
-                        {pda.totalExecutions}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={
-                            pda.paused
-                              ? "inline-flex items-center rounded-full bg-warn-bg px-2.5 py-0.5 text-[11px] font-semibold text-warn"
-                              : "inline-flex items-center rounded-full bg-success-bg px-2.5 py-0.5 text-[11px] font-semibold text-success"
-                          }
-                        >
-                          {pda.paused ? "Revoked" : "Active"}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <a
-                          href={pda.solscanUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 font-medium text-accent-text hover:underline"
-                        >
-                          View on Solscan
-                          <ExternalLink className="size-3" />
-                        </a>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* Verified Onchain Transactions */}
-          <div>
-            <div>
-              <h2 className="text-xl font-semibold tracking-[-0.02em] text-fg">
-                Temper transactions on Solana Mainnet ({proof.transactions.length}), newest first
-              </h2>
-              <p className="mt-1 text-xs text-muted">
-                Every confirmed transaction interacting with {proof.programId}, linked directly to
-                Solscan.
-              </p>
-            </div>
-
-            <div className="mt-4 overflow-x-auto rounded-card border border-line bg-surface shadow-card">
-              <table className="w-full min-w-[740px] border-collapse text-left text-xs">
-                <thead>
-                  <tr className="border-b border-line bg-bg-soft/70 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted">
-                    <th scope="col" className="px-4 py-3">#</th>
-                    <th scope="col" className="px-4 py-3">Transaction</th>
-                    <th scope="col" className="px-4 py-3">Signature</th>
-                    <th scope="col" className="px-4 py-3">Slot</th>
-                    <th scope="col" className="px-4 py-3">Time (UTC)</th>
-                    <th scope="col" className="px-4 py-3 text-right">Explorer</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {proof.transactions.map((tx) => (
-                    <tr key={tx.signature} className="transition-colors hover:bg-surface-2/60">
-                      <td className="px-4 py-3 text-muted tabular-nums">{tx.index}</td>
-                      <td className="px-4 py-3 font-medium text-fg">{tx.instruction}</td>
-                      <td className="px-4 py-3 text-muted tabular-nums">
-                        {shortAddr(tx.signature, 10, 8)}
-                      </td>
-                      <td className="px-4 py-3 text-muted tabular-nums">
-                        {tx.slot.toLocaleString("en-US")}
-                      </td>
-                      <td className="px-4 py-3 text-muted tabular-nums">
-                        {formatUtc(tx.timestampIso)}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <a
-                          href={tx.solscanUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 font-medium text-accent-text hover:underline"
-                        >
-                          View on Solscan
-                          <ExternalLink className="size-3" />
-                        </a>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <StatsTablesTabs
+            pdas={proof.pdas}
+            transactions={proof.transactions}
+            programId={proof.programId}
+          />
         </div>
       </section>
     </div>
