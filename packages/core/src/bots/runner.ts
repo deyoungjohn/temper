@@ -257,6 +257,75 @@ export function getWorkerPublicConfig(): {
   };
 }
 
+async function confirmTransactionReliably(
+  connection: Connection,
+  rawTx: Uint8Array,
+  signature: string,
+  timeoutMs = 60_000
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  let pollCount = 0;
+
+  while (Date.now() < deadline) {
+    try {
+      const statuses = await connection.getSignatureStatuses([signature], {
+        searchTransactionHistory: true,
+      });
+      const status = statuses.value[0];
+      if (status) {
+        if (status.err) {
+          throw new Error(
+            `Transaction ${signature} failed onchain: ${JSON.stringify(status.err)}`
+          );
+        }
+        if (
+          status.confirmationStatus === "confirmed" ||
+          status.confirmationStatus === "finalized"
+        ) {
+          return;
+        }
+      }
+    } catch (pollErr) {
+      if (pollErr instanceof Error && pollErr.message.includes("failed onchain:")) {
+        throw pollErr;
+      }
+      // Transient RPC poll error — keep polling until deadline
+    }
+
+    pollCount += 1;
+    // Re-broadcast every ~6s (every 3rd 2s poll) to survive Solana mainnet leader/QUIC drops
+    if (pollCount % 3 === 0) {
+      await connection
+        .sendRawTransaction(rawTx, { skipPreflight: true, maxRetries: 0 })
+        .catch(() => {});
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+  }
+
+  // Final status check before giving up
+  const finalCheck = await connection
+    .getSignatureStatuses([signature], { searchTransactionHistory: true })
+    .catch(() => null);
+  const finalStatus = finalCheck?.value[0];
+  if (
+    finalStatus &&
+    !finalStatus.err &&
+    (finalStatus.confirmationStatus === "confirmed" ||
+      finalStatus.confirmationStatus === "finalized")
+  ) {
+    return;
+  }
+  if (finalStatus?.err) {
+    throw new Error(
+      `Transaction ${signature} failed onchain: ${JSON.stringify(finalStatus.err)}`
+    );
+  }
+  throw new Error(
+    `TransactionExpiredTimeoutError: Transaction ${signature} was not confirmed in ${Math.round(timeoutMs / 1000)}s.`
+  );
+}
+
 export async function executeBotTick(
   botId: string,
   options: { force?: boolean; storePath?: string } = {}
@@ -743,11 +812,12 @@ export async function executeBotTick(
       });
 
       tx.sign([delegateKeypair]);
-      const sig = await connection.sendRawTransaction(tx.serialize(), {
+      const rawTx = tx.serialize();
+      const sig = await connection.sendRawTransaction(rawTx, {
         skipPreflight: false,
         maxRetries: 3,
       });
-      await connection.confirmTransaction(sig, "confirmed");
+      await confirmTransactionReliably(connection, rawTx, sig, 60_000);
 
       const routeLabel = isSell
         ? `${bot.ticker} -> ${bot.fundingAsset} sell`
