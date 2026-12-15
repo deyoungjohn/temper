@@ -36,6 +36,7 @@ export function MarketingFooter() {
             <ul className="mt-3 space-y-1 text-xs text-muted">
               <li><Link href="/app" className="inline-flex min-h-6 items-center hover:text-fg">Terminal</Link></li>
               <li><Link href="/demo" className="inline-flex min-h-6 items-center hover:text-fg">Interactive Demo</Link></li>
+              <li><Link href="/stats" className="inline-flex min-h-6 items-center hover:text-fg">Live Stats</Link></li>
               <li><Link href="/app/markets" className="inline-flex min-h-6 items-center hover:text-fg">Equity Markets</Link></li>
               <li><Link href="/app/firewall" className="inline-flex min-h-6 items-center hover:text-fg">Risk Firewall</Link></li>
             </ul>
