@@ -216,7 +216,6 @@ function SidebarBody({
               <span className="truncate text-[15px] font-semibold tracking-[-0.02em] text-fg">
                 Temper
               </span>
-              <span className="truncate text-xs text-muted">Equity Risk Engine</span>
             </span>
           )}
         </Link>
@@ -349,7 +348,6 @@ export function MobileNav() {
             <span className="truncate text-[15px] font-semibold tracking-[-0.02em] text-fg">
               Temper
             </span>
-            <span className="truncate text-xs text-muted">Equity Risk Engine</span>
           </span>
         </Link>
         <div className="flex items-center gap-2">

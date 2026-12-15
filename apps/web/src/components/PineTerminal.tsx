@@ -13,7 +13,7 @@ import {
 import { TemperChart } from "./TemperChart";
 import { PineCodeEditor } from "./PineCodeEditor";
 import { PreFlightGatePanel } from "./PreFlightGatePanel";
-import { ShadowWebhookPanel } from "./ShadowWebhookPanel";
+import { InfoTooltip, LearnMoreTrigger } from "@/components/ui/learn-more";
 import { MorphSelect } from "./motion/morph-select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./motion/tabs";
 import { AgentProgress } from "./motion/agent-progress";
@@ -759,8 +759,11 @@ export function PineTerminal({
           {/* Strategy Performance Summary (ticks live during Bar Replay) */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-xl border border-line bg-surface p-3">
-              <div className="flex items-center justify-between text-[11px] uppercase text-muted">
-                <span>Net Profit</span>
+              <div className="flex items-center justify-between gap-1 text-[11px] uppercase text-muted">
+                <span className="inline-flex items-center gap-1">
+                  <span>Net Profit</span>
+                  <InfoTooltip topicId="net-profit" />
+                </span>
                 {replayProgress.active && (
                   <span className="size-1.5 animate-pulse rounded-full bg-accent" />
                 )}
@@ -776,74 +779,71 @@ export function PineTerminal({
                   ? `${displayedPerformance.netProfit >= 0 ? "+$" : "-$"}${Math.abs(displayedPerformance.netProfit).toFixed(2)}`
                   : "—"}
               </div>
-            </div>
-            <div className="rounded-xl border border-line bg-surface p-3">
-              <div className="text-[11px] uppercase text-muted">Closed Trades</div>
-              <div className="mt-1 text-base font-semibold text-fg tabular-nums">
-                {displayedPerformance ? displayedPerformance.closedTrades : "—"}
+              <div className="mt-1">
+                <LearnMoreTrigger topicId="net-profit" />
               </div>
             </div>
             <div className="rounded-xl border border-line bg-surface p-3">
-              <div className="text-[11px] uppercase text-muted">Win Rate</div>
+              <div className="flex items-center gap-1 text-[11px] uppercase text-muted">
+                <span>Closed Trades</span>
+                <InfoTooltip topicId="closed-trades" />
+              </div>
+              <div className="mt-1 text-base font-semibold text-fg tabular-nums">
+                {displayedPerformance ? displayedPerformance.closedTrades : "—"}
+              </div>
+              <div className="mt-1">
+                <LearnMoreTrigger topicId="closed-trades" />
+              </div>
+            </div>
+            <div className="rounded-xl border border-line bg-surface p-3">
+              <div className="flex items-center gap-1 text-[11px] uppercase text-muted">
+                <span>Win Rate</span>
+                <InfoTooltip topicId="win-rate" />
+              </div>
               <div className="mt-1 text-base font-semibold text-sky-300 tabular-nums">
                 {displayedPerformance
                   ? `${displayedPerformance.winRate.toFixed(1)}%`
                   : "—"}
               </div>
+              <div className="mt-1">
+                <LearnMoreTrigger topicId="win-rate" />
+              </div>
             </div>
             <div className="rounded-xl border border-line bg-surface p-3">
-              <div className="text-[11px] uppercase text-muted">Max Drawdown</div>
+              <div className="flex items-center gap-1 text-[11px] uppercase text-muted">
+                <span>Max Drawdown</span>
+                <InfoTooltip topicId="max-drawdown" align="right" />
+              </div>
               <div className="mt-1 text-base font-semibold text-amber-300 tabular-nums">
                 {displayedPerformance
                   ? `${displayedPerformance.maxDrawdownPercent.toFixed(2)}%`
                   : "—"}
+              </div>
+              <div className="mt-1">
+                <LearnMoreTrigger topicId="max-drawdown" />
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Unified Horizontal BeUI Tabs Analysis Dock (Eliminates scattered cards; <= 10 rows enforced) */}
+      {/* Preflight Gate Bottom Dock (Dedicated 70/30 Dual-Window Stress Test) */}
       <div className="min-w-0 rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
-        <Tabs value={dockTab} onValueChange={(v) => setDockTab(v as "gate" | "shadow")} sound variant="segment" className="space-y-4">
-          <TabsList className="flex w-full flex-nowrap justify-start gap-1 overflow-x-auto rounded-2xl p-1 [scrollbar-width:none] [-webkit-overflow-scrolling:touch]">
-            <TabsTrigger value="gate" className="shrink-0 whitespace-nowrap px-3 py-1.5 text-xs">
-              Preflight Gate
-            </TabsTrigger>
-            <TabsTrigger value="shadow" className="shrink-0 whitespace-nowrap px-3 py-1.5 text-xs">
-              Shadow &amp; Webhook
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="gate">
-            <PreFlightGatePanel
-              evaluation={gateEval}
-              evaluating={evaluatingGate}
-              errorMessage={gateError}
-              scriptEditedSincePass={scriptEditedSincePass}
-              onRunGate={() => evaluateGate(source)}
-              onApplyPatchAndRetest={handleApplyPatchAndRetest}
-            />
-          </TabsContent>
-
-          <TabsContent value="shadow">
-            <ShadowWebhookPanel
-              source={source}
-              ticker={selectedPool.ticker}
-              poolAddress={selectedPoolAddress}
-              timeframe={timeframe}
-              strategyName={
-                isCustomScript
-                  ? importedFileName ?? "Custom Pine Strategy"
-                  : PINE_PRESETS.find((p) => p.id === selectedPresetId)?.name ?? "Custom Pine Strategy"
-              }
-              latestPriceUsd={bars[bars.length - 1]?.close ?? basis?.solanaPoolPriceUsd ?? 133.5}
-              basisBps={basis?.basisBps ?? 0}
-              gateEval={gateEval}
-              scriptEditedSincePass={scriptEditedSincePass}
-            />
-          </TabsContent>
-        </Tabs>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2.5">
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-fg">
+            <span>Preflight Gate</span>
+            <InfoTooltip topicId="preflight-gate" />
+          </div>
+          <LearnMoreTrigger topicId="preflight-gate" />
+        </div>
+        <PreFlightGatePanel
+          evaluation={gateEval}
+          evaluating={evaluatingGate}
+          errorMessage={gateError}
+          scriptEditedSincePass={scriptEditedSincePass}
+          onRunGate={() => evaluateGate(source)}
+          onApplyPatchAndRetest={handleApplyPatchAndRetest}
+        />
       </div>
     </div>
   );

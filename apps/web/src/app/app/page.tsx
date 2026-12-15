@@ -24,10 +24,9 @@ export const metadata: Metadata = {
 
 export default async function AppOverviewPage() {
   const md = new MarketDataClient();
-  const bots = listPublicBots();
   const passports = listPassports();
+  const bots = listPublicBots();
   const activeBotsCount = bots.filter((b) => b.status === "ACTIVE").length;
-  const userPassportsCount = passports.filter((p) => !p.seeded).length;
   const curatedEquitiesCount = CURATED_EQUITY_POOLS.length;
   const presetsCount = PINE_PRESETS.length;
 
@@ -240,11 +239,11 @@ export default async function AppOverviewPage() {
                   </h2>
                 </div>
                 <span className="text-xs font-medium text-muted tabular-nums">
-                  {userPassportsCount} Passports
+                  {presetsCount} Presets
                 </span>
               </div>
               <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-muted">
-                Write or upload .pine scripts, replay 70/30 out-of-sample Solana candles in a Web Worker, pass the 7-Point Preflight Gate, and mint Passports.
+                Write or upload .pine scripts, replay 70/30 out-of-sample Solana candles with Bar Replay, and verify strategies through the 7-Point Preflight Gate.
               </p>
             </div>
           </div>
@@ -258,9 +257,9 @@ export default async function AppOverviewPage() {
                 </div>
               </div>
               <div>
-                <div className="text-[11px] font-caption text-muted">Passports</div>
+                <div className="text-[11px] font-caption text-muted">Max Candles</div>
                 <div className="mt-0.5 text-sm font-semibold text-fg tabular-nums">
-                  {userPassportsCount}
+                  1,000
                 </div>
               </div>
               <div>
@@ -284,12 +283,7 @@ export default async function AppOverviewPage() {
               >
                 Strategies
               </Link>
-              <Link
-                href="/app/backtester?tab=passports"
-                className="inline-flex h-9 items-center justify-center rounded-control border border-line bg-surface-2 px-3.5 text-xs font-medium text-fg transition-colors hover:bg-surface"
-              >
-                Passports
-              </Link>
+
             </div>
           </div>
         </section>
