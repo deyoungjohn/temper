@@ -445,6 +445,16 @@ export function DocsTabs() {
               Jupiter V1 dry quotes with zero wallet signature and zero funds spent.
             </p>
           </div>
+          <div id="policy-pda" className="scroll-mt-24 rounded-xl border border-line bg-surface p-5 shadow-card">
+            <h3 className="text-sm font-semibold text-fg">Onchain Policy PDA</h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-muted">
+              Each deployed bot creates a deterministic Solana Program Derived Address (Policy PDA)
+              bound to your owner wallet. Funds remain in your wallet ATAs with a bounded SPL
+              allowance, and Anchor verifies your basis cap, 24h spend cap, equity allowlist, and
+              strategy fingerprint onchain before every Jupiter V1 swap. Revoking closes the
+              delegation immediately onchain.
+            </p>
+          </div>
         </div>
       </TabsContent>
 

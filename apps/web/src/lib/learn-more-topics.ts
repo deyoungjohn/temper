@@ -8,7 +8,9 @@ export type LearnMoreTopicId =
   | "basis-spread"
   | "clmm-depth"
   | "curated-equities"
-  | "cycle-simulation";
+  | "cycle-simulation"
+  | "policy-pda"
+  | "aes-encryption";
 
 export interface LearnMoreTopic {
   id: LearnMoreTopicId;
@@ -168,5 +170,34 @@ export const LEARN_MORE_TOPICS: Record<LearnMoreTopicId, LearnMoreTopic> = {
     ],
     docsHref: "/docs?tab=firewall#cycle-simulation",
     docsLabel: "Read 1-Cycle Simulation in Docs",
+  },
+  "policy-pda": {
+    id: "policy-pda",
+    title: "Onchain Policy PDA",
+    tooltip:
+      "Your non-custodial Solana Program Derived Address enforcing spend caps, basis limits, and equity allowlists onchain.",
+    summary:
+      "A Policy PDA is a deterministic, owner-controlled Solana account derived from your wallet and policy ID that acts as a non-custodial onchain Risk Firewall.",
+    mechanics: [
+      "Your SOL/USDC and equity tokens stay in your own wallet ATAs; the Policy PDA only holds a bounded SPL Approve allowance up to your configured 24h Daily Spend Cap.",
+      "Every automated swap must pass Anchor onchain checks inside the Policy PDA — verifying the CoinGecko Ed25519 basis attestation, max basis spread, equity mint allowlist, and active status — before Jupiter Swap V1 can execute.",
+      "Only your owner wallet can revoke or close the Policy PDA, immediately invalidating future automated swaps.",
+    ],
+    docsHref: "/docs?tab=firewall#policy-pda",
+    docsLabel: "Read Policy PDA architecture in Docs",
+  },
+  "aes-encryption": {
+    id: "aes-encryption",
+    title: "AES-256-GCM Strategy Encryption",
+    tooltip:
+      "Your Pine strategy source is encrypted at rest with AES-256-GCM using a key bound to your owner wallet, and decrypted only in server worker memory during evaluation.",
+    summary:
+      "Every deployed bot encrypts its Pine Script source at rest with authenticated AES-256-GCM encryption bound to your owner wallet address.",
+    mechanics: [
+      "Ciphertext is never exposed in public API listings or browser responses — only the SHA-256 fingerprint is stored in plaintext.",
+      "The worker decrypts your strategy strictly in ephemeral server memory at bar evaluation time and verifies its SHA-256 hash before signaling a swap.",
+    ],
+    docsHref: "/docs?tab=firewall#policy-pda",
+    docsLabel: "Read Security & Encryption in Docs",
   },
 };
