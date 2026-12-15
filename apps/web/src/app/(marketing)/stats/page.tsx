@@ -74,6 +74,9 @@ export default async function ProofPage() {
               Live Solana Mainnet Proof
             </span>
             <span className="rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-medium text-muted">
+              0% Protocol Fees
+            </span>
+            <span className="rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-medium text-muted">
               Updated {formatUtc(proof.fetchedAtIso)}
             </span>
           </div>
