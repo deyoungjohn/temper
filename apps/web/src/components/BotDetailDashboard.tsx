@@ -20,6 +20,7 @@ import {
   Zap,
 } from "lucide-react";
 import { CopyableHash } from "@/components/ui/copyable-hash";
+import { InfoTooltip, LearnMoreTrigger } from "@/components/ui/learn-more";
 import { OverflowActions, type OverflowActionItem } from "@/components/ui/overflow-actions";
 import { useSolanaWallet } from "@/components/wallet/wallet-provider";
 import { AgentProgress } from "@/components/motion/agent-progress";
@@ -495,7 +496,13 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
                   : `${bot.timeframe} candles`}
               </span>
               <span>·</span>
-              <span className="text-success">AES-256-GCM encrypted</span>
+              <span className="inline-flex items-center gap-1 text-success">
+                AES-256-GCM encrypted
+                <InfoTooltip topicId="aes-encryption" />
+              </span>
+            </div>
+            <div className="mt-1.5">
+              <LearnMoreTrigger topicId="policy-pda" />
             </div>
           </div>
 
