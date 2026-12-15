@@ -220,6 +220,12 @@ export function DocsShell({ children }: { children: ReactNode }) {
 
           <div className="flex items-center gap-2">
             <Link
+              href="/stats"
+              className="hidden rounded-[8px] px-2.5 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-surface-2 hover:text-fg sm:inline-flex"
+            >
+              Proof
+            </Link>
+            <Link
               href="/demo"
               className="hidden rounded-[8px] px-2.5 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-surface-2 hover:text-fg sm:inline-flex"
             >

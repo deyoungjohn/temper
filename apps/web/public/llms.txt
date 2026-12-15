@@ -1,0 +1,20 @@
+# Temper — Solana Tokenized Equities Pine Script Engine & Onchain Risk Firewall
+
+> Stress-test any TradingView Pine Script on real Solana tokenized-stock liquidity, then run it 24/7 with deterministic pre-trade risk gates, live Jupiter Swap V1 depth sizing, and a non-custodial Solana Mainnet Anchor Risk Firewall.
+
+## Key Links
+- Live App: https://temper.incepture.dev
+- Live Onchain Proof (HTML): https://temper.incepture.dev/stats
+- Live Onchain Proof (JSON for AI agents & scripts): https://temper.incepture.dev/stats.json
+- Live Onchain Proof API: https://temper.incepture.dev/api/stats
+- Documentation (GitBook-grade): https://temper.incepture.dev/docs
+- Interactive Demo (zero-setup): https://temper.incepture.dev/demo
+- Automated Trading Terminal: https://temper.incepture.dev/app/terminal
+- Backtester & Preflight Gate: https://temper.incepture.dev/app/backtester
+- Source Repository: https://github.com/deyoungjohn/temper
+
+## Deployed Solana Mainnet Program
+- Anchor Program (`temper_firewall`): CepDtkCzjkvJxqYqU4djbYaUG3auV8gdwjAWeZWSuwL4
+- Solscan Program Explorer: https://solscan.io/account/CepDtkCzjkvJxqYqU4djbYaUG3auV8gdwjAWeZWSuwL4
+- ProgramData Account: 3gnDpAwVWtmfgRVk6VQYFmGn7QLPH5Cgio8z1StaUKR1
+- Market Data Attribution: Powered by CoinGecko API (https://www.coingecko.com/en/api)
