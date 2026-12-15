@@ -51,6 +51,7 @@ export async function GET(req: Request) {
   return NextResponse.json({
     bots,
     authenticated: Boolean(session),
+    wallet: session?.wallet ?? null,
     config: getWorkerPublicConfig(),
   });
 }

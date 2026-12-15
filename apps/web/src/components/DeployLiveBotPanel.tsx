@@ -20,6 +20,7 @@ import {
   Play,
   ShieldCheck,
   ShieldOff,
+  Trash2,
   Sparkles,
   Wallet,
   Zap,
@@ -28,6 +29,7 @@ import { RangeSlider } from "@/components/motion/range-slider";
 import { MotionPagination } from "@/components/motion/pagination";
 import { AgentProgress } from "@/components/motion/agent-progress";
 import { InfoTooltip, LearnMoreTrigger } from "@/components/ui/learn-more";
+import { OverflowActions, type OverflowActionItem } from "@/components/ui/overflow-actions";
 import { useToast } from "@/components/motion/animated-toast-stack";
 import { CycleSimulationCanvas } from "@/components/CycleSimulationCanvas";
 import { CopyableHash } from "@/components/ui/copyable-hash";
@@ -350,23 +352,31 @@ export function DeployLiveBotPanel({
       const data = (await res.json()) as {
         bots?: PublicLiveBotRecord[];
         authenticated?: boolean;
+        wallet?: string | null;
         config?: WorkerPublicConfig;
       };
-      if (typeof data.authenticated === "boolean") {
-        setSessionAuthenticated(data.authenticated);
-      }
-      setBots(data.bots ?? []);
+      const sessionMatchesConnected =
+        Boolean(data.authenticated) &&
+        (!connectedWallet || !data.wallet || data.wallet === connectedWallet);
+
+      setSessionAuthenticated(sessionMatchesConnected);
+      setBots(sessionMatchesConnected ? data.bots ?? [] : []);
       if (data.config) setConfig(data.config);
     } catch {
       // Keep existing state on transient network hiccup
     } finally {
       setLoadingBots(false);
     }
-  }, []);
+  }, [connectedWallet]);
 
+  // Immediately clear stale bots if the user switches accounts in their wallet extension
   useEffect(() => {
+    if (connectedWallet && sessionWallet && connectedWallet !== sessionWallet) {
+      setBots([]);
+      setSessionAuthenticated(false);
+    }
     void fetchBots();
-  }, [fetchBots, sessionWallet]);
+  }, [fetchBots, sessionWallet, connectedWallet]);
 
   const hasActiveBots = bots.some((b) => b.status === "ACTIVE");
   useEffect(() => {
@@ -624,15 +634,6 @@ export function DeployLiveBotPanel({
         return;
       }
       let revokeSig: string | undefined;
-      // Uninitialized ghost bots (no onchain Policy PDA) are deleted outright instead of kept as Revoked
-      if (!bot.setupSignature && bot.executionMode === "LIVE") {
-        await fetch(`/api/bots/${encodeURIComponent(bot.id)}`, {
-          method: "DELETE",
-        });
-        toast.success("Uninitialized bot removed.");
-        await fetchBots();
-        return;
-      }
 
       if (bot.setupSignature) {
         const txRes = await fetch(`/api/bots/${encodeURIComponent(bot.id)}`, {
@@ -661,6 +662,63 @@ export function DeployLiveBotPanel({
       });
       toast.success("Bot policy revoked and execution halted.");
       await fetchBots();
+    } finally {
+      setBusyBotId(null);
+    }
+  };
+
+  const handleDeleteBot = async (bot: PublicLiveBotRecord) => {
+    setBusyBotId(bot.id);
+    playTabTick();
+    try {
+      const authed = await ensureAuthenticatedSession();
+      if (!authed) {
+        toast.error("Sign the wallet ownership challenge to delete your bot.");
+        return;
+      }
+
+      // Permanent Delete enforces onchain Revoke first for any live non-revoked Policy PDA
+      if (bot.status !== "REVOKED" && bot.setupSignature) {
+        const txRes = await fetch(`/api/bots/${encodeURIComponent(bot.id)}`, {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ buildRevokeTx: true }),
+        });
+        const txData = (await txRes.json()) as {
+          unsignedRevokeTransaction?: string | null;
+        };
+        if (txData.unsignedRevokeTransaction) {
+          const revokeSig = await signAndSendBase64Transaction(
+            txData.unsignedRevokeTransaction
+          );
+          if (!revokeSig) {
+            toast.error(
+              "Onchain revoke signature is required before deleting an active bot."
+            );
+            return;
+          }
+          await fetch(`/api/bots/${encodeURIComponent(bot.id)}`, {
+            method: "PATCH",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              status: "REVOKED",
+              revokeSignature: revokeSig,
+            }),
+          });
+        }
+      }
+
+      const delRes = await fetch(`/api/bots/${encodeURIComponent(bot.id)}`, {
+        method: "DELETE",
+      });
+      if (!delRes.ok) {
+        toast.error("Unable to delete bot right now.");
+        return;
+      }
+      toast.success("Bot revoked and permanently deleted.");
+      await fetchBots();
+    } catch {
+      toast.error("Unable to delete bot right now.");
     } finally {
       setBusyBotId(null);
     }
@@ -1401,61 +1459,72 @@ export function DeployLiveBotPanel({
                             )}
                           </td>
                           <td className="whitespace-nowrap px-3.5 py-3 text-right">
-                            <div className="inline-flex items-center gap-1.5">
-                              {bot.status === "ACTIVE" ? (
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    void handleRunTickNow(bot);
-                                  }}
-                                  className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-accent/40 bg-accent/10 px-2.5 text-[11px] font-semibold text-accent transition hover:bg-accent/20 disabled:opacity-50"
-                                >
-                                  <Zap className="size-3 shrink-0" />
-                                  Run Tick
-                                </button>
-                              ) : null}
-                              {bot.status !== "REVOKED" ? (
-                                <>
-                                  <button
-                                    type="button"
-                                    disabled={isBusy}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      void handleTogglePause(bot);
-                                    }}
-                                    className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-line bg-bg-soft px-2 text-[11px] font-medium text-fg transition hover:border-line-strong disabled:opacity-50"
-                                  >
-                                    {bot.status === "ACTIVE" ? (
-                                      <>
-                                        <Pause className="size-3 shrink-0" />
-                                        Pause
-                                      </>
-                                    ) : (
-                                      <>
-                                        <Play className="size-3 shrink-0" />
-                                        Resume
-                                      </>
-                                    )}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={isBusy}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      void handleRevokeBot(bot);
-                                    }}
-                                    className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-danger/35 bg-danger-bg px-2 text-[11px] font-semibold text-danger transition hover:opacity-90 disabled:opacity-50"
-                                  >
-                                    <ShieldOff className="size-3 shrink-0" />
-                                    Revoke
-                                  </button>
-                                </>
-                              ) : null}
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              <OverflowActions
+                                size="sm"
+                                expandDirection="auto"
+                                collapseOnAction
+                                openLabel="More bot actions"
+                                closeLabel="Close bot actions"
+                                primaryActions={[
+                                  ...(bot.status === "ACTIVE"
+                                    ? [
+                                        {
+                                          id: "run-tick",
+                                          label: "Run Tick",
+                                          icon: <Zap className="size-3" />,
+                                          disabled: isBusy,
+                                          onClick: () => void handleRunTickNow(bot),
+                                          className:
+                                            "border-accent/40 bg-accent/10 font-semibold text-accent hover:bg-accent/20",
+                                        } satisfies OverflowActionItem,
+                                      ]
+                                    : []),
+                                  ...(bot.status !== "REVOKED"
+                                    ? [
+                                        {
+                                          id: "toggle-pause",
+                                          label: bot.status === "ACTIVE" ? "Pause" : "Resume",
+                                          icon:
+                                            bot.status === "ACTIVE" ? (
+                                              <Pause className="size-3" />
+                                            ) : (
+                                              <Play className="size-3" />
+                                            ),
+                                          disabled: isBusy,
+                                          onClick: () => void handleTogglePause(bot),
+                                        } satisfies OverflowActionItem,
+                                      ]
+                                    : []),
+                                ]}
+                                overflowActions={[
+                                  ...(bot.status !== "REVOKED"
+                                    ? [
+                                        {
+                                          id: "revoke",
+                                          label: "Revoke",
+                                          icon: <ShieldOff className="size-3" />,
+                                          disabled: isBusy,
+                                          onClick: () => void handleRevokeBot(bot),
+                                          className:
+                                            "border-warn/40 bg-warn-bg font-semibold text-warn hover:opacity-90",
+                                        } satisfies OverflowActionItem,
+                                      ]
+                                    : []),
+                                  {
+                                    id: "delete",
+                                    label: "Delete",
+                                    icon: <Trash2 className="size-3" />,
+                                    disabled: isBusy,
+                                    onClick: () => void handleDeleteBot(bot),
+                                    className:
+                                      "border-danger/40 bg-danger-bg font-semibold text-danger hover:opacity-90",
+                                  },
+                                ]}
+                              />
                               <span
                                 aria-hidden="true"
-                                className="ml-1 inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:text-fg"
+                                className="ml-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:text-fg"
                               >
                                 <ChevronDown
                                   className={`size-4 transition-transform duration-200 ${

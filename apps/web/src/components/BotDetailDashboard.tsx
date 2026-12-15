@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Activity,
   ArrowDownLeft,
@@ -14,10 +15,13 @@ import {
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
+  ShieldOff,
   Trash2,
   Zap,
 } from "lucide-react";
 import { CopyableHash } from "@/components/ui/copyable-hash";
+import { OverflowActions, type OverflowActionItem } from "@/components/ui/overflow-actions";
+import { useSolanaWallet } from "@/components/wallet/wallet-provider";
 import { AgentProgress } from "@/components/motion/agent-progress";
 import { useToast } from "@/components/motion/animated-toast-stack";
 import { MotionPagination, MAX_ROWS_PER_PAGE } from "@/components/motion/pagination";
@@ -84,6 +88,8 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
   const [refreshing, setRefreshing] = useState(false);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
   const toast = useToast();
+  const router = useRouter();
+  const { ensureAuthenticatedSession, signAndSendBase64Transaction } = useSolanaWallet();
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
 
   const [activePreset, setActivePreset] = useState<QuickRangePresetId | null>("all");
@@ -212,10 +218,36 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
     if (!bot) return;
     setActionBusy("revoke");
     try {
+      const authed = await ensureAuthenticatedSession();
+      if (!authed) {
+        toast.error("Sign the wallet ownership challenge to revoke this bot.");
+        return;
+      }
+      let revokeSignature: string | undefined;
+      if (bot.setupSignature) {
+        const txRes = await fetch(`/api/bots/${encodeURIComponent(bot.id)}`, {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ buildRevokeTx: true }),
+        });
+        const txData = (await txRes.json()) as {
+          unsignedRevokeTransaction?: string | null;
+        };
+        if (txData.unsignedRevokeTransaction) {
+          const sig = await signAndSendBase64Transaction(
+            txData.unsignedRevokeTransaction
+          );
+          if (!sig) {
+            toast.error("Onchain revoke signature was canceled.");
+            return;
+          }
+          revokeSignature = sig;
+        }
+      }
       const res = await fetch(`/api/bots/${encodeURIComponent(bot.id)}`, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action: "revoke" }),
+        body: JSON.stringify({ status: "REVOKED", revokeSignature }),
       });
       if (!res.ok) {
         toast.error("Could not revoke this bot.");
@@ -225,6 +257,61 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
       await fetchBot(true);
     } catch {
       toast.error("Could not revoke this bot.");
+    } finally {
+      setActionBusy(null);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!bot) return;
+    setActionBusy("delete");
+    try {
+      const authed = await ensureAuthenticatedSession();
+      if (!authed) {
+        toast.error("Sign the wallet ownership challenge to delete this bot.");
+        return;
+      }
+      // Permanent Delete enforces onchain Revoke first for any live non-revoked Policy PDA
+      if (bot.status !== "REVOKED" && bot.setupSignature) {
+        const txRes = await fetch(`/api/bots/${encodeURIComponent(bot.id)}`, {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ buildRevokeTx: true }),
+        });
+        const txData = (await txRes.json()) as {
+          unsignedRevokeTransaction?: string | null;
+        };
+        if (txData.unsignedRevokeTransaction) {
+          const revokeSig = await signAndSendBase64Transaction(
+            txData.unsignedRevokeTransaction
+          );
+          if (!revokeSig) {
+            toast.error(
+              "Onchain revoke signature is required before deleting an active bot."
+            );
+            return;
+          }
+          await fetch(`/api/bots/${encodeURIComponent(bot.id)}`, {
+            method: "PATCH",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              status: "REVOKED",
+              revokeSignature: revokeSig,
+            }),
+          });
+        }
+      }
+      const delRes = await fetch(`/api/bots/${encodeURIComponent(bot.id)}`, {
+        method: "DELETE",
+      });
+      if (!delRes.ok) {
+        toast.error("Could not delete this bot.");
+        return;
+      }
+      toast.success("Bot revoked and permanently deleted.");
+      router.push("/app/terminal");
+    } catch {
+      toast.error("Could not delete this bot.");
     } finally {
       setActionBusy(null);
     }
@@ -413,56 +500,76 @@ export function BotDetailDashboard({ policyPda }: { policyPda: string }) {
           </div>
 
           {/* Live Action Controls */}
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void fetchBot(true)}
-              disabled={refreshing}
-              className="inline-flex h-8 items-center gap-1.5 rounded-control border border-line bg-bg-soft px-3 text-xs font-medium text-fg transition hover:bg-surface-2 disabled:opacity-50"
-            >
-              <RefreshCw className={cn("size-3.5", refreshing && "animate-spin")} />
-              Refresh
-            </button>
-            {bot.status !== "REVOKED" ? (
-              <>
-                <button
-                  type="button"
-                  onClick={handleRunTick}
-                  disabled={Boolean(actionBusy) || bot.status !== "ACTIVE"}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-control border border-accent/40 bg-accent/10 px-3 text-xs font-semibold text-accent transition hover:bg-accent/20 disabled:opacity-40"
-                >
-                  <Zap className="size-3.5" />
-                  {actionBusy === "tick" ? "Running…" : "Run Tick"}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleTogglePause}
-                  disabled={Boolean(actionBusy)}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-control border border-line bg-surface-2 px-3 text-xs font-medium text-fg transition hover:bg-bg-soft disabled:opacity-40"
-                >
-                  {bot.status === "ACTIVE" ? (
-                    <>
-                      <Pause className="size-3.5" />
-                      Pause
-                    </>
-                  ) : (
-                    <>
-                      <Play className="size-3.5" />
-                      Resume
-                    </>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleRevoke}
-                  disabled={Boolean(actionBusy)}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-control border border-danger/35 bg-danger-bg px-3 text-xs font-medium text-danger transition hover:bg-danger/20 disabled:opacity-40"
-                >
-                  <Trash2 className="size-3.5" />
-                  Revoke
-                </button>
-              </>
-            ) : null}
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <OverflowActions
+              size="md"
+              expandDirection="auto"
+              collapseOnAction
+              openLabel="More bot actions"
+              closeLabel="Close bot actions"
+              primaryActions={[
+                {
+                  id: "refresh",
+                  label: "Refresh",
+                  icon: (
+                    <RefreshCw
+                      className={cn("size-3.5", refreshing && "animate-spin")}
+                    />
+                  ),
+                  disabled: refreshing,
+                  onClick: () => void fetchBot(true),
+                },
+                ...(bot.status !== "REVOKED"
+                  ? [
+                      {
+                        id: "run-tick",
+                        label: actionBusy === "tick" ? "Running…" : "Run Tick",
+                        icon: <Zap className="size-3.5" />,
+                        disabled: Boolean(actionBusy) || bot.status !== "ACTIVE",
+                        onClick: () => void handleRunTick(),
+                        className:
+                          "border-accent/40 bg-accent/10 font-semibold text-accent hover:bg-accent/20",
+                      } satisfies OverflowActionItem,
+                      {
+                        id: "toggle-pause",
+                        label: bot.status === "ACTIVE" ? "Pause" : "Resume",
+                        icon:
+                          bot.status === "ACTIVE" ? (
+                            <Pause className="size-3.5" />
+                          ) : (
+                            <Play className="size-3.5" />
+                          ),
+                        disabled: Boolean(actionBusy),
+                        onClick: () => void handleTogglePause(),
+                      } satisfies OverflowActionItem,
+                    ]
+                  : []),
+              ]}
+              overflowActions={[
+                ...(bot.status !== "REVOKED"
+                  ? [
+                      {
+                        id: "revoke",
+                        label: "Revoke",
+                        icon: <ShieldOff className="size-3.5" />,
+                        disabled: Boolean(actionBusy),
+                        onClick: () => void handleRevoke(),
+                        className:
+                          "border-warn/40 bg-warn-bg font-semibold text-warn hover:opacity-90",
+                      } satisfies OverflowActionItem,
+                    ]
+                  : []),
+                {
+                  id: "delete",
+                  label: "Delete",
+                  icon: <Trash2 className="size-3.5" />,
+                  disabled: Boolean(actionBusy),
+                  onClick: () => void handleDelete(),
+                  className:
+                    "border-danger/40 bg-danger-bg font-semibold text-danger hover:opacity-90",
+                },
+              ]}
+            />
           </div>
         </div>
 
