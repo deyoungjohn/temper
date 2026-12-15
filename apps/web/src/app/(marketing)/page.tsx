@@ -19,6 +19,7 @@ import { FaqAccordion } from "@/components/marketing/faq-accordion";
 import { ScrollEditorialStatement } from "@/components/marketing/scroll-editorial-statement";
 import { ScrollReveal } from "@/components/marketing/scroll-reveal";
 import { BentoCapabilities } from "@/components/marketing/bento-capabilities";
+import { LiveOnchainStats } from "@/components/marketing/live-onchain-stats";
 import { TrustShowcase } from "@/components/marketing/trust-showcase";
 
 const HERO_METRICS = [
@@ -261,6 +262,9 @@ export default function LandingPage() {
 
       {/* NEW SECTION 1: SCROLL-DRIVEN WORD-BY-WORD EDITORIAL STATEMENT */}
       <ScrollEditorialStatement />
+
+      {/* LIVE SOLANA MAINNET ONCHAIN STATS */}
+      <LiveOnchainStats />
 
       {/* 2. EXECUTION PIPELINE */}
       <section className="border-b border-line bg-bg py-20">

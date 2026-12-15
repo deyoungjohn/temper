@@ -22,9 +22,9 @@ TradingView serves **100M+ traders and investors worldwide** ([tradingview.com/a
 
 ## Live Solana Mainnet Proof
 
-Temper is not a slide deck or a local simulation. As of **December 15, 2026**, Temper's deployed Solana Mainnet Anchor Risk Firewall has executed **91 confirmed Mainnet transactions (`0` failed)**, **70 guarded live equity swaps**, and **15 deployed `PolicyAccount` PDAs** across 2 independent trader wallets.
+Temper is not a slide deck or a local simulation. **At the time of submission (December 15, 2026)**, Temper's deployed Solana Mainnet Anchor Risk Firewall had executed **91 confirmed Mainnet transactions (`0` failed)**, **70 guarded live equity swaps**, and **15 deployed `PolicyAccount` PDAs** across 2 independent trader wallets.
 
-Every transaction and Policy PDA is queried live from Solana Mainnet and updated dynamically at **[temper.incepture.dev/stats](https://temper.incepture.dev/stats)** (and machine-readable JSON at **[`/stats.json`](https://temper.incepture.dev/stats.json)** / **[`/api/stats`](https://temper.incepture.dev/api/stats)**).
+> **Note on live figures:** The counts and tables below reflect the exact onchain snapshot at the time of submission and are bound to increase as live bots continue executing on Solana Mainnet. **[temper.incepture.dev/stats](https://temper.incepture.dev/stats)** (and machine-readable JSON at **[`/stats.json`](https://temper.incepture.dev/stats.json)** / **[`/api/stats`](https://temper.incepture.dev/api/stats)**) is the **canonical, dynamically updated source** of all real Temper transactions and onchain metrics.
 
 ### Deployed Solana Mainnet Program
 * **Anchor Program (`temper_firewall`):** [`CepDtkCzjkvJxqYqU4djbYaUG3auV8gdwjAWeZWSuwL4`](https://solscan.io/account/CepDtkCzjkvJxqYqU4djbYaUG3auV8gdwjAWeZWSuwL4) (live on both Mainnet & Devnet)
