@@ -16,6 +16,26 @@ import {
 import type { GatePass, OhlcvTimeframe, XStockPoolConfig } from "@temper/core";
 import { lintPineScript } from "@temper/core/linter";
 import { PINE_PRESETS, extractPineLeverHints } from "@temper/core/pine";
+
+const TERMINAL_PRESET_ORDER = [
+  "nvdax-5m-dca-test",
+  "nvdax-5m-sell-test",
+  "xsodus-supertrend-v6",
+  "xsodus-logistic-regression",
+  "us-session-ema-rsi-momentum",
+  "micro-live-rsi5-reversion",
+  "us-session-guarded",
+  "nvdax-hourly-dca",
+  "nasdaq-ema-naive",
+  "lookahead-trap",
+] as const;
+
+const ORDERED_TERMINAL_PRESETS = [...PINE_PRESETS].sort((a, b) => {
+  const ai = TERMINAL_PRESET_ORDER.indexOf(a.id as (typeof TERMINAL_PRESET_ORDER)[number]);
+  const bi = TERMINAL_PRESET_ORDER.indexOf(b.id as (typeof TERMINAL_PRESET_ORDER)[number]);
+  return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);
+});
+
 import { MorphingTabs, type MorphingTabsItem } from "@/components/motion/morphing-tabs";
 import { MorphSelect } from "@/components/motion/morph-select";
 import { DeployLiveBotPanel } from "@/components/DeployLiveBotPanel";
@@ -220,7 +240,7 @@ export function TerminalWorkspace({
                           ? `Uploaded: ${uploadedName}`
                           : "Select preset or upload .pine",
                       },
-                      ...PINE_PRESETS.map((p) => ({
+                      ...ORDERED_TERMINAL_PRESETS.map((p) => ({
                         value: p.id,
                         label: p.name,
                       })),

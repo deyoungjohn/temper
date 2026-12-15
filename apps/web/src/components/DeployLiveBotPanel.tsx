@@ -1265,8 +1265,8 @@ export function DeployLiveBotPanel({
           <div className="flex flex-col items-center justify-center gap-3 rounded-control border border-line bg-bg-soft p-5 text-center">
             <p className="max-w-md text-xs text-muted">
               {connectedWallet
-                ? "Your wallet session expired or needs verification. Sign a free message to load your deployed bots — your active bots remain safe and running on the server."
-                : "Connect and verify your wallet to view and manage your deployed bots."}
+                ? "Sign a free verification message to load your private bots for this wallet. Any active bots continue running safely on the server."
+                : "Connect and verify your wallet to view your deployed bots and live executions."}
             </p>
             <button
               type="button"
