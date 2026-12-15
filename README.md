@@ -62,13 +62,13 @@ Every transaction and Policy PDA is queried live from Solana Mainnet and updated
 
 ## Product Screenshots
 
-| Landing & Equity Registry | Backtester, Bar Replay & 7-Point Preflight Gate |
+| Overview & Live Mainnet Execution Ledger | Bot Dashboard (`METAx`) & Onchain Spend Cap Firewall |
 | --- | --- |
-| ![Temper Landing Page](docs/screenshots/01-landing.png) | ![Backtester & 7-Point Preflight Gate](docs/screenshots/02-backtester-gate.png) |
+| ![Temper Overview & Live Executed Transactions](docs/screenshots/01-overview-executions.png) | ![METAx Live Bot Dashboard & Daily Spend Cap Block](docs/screenshots/02-bot-dashboard-firewall.png) |
 
-| Automated Trading Terminal & Live Jupiter Depth | 41 Curated Equities & Long-Tail Pool Discovery |
+| 1-Cycle Dry-Run Simulator (`SPCXx` · Live Jupiter V1) | 41 Curated Solana Tokenized Equities |
 | --- | --- |
-| ![Automated Trading Terminal](docs/screenshots/03-terminal.png) | ![Curated Equities & Markets](docs/screenshots/04-markets.png) |
+| ![1-Cycle Dry-Run Simulator Canvas](docs/screenshots/03-cycle-simulator.png) | ![41 Curated Solana Tokenized Equities](docs/screenshots/04-curated-equities.png) |
 
 ---
 
